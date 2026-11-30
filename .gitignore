@@ -100,11 +100,13 @@ Frontend/.cache/
 **/TestProject/**
 /qodana.yaml
 /.output.txt
-/docs/
+/docs/*
 /docs/sql/
 /docs/api/
-/docs/*
+# Keep only the explicitly requested RabbitMQ archive in version control.
+
 ./claude/
 .postman/
 /postman/
 /.claude/settings.local.json
+/deploy/k8s/README.md

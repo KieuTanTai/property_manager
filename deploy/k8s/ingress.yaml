@@ -1,0 +1,46 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway
+  annotations:
+    # The Gateway pod itself serves HTTPS using the internal TLS Secret.
+    nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - REPLACE_WITH_PUBLIC_API_HOST
+      secretName: backend-internal-tls
+  rules:
+    - host: REPLACE_WITH_PUBLIC_API_HOST
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8443
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payment
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - REPLACE_WITH_PUBLIC_API_HOST
+      secretName: backend-internal-tls
+  rules:
+    - host: REPLACE_WITH_PUBLIC_API_HOST
+      http:
+        paths:
+          - path: /api/payment
+            pathType: Prefix
+            backend:
+              service:
+                name: payment
+                port:
+                  number: 8080
