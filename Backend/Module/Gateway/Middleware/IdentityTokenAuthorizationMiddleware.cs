@@ -121,6 +121,7 @@ namespace Gateway.Middleware
         private static bool IsPublicEndpoint(string method, PathString path)
         {
             if (path.Equals("/api/account/login", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/account/login/google", StringComparison.OrdinalIgnoreCase)
                 || path.Equals("/api/account/register", StringComparison.OrdinalIgnoreCase)
                 || path.Equals("/api/account/session-instance", StringComparison.OrdinalIgnoreCase))
             {

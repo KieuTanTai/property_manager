@@ -46,7 +46,7 @@ namespace Contract.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contact info retrieval request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -75,7 +75,7 @@ namespace Contract.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contact info update request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -102,7 +102,7 @@ namespace Contract.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contact info deletion request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -189,7 +189,7 @@ namespace Contract.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contact info creation request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

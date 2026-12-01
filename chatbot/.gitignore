@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+*.egg
+
+# Virtual environments
+myenv/
+.venv/
+venv/
+venv311/
+ENV/
+*env*/
+*venv*/
+
+# Environment files
+.env
+
+# Build artifacts
+build/
+dist/
+*.spec
+
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+db.*
+db.sqlite3
+
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+**/__init__.py
+docs/pdfs_test/
+tests/output/
+docs/.~*
+storage/
+backend/metadata
+backend/*.zip
+/tests/

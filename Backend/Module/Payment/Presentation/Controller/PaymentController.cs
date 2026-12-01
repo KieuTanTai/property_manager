@@ -50,16 +50,16 @@ namespace Payment.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment url creation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -105,7 +105,7 @@ namespace Payment.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment return handling failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -130,7 +130,7 @@ namespace Payment.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment transaction lookup failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -155,7 +155,7 @@ namespace Payment.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment transaction lookup failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -175,12 +175,12 @@ namespace Payment.Presentation.Controller
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment transaction lookup failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -206,7 +206,7 @@ namespace Payment.Presentation.Controller
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Invoice payment status lookup failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -233,16 +233,16 @@ namespace Payment.Presentation.Controller
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment transaction list failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -269,12 +269,12 @@ namespace Payment.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Payment transaction list failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

@@ -3,6 +3,7 @@ using Identity.Interfaces;
 using Identity.Interfaces.IApplication;
 using Identity.Models.Profile;
 using Identity.Presentation.Record.Profile;
+using Identity.Presentation.Security;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Logging;
 using Shared.ModelHelper;
@@ -15,6 +16,7 @@ namespace Identity.Presentation.Controller
     public partial class ProfileController(
         IUserProfileApplication userProfileApplication,
         IMappingHelper apiHelper,
+        IConfiguration configuration,
         ILogger<ProfileController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
@@ -25,6 +27,8 @@ namespace Identity.Presentation.Controller
         private readonly ILogger<ProfileController> _logger = logger;
 
         private readonly IUserProfileApplication _userProfileApplication = userProfileApplication;
+
+        private readonly IConfiguration _configuration = configuration;
 
         #region GET
 
@@ -172,6 +176,7 @@ namespace Identity.Presentation.Controller
             CancellationToken cancellationToken)
         {
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile creation request received.");
+            if (!CanManageProfile(requestDto.AccountId)) return BadRequest("You are not authorized to create a profile for this account. Just the account owner or an admin can create a profile.");
             if (!IsValidCreateProfileRequest(requestDto))
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Profile creation request rejected by input validation.");
@@ -201,6 +206,7 @@ namespace Identity.Presentation.Controller
         public async Task<ActionResult<RecordProfileResponse>> UpdateUserProfileAsync([FromBody] RecordUpdateProfileRequest requestDto, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile update request received.");
+            if (!CanManageProfile(requestDto.AccountId)) return BadRequest("You are not authorized to update this profile. Just the account owner or an admin can update a profile.");
             if (!TryCreateUpdatedProfile(requestDto, out var newProfileModel, out var validationError))
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Profile update request rejected by input validation.");
@@ -223,6 +229,14 @@ namespace Identity.Presentation.Controller
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Profile update request failed.");
                 return BadRequest($"An error occurred \n {ex.Message}");
             }
+        }
+
+        private bool CanManageProfile(Guid targetAccountId)
+        {
+            if (!AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out var callerAccountId, out var roles, out var permissions))
+                return false;
+            return callerAccountId == targetAccountId ||
+                   roles.Contains("ADMIN");
         }
 
         [GeneratedRegex(@"^(03|05|07|08|09)\d{8}$")]

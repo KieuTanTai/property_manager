@@ -2,6 +2,7 @@ using Identity.Interfaces.IApplication;
 using Identity.Models.Permission;
 using Identity.Models.Role;
 using Identity.Presentation.Record.Authorization;
+using Identity.Presentation.Security;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Enum;
 using Shared.Logging;
@@ -14,14 +15,23 @@ namespace Identity.Presentation.Controller
     [Route("api/[controller]")]
     public class AuthorizationController(
         IAuthorizationApplication authorizationApplication,
+        IConfiguration configuration,
         ILogger<AuthorizationController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
         private readonly IAuthorizationApplication _authorizationApplication = authorizationApplication;
 
+        private readonly IConfiguration _configuration = configuration;
+
         private readonly ILogPool _logPool = logPool;
 
         private readonly ILogger<AuthorizationController> _logger = logger;
+
+        private bool HasPermission(string permissionCode)
+        {
+            return AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out _, out _, out var permissions) &&
+                   permissions.Contains(permissionCode);
+        }
 
         #region GET
 
@@ -42,12 +52,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Role list request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -71,12 +81,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Role lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -96,12 +106,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Permission list request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -125,12 +135,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Permission lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -156,12 +166,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -172,6 +182,8 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_ROLE_ASSIGN")) return Forbid();
+
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
                 return BadRequest("Account id and at least one valid role id are required.");
@@ -185,12 +197,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -212,12 +224,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -228,6 +240,8 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN")) return Forbid();
+
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
                 return BadRequest("Account id and at least one valid permission id are required.");
@@ -241,12 +255,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -280,12 +294,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -296,6 +310,8 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_ROLE_ASSIGN")) return Forbid();
+
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
                 return BadRequest("Account id and at least one valid role id are required.");
@@ -309,12 +325,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -343,12 +359,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -359,6 +375,8 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN")) return Forbid();
+
             if (!IsValidId(accountId) || request.Ids.Any(id => id == Guid.Empty))
             {
                 return BadRequest("Account id and valid permission ids are required.");
@@ -372,12 +390,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization operation failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

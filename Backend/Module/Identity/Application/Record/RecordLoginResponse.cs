@@ -6,5 +6,6 @@ namespace Identity.Application.Record
     public record RecordLoginResponse(
         RecordAuthResponse Account,
         RecordProfileResponse? Profile,
-        string AccessToken);
+        string AccessToken,
+        bool HasPassword);
 }

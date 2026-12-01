@@ -1,11 +1,19 @@
 namespace Identity.Models.Role
 {
-    public class RolePermissionModel(Guid roleId, Guid permissionId)
+    public class RolePermissionModel
     {
-        public Guid RoleId { get; init; } = roleId;
+        public RolePermissionModel() { }
 
-        public Guid PermissionId { get; init; } = permissionId;
+        public RolePermissionModel(Guid roleId, Guid permissionId)
+        {
+            RoleId = roleId;
+            PermissionId = permissionId;
+        }
 
-        public DateTime AssignedAt { get; init; } = DateTime.Now;
+        public Guid RoleId { get; private set; }
+
+        public Guid PermissionId { get; private set; }
+
+        public DateTime AssignedAt { get; private set; } = DateTime.Now;
     }
 }

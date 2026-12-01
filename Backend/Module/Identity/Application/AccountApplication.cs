@@ -20,6 +20,7 @@ namespace Identity.Application
         IAuthorizationApplication roleApplication,
         IIdentityHelper<AccountModel> accountHelper,
         IMappingHelper apiHelper,
+        IGoogleIdentityTokenValidator googleIdentityTokenValidator,
         IJwtTokenService jwtTokenService,
         ILogger<AccountApplication> logger,
         ILogPool logPool)
@@ -39,6 +40,8 @@ namespace Identity.Application
         private readonly IMappingHelper _apiHelper = apiHelper;
 
         private readonly IJwtTokenService _jwtTokenService = jwtTokenService;
+
+        private readonly IGoogleIdentityTokenValidator _googleIdentityTokenValidator = googleIdentityTokenValidator;
 
         private readonly ILogPool _logPool = logPool;
 
@@ -83,7 +86,7 @@ namespace Identity.Application
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Login rejected because the account is inactive.");
                 throw new InvalidOperationException("Account is not active.");
             }
-            var verifyResult = !_accountHelper.VerifyPassword(accountModel, password, accountModel.AccountPassword!);
+            var verifyResult = accountModel.AccountPassword is null || !_accountHelper.VerifyPassword(accountModel, password, accountModel.AccountPassword);
             if (verifyResult)
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Login rejected because the password is invalid.");
@@ -94,13 +97,18 @@ namespace Identity.Application
             return loginResponse;
         }
 
-        public async Task<bool> LogoutAsync(string email, CancellationToken cancellationToken = default)
+        public async Task<RecordLoginResponse> LoginWithGoogleAsync(string credential, CancellationToken cancellationToken = default)
         {
-            _logger.LogLayerWarning(_logPool, Module, Layer, "Logout requested but operation is not implemented.");
-            throw new NotImplementedException();
+            var google = await _googleIdentityTokenValidator.ValidateAsync(credential, cancellationToken);
+            var account = await _accountRepository.GetAccountForLoginByGoogleIdAsync(google.GoogleId, cancellationToken);
+            account ??= await RegisterGoogleAccountAsync(google, cancellationToken);
+
+            if (!string.Equals(account.AccountEmail, google.Email, StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("Google account email does not match the linked account email.");
+            return !account.AccountIsActive ? throw new InvalidOperationException("Account is not active.") : CreateLoginResponse(account);
         }
 
-        public async Task<int> ChangePasswordAsync(string email, string oldPassword, string newPassword, CancellationToken cancellationToken = default)
+        public async Task<int> ChangePasswordAsync(string email, string? oldPassword, string newPassword, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Change password operation started.");
             var accountModel = await GetAccountByEmailAsync(email, true, cancellationToken);
@@ -110,10 +118,20 @@ namespace Identity.Application
                 throw new InvalidOperationException("Account is not active.");
             }
 
-            if (!_accountHelper.VerifyPassword(accountModel, oldPassword, accountModel.AccountPassword!))
+            if (string.IsNullOrWhiteSpace(accountModel.AccountPassword))
             {
-                _logger.LogLayerWarning(_logPool, Module, Layer, "Password change rejected because the current password is invalid.");
-                throw new InvalidOperationException("Account password is invalid.");
+                if (!string.IsNullOrWhiteSpace(oldPassword))
+                    throw new InvalidOperationException("This account does not have a current password.");
+            }
+            else if (string.IsNullOrWhiteSpace(oldPassword))
+            {
+                _logger.LogLayerWarning(_logPool, Module, Layer, "Password change rejected because the current password was not provided.");
+                throw new InvalidOperationException("Current password is required.");
+            }
+            else if (!_accountHelper.VerifyPassword(accountModel, oldPassword, accountModel.AccountPassword))
+            {
+                _logger.LogLayerWarning(_logPool, Module, Layer, "Password change rejected because the current password is incorrect.");
+                throw new InvalidOperationException("Current password is incorrect.");
             }
 
             var hashedPassword = _accountHelper.GetHashPassword(accountModel, newPassword);
@@ -133,7 +151,7 @@ namespace Identity.Application
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Self-deactivate account operation started.");
             var accountModel = await GetAccountByEmailAsync(email, true, cancellationToken);
-            if (!_accountHelper.VerifyPassword(accountModel, password, accountModel.AccountPassword!))
+            if (accountModel.AccountPassword is null || !_accountHelper.VerifyPassword(accountModel, password, accountModel.AccountPassword))
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Account deactivation rejected because the password is invalid.");
                 throw new InvalidOperationException("Account password is invalid.");
@@ -263,12 +281,27 @@ namespace Identity.Application
 
         #region Private
 
+        private async Task<AccountModel> RegisterGoogleAccountAsync(GoogleIdentity google, CancellationToken cancellationToken)
+        {
+            _logger.LogLayerDebug(_logPool, Module, Layer, "Google account registration operation started.");
+            await EnsureEmailAvailableAsync(google.Email, cancellationToken);
+
+            var account = new AccountModel(google.Email, null, google.GoogleId, true, true);
+            await _accountRepository.AddAsync(account, cancellationToken);
+            var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
+            if (affectedRows == 0)
+                throw new InvalidOperationException("Failed to create Google account.");
+
+            _logger.LogLayerInformation(_logPool, Module, Layer, "Google account registration completed.");
+            return account;
+        }
+
         private RecordLoginResponse CreateLoginResponse(AccountModel account)
         {
             var authResponse = MapLoginAccount(account);
             var profileResponse = MapLoginProfile(account);
             var accessToken = CreateAccessToken(authResponse);
-            return new RecordLoginResponse(authResponse, profileResponse, accessToken);
+            return new RecordLoginResponse(authResponse, profileResponse, accessToken, !string.IsNullOrWhiteSpace(account.AccountPassword));
         }
 
         private RecordAuthResponse MapLoginAccount(AccountModel account)

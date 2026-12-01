@@ -39,12 +39,12 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation creation request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -73,12 +73,12 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation update request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -99,16 +99,16 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (ArgumentException ex)
             {
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation deletion request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -135,12 +135,12 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation list request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -157,12 +157,12 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -183,16 +183,16 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (InvalidOperationException ex)
             {
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -217,12 +217,12 @@ namespace Contract.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Regulation status request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

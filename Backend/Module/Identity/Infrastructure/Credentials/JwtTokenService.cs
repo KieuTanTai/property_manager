@@ -20,18 +20,19 @@ namespace Identity.Infrastructure.Credentials
         {
             var now = DateTime.UtcNow;
             var key = _signingKeyProvider.GetCurrentSigningKey();
-            var claims = new List<Claim>
-            {
+            List<Claim> claims =
+            [
                 new(JwtRegisteredClaimNames.Sub, account.AccountId.ToString()),
                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
                 new(JwtRegisteredClaimNames.Iat, new DateTimeOffset(now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
-                new("version", _options.Version.ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer32)
-            };
-            claims.AddRange(account.RoleCodes.Select(role => new Claim("roles", role)));
-            claims.AddRange(account.RolePermissionCodes
-                .Concat(account.AdditionalPermissionCodes)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(permission => new Claim("permissions", permission)));
+                new("version", _options.Version.ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer32),
+                .. account.RoleCodes.Select(role => new Claim("roles", role)),
+                .. account.RolePermissionCodes
+                    .Concat(account.AdditionalPermissionCodes)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(permission => new Claim("permissions", permission))
+
+            ];
 
             var token = new JwtSecurityToken(
                 _options.Issuer,

@@ -73,13 +73,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Contract creation request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Contract creation request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -126,19 +126,19 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Contract update request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (ArgumentException ex)
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Contract update request was rejected.");
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Contract update request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -176,19 +176,19 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Contract termination request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (ArgumentException ex)
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Contract termination request was rejected.");
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Contract termination request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -222,12 +222,12 @@ namespace Contract.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Contract list request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contract list request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -263,12 +263,12 @@ namespace Contract.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Contract lookup request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Contract lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -305,13 +305,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Contract status request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Contract status request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
