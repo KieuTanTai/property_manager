@@ -4,6 +4,4 @@ namespace Identity.Interfaces.Credentials
     {
         Task<GoogleIdentity> ValidateAsync(string idToken, CancellationToken cancellationToken = default);
     }
-
-    public sealed record GoogleIdentity(string GoogleId, string Email);
 }

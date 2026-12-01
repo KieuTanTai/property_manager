@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Identity.Interfaces.Credentials;
+using Identity.Infrastructure.Credentials.Models;
 
 namespace Identity.Infrastructure.Credentials
 {
@@ -30,14 +31,6 @@ namespace Identity.Infrastructure.Credentials
 
             return new GoogleIdentity(claims.Subject, claims.Email.Trim().ToLowerInvariant());
         }
-
-        private sealed record GoogleTokenInfo(
-            [property: System.Text.Json.Serialization.JsonPropertyName("aud")] string? Audience,
-            [property: System.Text.Json.Serialization.JsonPropertyName("iss")] string? Issuer,
-            [property: System.Text.Json.Serialization.JsonPropertyName("email_verified")] JsonElement EmailVerified,
-            [property: System.Text.Json.Serialization.JsonPropertyName("sub")] string? Subject,
-            [property: System.Text.Json.Serialization.JsonPropertyName("email")] string? Email,
-            [property: System.Text.Json.Serialization.JsonPropertyName("exp")] JsonElement ExpiresAt);
 
         private static bool TryGetExpiration(JsonElement value, out long expiration)
         {
