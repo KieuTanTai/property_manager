@@ -8,6 +8,7 @@ export interface LoginModalProps {
         accountId: string;
         email: string;
         accessToken: string;
+        hasPassword: boolean;
         roleCodes: string[];
         permissionCodes: string[];
         sessionInstanceId: string;

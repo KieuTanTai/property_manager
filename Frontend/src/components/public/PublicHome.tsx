@@ -639,7 +639,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                     gửi yêu cầu và trả lời thư.</p>}
                             {!googleIdentityReady &&
                                 <p className="mt-2 text-xs text-slate-400">Đăng nhập Google chưa khả dụng. Kiểm tra
-                                    VITE_GOOGLE_CLIENT_ID và kết nối mạng.</p>}
+                                    google id và kết nối mạng.</p>}
                             <fieldset disabled={!contactSenderEmail || contactSending}
                                       className="mt-5 grid gap-4 disabled:opacity-50 sm:grid-cols-2">
                                 <label className="block"><span

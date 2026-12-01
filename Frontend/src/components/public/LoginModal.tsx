@@ -1,4 +1,4 @@
-import React, {useState} from "react"
+import React, {useEffect, useRef, useState} from "react"
 import {identityApi} from "@/api/identity.ts"
 import {ProcessingForm} from "../modules/shared"
 import type {LoginModalProps as Props} from "./types"
@@ -8,6 +8,65 @@ export function LoginModal({onClose, onLogin}: Props) {
     const [password, setPassword] = useState("")
     const [error, setError] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [googleReady, setGoogleReady] = useState(false)
+    const googleButtonRef = useRef<HTMLDivElement>(null)
+
+    const completeLogin = async (result: Awaited<ReturnType<typeof identityApi.loginAccount>>) => {
+        const {sessionInstanceId} = await identityApi.getSessionInstanceId()
+        const roleCodes = result.account.roleCodes ?? []
+        const permissionCodes = [...new Set([
+            ...(result.account.rolePermissionCodes ?? []),
+            ...(result.account.additionalPermissionCodes ?? []),
+        ])]
+        onLogin({accountId: result.account.accountId, email: result.account.email, accessToken: result.accessToken, hasPassword: result.hasPassword,
+            roleCodes, permissionCodes, sessionInstanceId, lastActivityAt: Date.now()})
+    }
+
+    useEffect(() => {
+        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+        if (!clientId || !googleButtonRef.current) return
+        let active = true
+        let pendingScript: HTMLScriptElement | null = null
+        const renderButton = () => {
+            const google = (window as any).google
+            if (!active || !google?.accounts?.id || !googleButtonRef.current) return
+            google.accounts.id.initialize({
+                client_id: clientId,
+                callback: async (response: {credential?: string}) => {
+                    if (!response.credential) return setError("Google không trả về thông tin đăng nhập.")
+                    setError(null)
+                    setIsSubmitting(true)
+                    try {
+                        await completeLogin(await identityApi.loginWithGoogle(response.credential))
+                    } catch (cause) {
+                        setError(cause instanceof Error ? cause.message : "Không thể đăng nhập bằng Google.")
+                    } finally {
+                        setIsSubmitting(false)
+                    }
+                },
+            })
+            google.accounts.id.renderButton(googleButtonRef.current, {type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: Math.min(360, googleButtonRef.current.clientWidth)})
+            setGoogleReady(true)
+        }
+        const existing = (window as any).google
+        if (existing?.accounts?.id) renderButton()
+        else {
+            let script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]')
+            if (!script) {
+                script = document.createElement("script")
+                script.src = "https://accounts.google.com/gsi/client"
+                script.async = true
+                script.defer = true
+                document.head.appendChild(script)
+            }
+            pendingScript = script
+            script.addEventListener("load", renderButton)
+        }
+        return () => {
+            active = false
+            pendingScript?.removeEventListener("load", renderButton)
+        }
+    }, [])
 
     const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -15,22 +74,7 @@ export function LoginModal({onClose, onLogin}: Props) {
         setIsSubmitting(true)
 
         try {
-            const result = await identityApi.loginAccount(email.trim(), password)
-            const {sessionInstanceId} = await identityApi.getSessionInstanceId()
-            const roleCodes = result.account.roleCodes ?? []
-            const permissionCodes = [...new Set([
-                ...(result.account.rolePermissionCodes ?? []),
-                ...(result.account.additionalPermissionCodes ?? []),
-            ])]
-            onLogin({
-                accountId: result.account.accountId,
-                email: result.account.email,
-                accessToken: result.accessToken,
-                roleCodes,
-                permissionCodes,
-                sessionInstanceId,
-                lastActivityAt: Date.now(),
-            })
+            await completeLogin(await identityApi.loginAccount(email.trim(), password))
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : "Không thể đăng nhập. Vui lòng thử lại.")
         } finally {
@@ -65,9 +109,8 @@ export function LoginModal({onClose, onLogin}: Props) {
                     </div>
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">ManagerSpace</p>
                     <h2 id="login-title" className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Đăng nhập
-                        quản lý</h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">Đăng nhập bằng tài khoản đã được cấp để vào
-                        không gian làm việc.</p>
+                        tài khoản</h2>
+                    <p className="mt-2 text-sm leading-6 text-slate-500">Đăng nhập bằng email và mật khẩu hoặc tài khoản Google đã xác minh.</p>
                 </div>
 
                 <ProcessingForm processing={isSubmitting} onSubmit={handleSubmit} autoComplete="on"
@@ -109,10 +152,11 @@ export function LoginModal({onClose, onLogin}: Props) {
                         >
                             {isSubmitting ? "Đang xác thực..." : "Đăng nhập"}
                         </button>
+                        <div className="relative py-1 text-center text-xs text-slate-400"><span className="bg-white px-2">hoặc</span><span className="absolute left-0 right-0 top-1/2 -z-10 border-t border-slate-200" /></div>
+                        {import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ? <div ref={googleButtonRef} className={`flex min-h-10 justify-center ${isSubmitting || !googleReady ? "pointer-events-none opacity-60" : ""}`} /> : <p className="text-center text-xs text-slate-400">Đăng nhập Google chưa được cấu hình.</p>}
                     </div>
                 </ProcessingForm>
-                <p className="mt-5 text-center text-xs leading-5 text-slate-400">Tài khoản khách thuê được ban quản lý
-                    cấp sau khi ký hợp đồng.</p>
+                <p className="mt-5 text-center text-xs leading-5 text-slate-400">Lần đăng nhập Google đầu tiên sẽ tạo tài khoản với quyền cơ bản nếu email chưa có trong hệ thống.</p>
             </section>
         </div>
     )

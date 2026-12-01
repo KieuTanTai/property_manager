@@ -34,6 +34,7 @@ export type RoleModel = {
 export type AccountModel = {
     accountId: string
     accountEmail: string
+    accountGoogleId?: string | null
     accountIsActive: boolean
     accountCreatedAt: string
     accountUpdatedAt: string
@@ -61,4 +62,5 @@ export type RecordLoginResponse = {
     account: RecordAuthResponse
     profile: UserProfileModel | null
     accessToken: string
+    hasPassword: boolean
 }

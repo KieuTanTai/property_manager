@@ -7,6 +7,7 @@ import {
 } from "@/components/premises/types"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {createApiHeaders} from "@/api/authHeaders"
+import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
 
 const apiBase = (import.meta.env.VITE_IDENTITY_API_BASE_URL || "/api").replace(/\/$/, "")
 
@@ -62,21 +63,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         const headers = createApiHeaders(init?.headers)
         if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json")
         response = await fetch(`${apiBase}${path}`, {...init, headers})
-        console.log(`response: ${response}`)
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") throw error
-        throw new Error(`Không thể kết nối Premise API tại ${apiBase}. Kiểm tra backend và HTTPS.`)
+        throw new Error(networkErrorMessage("Premise API"))
     }
 
     if (!response.ok) {
         const body = await response.text()
-        let detail = body
-        try {
-            const problem = JSON.parse(body) as { detail?: string; message?: string; title?: string }
-            detail = problem.detail || problem.message || problem.title || body
-        } catch {
-            // ASP.NET có thể trả lỗi dạng plain text.
-        }
+        const detail = apiErrorMessage(response.status, body, "Premise request failed.")
         if (response.status === 404 && /no (premises|locations|products) found/i.test(detail)) {
             return [] as T
         }

@@ -9,6 +9,7 @@ import type {
     UserProfileModel,
 } from "@/types/identity"
 import {createApiHeaders} from "@/api/authHeaders"
+import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
 
 export type {
     AccountModel,
@@ -51,20 +52,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         const headers = createApiHeaders(init?.headers)
         if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json")
         response = await fetch(`${apiBase}${path}`, {...init, headers})
-    } catch {
-        throw new Error(`Không thể kết nối Gateway API tại ${apiBase}. Kiểm tra Gateway có chạy không.`)
+    } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error
+        throw new Error(networkErrorMessage("Identity API"))
     }
 
     if (!response.ok) {
-        const body = await response.text()
-        let detail = body
-        try {
-            const problem = JSON.parse(body) as { detail?: string; message?: string; title?: string }
-            detail = problem.detail || problem.message || problem.title || body
-        } catch {
-            // ASP.NET có thể trả lỗi dạng plain text.
-        }
-        throw new Error(detail || `Identity API trả về HTTP ${response.status}.`)
+        throw new Error(apiErrorMessage(response.status, await response.text(), "Identity request failed."))
     }
     if (response.status === 204) return undefined as T
     return await response.json() as Promise<T>
@@ -156,9 +150,20 @@ export const identityApi = {
         })
         return toProfileModel(updated)
     },
+    changePassword(email: string, oldPassword: string | null, newPassword: string) {
+        return request<number>("/account/password/change", {
+            method: "PUT", body: JSON.stringify({email, oldPassword, newPassword}),
+        })
+    },
     async loginAccount(email: string, password: string): Promise<RecordLoginResponse> {
         const result = await request<RecordLoginResponse & { profile: ApiProfile | null }>("/account/login", {
             method: "POST", body: JSON.stringify({email, password}), credentials: "include"
+        })
+        return {...result, profile: result.profile ? toProfileModel(result.profile) : null}
+    },
+    async loginWithGoogle(credential: string): Promise<RecordLoginResponse> {
+        const result = await request<RecordLoginResponse & { profile: ApiProfile | null }>("/account/login/google", {
+            method: "POST", body: JSON.stringify({credential}), credentials: "include"
         })
         return {...result, profile: result.profile ? toProfileModel(result.profile) : null}
     },

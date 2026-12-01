@@ -16,5 +16,7 @@ export interface ManagerWorkspaceProps {
     email: string
     roleCodes: string[]
     permissionCodes: string[]
+    hasPassword: boolean
+    onPasswordChanged: () => void
     onLogout: () => void
 }

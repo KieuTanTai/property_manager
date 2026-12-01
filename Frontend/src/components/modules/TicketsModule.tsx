@@ -16,6 +16,7 @@ import {FormField, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls}
 import {ImageAttachments} from "./ImageAttachments"
 import {hasRole} from "@/utils/authorization"
 import {getSessionAccessToken} from "@/api/authHeaders"
+import {apiErrorMessage} from "@/api/apiError"
 import {HubConnectionBuilder, LogLevel} from "@microsoft/signalr"
 
 const button = "rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
@@ -139,7 +140,7 @@ export function TicketsModule({
 
         void connection.start().catch((cause: unknown) => {
             if (disposed) return
-            const detail = cause instanceof Error ? cause.message : "Không thể kết nối SignalR."
+            const detail = apiErrorMessage(503, cause instanceof Error ? cause.message : "", "Không thể kết nối thông báo thời gian thực.")
             setNotificationLoadError(detail)
         })
 

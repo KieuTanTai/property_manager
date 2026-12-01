@@ -1,8 +1,10 @@
-import {useEffect, useRef, useState} from "react"
+import {lazy, Suspense, useEffect, useRef, useState} from "react"
 import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
 import {PublicHome} from "./components/public/PublicHome"
-import {ManagerWorkspace} from "./components/modules/ManagerWorkspace"
+import {ConsultationChatWidget} from "./components/public/ConsultationChatWidget"
+
+const ManagerWorkspace = lazy(() => import("./components/modules/ManagerWorkspace").then(({ManagerWorkspace}) => ({default: ManagerWorkspace})))
 
 const MANAGER_PATH = "/manager"
 const SESSION_KEY = "managerspace.session"
@@ -13,6 +15,7 @@ type ManagerSession = {
     accountId: string
     email: string
     accessToken: string
+    hasPassword: boolean
     roleCodes: string[]
     permissionCodes: string[]
     sessionInstanceId: string
@@ -24,6 +27,8 @@ function loadSession(): ManagerSession | null {
         const stored = sessionStorage.getItem(SESSION_KEY)
         if (!stored) return null
         const session = JSON.parse(stored) as ManagerSession
+        // Sessions created before hasPassword was added should remain usable.
+        if (typeof session.hasPassword !== "boolean") session.hasPassword = true
         if (!session.email || !session.accountId || !session.accessToken || !session.sessionInstanceId || !session.lastActivityAt || !Array.isArray(session.permissionCodes)) {
             sessionStorage.removeItem(SESSION_KEY)
             return null
@@ -155,9 +160,13 @@ export default function App() {
     return (
         <>
             {isManagerRoute && session ? (
-                <ManagerWorkspace accountId={session.accountId} email={session.email} roleCodes={session.roleCodes}
-                                  permissionCodes={session.permissionCodes}
-                                  onLogout={handleLogout}/>
+                <Suspense fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải không gian làm việc…</div>}>
+                    <ManagerWorkspace accountId={session.accountId} email={session.email} roleCodes={session.roleCodes}
+                                      permissionCodes={session.permissionCodes}
+                                      hasPassword={session.hasPassword}
+                                      onPasswordChanged={() => setSession((current) => current ? {...current, hasPassword: true} : current)}
+                                      onLogout={handleLogout}/>
+                </Suspense>
             ) : (
                 <PublicHome onManager={openManager}/>
             )}
@@ -173,6 +182,7 @@ export default function App() {
                                                      className="ml-1 font-semibold underline">Về trang chủ</button>
                 </div>
             )}
+            <ConsultationChatWidget/>
         </>
     )
 }
