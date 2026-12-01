@@ -9,7 +9,6 @@ import os
 import time
 from pathlib import Path
 import traceback
-import uuid
 
 from ollama import embed
 
@@ -45,7 +44,7 @@ class DocumentListView(APIView):
     def get(self, request):
         doc_app = _container.document_application()
         
-        result = doc_app.list_files(str(request.data.get("conversation_id")), file_caller="DocumentListView")
+        result = doc_app.list_files(int(request.data.get("conversation_id")), file_caller="DocumentListView")
         cloud_ids = result.cloud_ids
         names = result.names
         
@@ -95,7 +94,7 @@ class DocumentUploadView(APIView):
 
             response = doc_app.upload_document(create_req, Path(__file__).name)
             conversation.run_application_pipeline(create_req.provider, create_req.model_name, cons, response.info.summarize, Path(__file__).name)
-            conversation.rename_conversation(str(cons.conversations_id), response.info.conversation_title, Path(__file__).name)
+            conversation.rename_conversation(cons.conversations_id, response.info.conversation_title, Path(__file__).name)
             time_counter = asdict(response.time_counter) if response.time_counter else {}
             self.sys_logger.info(f"Document upload and processing completed for conversation {create_req.conversation_id}", source="DocumentUploadView", call_by="post")
             self.sys_logger.info(f"File uploaded successfully: {conversation.list_conversations}", source="DocumentUploadView", call_by="post")
@@ -140,7 +139,7 @@ class MessageListViewByConversation(APIView):
         try:
             message_app = _container.message_application()
 
-            return message_app.get_conversation_messages(str(request.query_params.get("conversation_id")),50,0,Path(__file__).name)
+            return message_app.get_conversation_messages(int(request.query_params.get("conversation_id")),50,0,Path(__file__).name)
         except ValueError as e:
             self.sys_logger.error(f"Validation Error: {e}", source="MessageListViewByConversation", call_by="get", method_call="get_conversation_messages")
 
@@ -159,7 +158,7 @@ class SendMesssage(APIView):
             model_name = get_model_name(config_provider,provider_name)
             print(f"model_name: {model_name}")
             pipeline_type = EPipelineType.BASE
-            conversation_id= request.data.get("conversation_id")
+            conversation_id= int(request.data.get("conversation_id"))
             embedding_model_name= get_embedding_model(config_provider,provider_name)
             print(f"embedding_model_name: {embedding_model_name}")
             print(f"conversation_id: {conversation_id}")
@@ -170,10 +169,10 @@ class SendMesssage(APIView):
                 pipeline_type=pipeline_type,
                 conversation_id=conversation_id,
             )
-            response_data=message_app.send_message(str(conversation_id), user_input, provider_name, model_name, embedding_model_name,pipeline_type, Path(__file__).name)
+            response_data=message_app.send_message(conversation_id, user_input, provider_name, model_name, embedding_model_name,pipeline_type, Path(__file__).name)
             print(f"response_data.user_message_id: {response_data.user_message_id}")
             print(f"response_data.assistant_message_id: {response_data.assistant_message_id}")
-            list_messages = message_app.get_conversation_messages(str(conversation_id),50,0,Path(__file__).name)
+            list_messages = message_app.get_conversation_messages(conversation_id,50,0,Path(__file__).name)
             print(f"list_messages: {list_messages.messages.count}")
             messages_str = [asdict(message) for message in list_messages.messages]
             last_message : IMessageDTO | None = list_messages.messages[-1] if list_messages.messages else None

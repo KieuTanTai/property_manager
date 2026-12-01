@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-import uuid
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
@@ -23,7 +22,7 @@ class IConversationJob(ABC):
         pass
 
     @abstractmethod
-    def change_title_conversation(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def change_title_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         """Changes the title of the conversation document.
         Args:
             conversation_id (str): The ID of the conversation to rename.
@@ -35,7 +34,7 @@ class IConversationJob(ABC):
         pass
 
     @abstractmethod
-    def remove_conversation(self, conversation_id: str, file_caller: str = "") -> int:
+    def remove_conversation(self, conversation_id: int, file_caller: str = "") -> int:
         """Removes the conversation and any associated resources.
         Args:
             conversation_id (str): The ID of the conversation to remove.
@@ -148,12 +147,12 @@ class IConversationJob(ABC):
 
     @abstractmethod
     def check_existed_conversation(
-        self, conversation_id: uuid.UUID, file_caller: str = ""
+        self, conversation_id: int, file_caller: str = ""
     ) -> ConversationModel | None:
         """
         Checks if a conversation with the given ID exists.
         Args:
-            conversation_id (uuid.UUID): The ID of the conversation for which to check existence.
+            conversation_id (int): The ID of the conversation for which to check existence.
             file_caller (str): The file caller for the conversation.
         Returns:
             ConversationModel | None: The conversation model if it exists, or None if not found.

@@ -18,7 +18,7 @@ class IConversationApplication(ABC):
         pass
 
     @abstractmethod
-    def rename_conversation(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def rename_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         """
         Rename an existing conversation.
         :param conversation_id: The ID of the conversation to rename.
@@ -29,7 +29,7 @@ class IConversationApplication(ABC):
         pass
 
     # @abstractmethod
-    # def remove_conversation(self, conversation_id: str, file_caller: str = "") -> int:
+    # def remove_conversation(self, conversation_id: int, file_caller: str = "") -> int:
     #     pass
 
     @abstractmethod

@@ -12,7 +12,7 @@ class IMessageJob(ABC):
     """Contract for RAG Chat Message Processing."""
     
     @abstractmethod
-    def get_conversation(self, conversation_id: str) -> ConversationModel:
+    def get_conversation(self, conversation_id: int) -> ConversationModel:
         """Step 1: Lấy thông tin phòng chat"""
         pass
 
@@ -32,16 +32,16 @@ class IMessageJob(ABC):
         pass
     
     @abstractmethod
-    def get_conversation_title(self, conversation_id: str) -> str:
+    def get_conversation_title(self, conversation_id: int) -> str:
         """Trả về conversation_title"""
         pass
     
     @abstractmethod
-    def get_messages(self, conversation_id: str, limit: int, offset: int) ->list[IMessageDTO]:
+    def get_messages(self, conversation_id: int, limit: int, offset: int) ->list[IMessageDTO]:
         """Lấy danh sách tin nhắn có phân trang"""
         pass
     
     @abstractmethod
-    def count_messages(self, conversation_id: str) -> int:
+    def count_messages(self, conversation_id: int) -> int:
         """Đếm tổng số tin nhắn"""
         pass

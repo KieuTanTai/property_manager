@@ -41,7 +41,7 @@ try:
         "smartdocs",
         broker=_redis_broker,
         backend=_redis_backend,
-        include=["backend.apps.tasks"],
+        include=[],
     )
     _celery_app.conf.update(
         task_serializer="json",
@@ -158,7 +158,8 @@ WSGI_APPLICATION = "app.wsgi.application"
 ASGI_APPLICATION = "app.asgi.application"
 
 # ── Database Configuration ───────────────────────────────────────────────────────
-# Falls back to SQLite if DB_ENGINE is not set or unavailable.
+# MariaDB is accessed through Django's MySQL backend. SQLite is only used when
+# explicitly selected with DB_ENGINE=django.db.backends.sqlite3.
 db_engine = os.getenv("DB_ENGINE", "django.db.backends.mysql")
 if db_engine == "django.db.backends.mariadb":
     db_engine = "django.db.backends.mysql"
@@ -169,33 +170,36 @@ db_password = os.getenv("DB_PASSWORD", "change-me")
 db_host = os.getenv("DB_HOST", "127.0.0.1")
 db_port = os.getenv("DB_PORT", "3306")
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+# `mysql` is a Compose service hostname and cannot resolve when Django runs
+# directly from a host virtualenv. Keep the user's .env untouched and translate
+# that common container-only value to the local MariaDB listener in this mode.
+if db_host == "mysql":
+    db_host = "host.docker.internal" if Path("/.dockerenv").exists() else "127.0.0.1"
 
-# Attempt MariaDB if DB_ENGINE is explicitly set and MySQL client is available.
-if os.getenv("DB_ENGINE") and os.getenv("DB_ENGINE") != "django.db.backends.sqlite3":
-    try:
-        import MySQLdb  # noqa: F401 — only to verify the driver is available
-        DATABASES = {
-            "default": {
-                "ENGINE": db_engine,
-                "NAME": db_name,
-                "USER": db_user,
-                "PASSWORD": db_password,
-                "HOST": db_host,
-                "PORT": db_port,
-                "OPTIONS": {
-                    "charset": "utf8mb4",
-                    "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-                },
-            }
+if db_engine == "django.db.backends.sqlite3":
+    DATABASES = {
+        "default": {
+            "ENGINE": db_engine,
+            "NAME": BASE_DIR / "db.sqlite3",
         }
-    except ImportError:
-        pass   # MySQL driver not installed; keep SQLite
+    }
+else:
+    import MySQLdb  # noqa: F401 — fail at startup if mysqlclient isn't installed
+
+    DATABASES = {
+        "default": {
+            "ENGINE": db_engine,
+            "NAME": db_name,
+            "USER": db_user,
+            "PASSWORD": db_password,
+            "HOST": db_host,
+            "PORT": db_port,
+            "OPTIONS": {
+                "charset": "utf8mb4",
+                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
+        }
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

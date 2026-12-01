@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-import uuid
 from neo4j_graphrag.embeddings import Embedder
 from neo4j_graphrag.llm.base import LLMInterface
 from neo4j_graphrag.retrievers import VectorCypherRetriever
@@ -28,7 +27,7 @@ class INeo4jService(ABC):
     async def execute_file_to_kg_pipeline(
         self,
         retrieval_query: str,
-        index_name: uuid.UUID,
+        index_name: int,
         params: list[IGraphRagParam],
         llm_model: LLMInterface,
         embedder: Embedder,
@@ -52,7 +51,7 @@ class INeo4jService(ABC):
     def get_vector_cypher_retriever(
         self,
         embedder: Embedder,
-        index_name: uuid.UUID,
+        index_name: int,
         file_caller="",
     ) -> VectorCypherRetriever:
         """
@@ -66,7 +65,7 @@ class INeo4jService(ABC):
         pass
 
     @abstractmethod
-    def create_vector_index(self, index_name: uuid.UUID, dimension: int, label: str = "Chunk", embedding_property: str = "embedding", similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> uuid.UUID:
+    def create_vector_index(self, index_name: int, dimension: int, label: str = "Chunk", embedding_property: str = "embedding", similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> int:
         """
         Creates a vector index in the Neo4j database with the specified parameters.
         :param index_name: Name of the index to create
@@ -79,7 +78,7 @@ class INeo4jService(ABC):
         pass
 
     @abstractmethod
-    def wait_for_index_ready(self, index_name: uuid.UUID, timeout: int = 60, file_caller="") -> bool:
+    def wait_for_index_ready(self, index_name: int, timeout: int = 60, file_caller="") -> bool:
         """
         Waits for the specified vector index to be ready for use in the Neo4j database.
         This method can be used to ensure that the index has been fully created and is available for search operations before proceeding with any queries that rely on the index.
@@ -105,7 +104,7 @@ class INeo4jService(ABC):
 
 
     @abstractmethod
-    def create_graph_retriever(self, template: str, embedder: Embedder, index_name: uuid.UUID, file_caller="") -> VectorCypherRetriever:
+    def create_graph_retriever(self, template: str, embedder: Embedder, index_name: int, file_caller="") -> VectorCypherRetriever:
         """
         Creates a graph retriever based on the provided RAG template, embedder, and index name.
         This method can be used to create a retriever that is configured to retrieve relevant information from the Neo4j database using the specified template and embedding strategy, allowing for flexible retrieval operations based on different templates and embedding configurations.

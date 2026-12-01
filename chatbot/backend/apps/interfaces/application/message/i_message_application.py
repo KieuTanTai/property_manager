@@ -8,7 +8,7 @@ class IMessageApllication:
     @abstractmethod
     def send_message(
         self,
-        conversation_id: str,
+        conversation_id: int,
         user_input: str,
         provider_name: str,
         model_name: str,
@@ -26,7 +26,7 @@ class IMessageApllication:
         pass
 
     @abstractmethod
-    def get_conversation_messages(self, conversation_id: str, limit: int = 50, offset: int = 0, file_caller: str = "") -> IChatHistoryResponse:
+    def get_conversation_messages(self, conversation_id: int, limit: int = 50, offset: int = 0, file_caller: str = "") -> IChatHistoryResponse:
         """
         Lấy thông tin tin nhắn theo ID.
         """

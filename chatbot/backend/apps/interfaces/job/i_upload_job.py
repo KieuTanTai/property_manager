@@ -4,7 +4,6 @@ Interface for Upload Job module.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-import uuid
 
 import faiss
 import numpy as np
@@ -108,7 +107,7 @@ class IUploadJob(ABC):
     @abstractmethod
     def step_cache(
         self,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         chunk_responses: list[IChunkResponse],
         file_caller: str = "",
     ) -> ICacheResponse:
@@ -126,7 +125,7 @@ class IUploadJob(ABC):
     def step_save(
         self,
         provider: EProviderName,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         document_ids: list[str],
         embedding_batches: list[np.ndarray],
         chunk_texts: list[str],
@@ -151,7 +150,7 @@ class IUploadJob(ABC):
     @abstractmethod
     def summarize_document(self, 
                             faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap, 
-                            conversation_id: uuid.UUID,
+                            conversation_id: int,
                             cache_param_values: list[ICacheParamValue],
                             provider: EProviderName,
                             model_name: str,
@@ -175,7 +174,7 @@ class IUploadJob(ABC):
     @abstractmethod
     async def step_build_knowledge_graph(
         self,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         graph_params: list[IGraphRagParam],
         model_name: str,
         embedding_model_name: str,

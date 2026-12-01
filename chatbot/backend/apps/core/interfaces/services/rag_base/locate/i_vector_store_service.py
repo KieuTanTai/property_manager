@@ -6,7 +6,6 @@ Abstract interface for vector storage operations.
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
-import uuid
 
 import numpy as np
 
@@ -48,7 +47,7 @@ class IVectorStoreService(IVectorDBService, ABC):
     def upsert(
         self,
         index: Any,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         file_caller: str = ""
     ) -> IVectorDBUpsertResponse:
         """
@@ -56,7 +55,7 @@ class IVectorStoreService(IVectorDBService, ABC):
         Requires provider-specific index object or identifier to perform upsert operation, and conversation_id for metadata and cache management.
         Args:
             index: Provider-specific index object or identifier
-            conversation_id: Unique identifier for vector (create by plus document_id type string split by `_`: exp: 1234_5678_9012 where 1234 is document_id of file 1, 5678 is document_id of file 2, 
+            conversation_id: Unique identifier for vector (create by plus document_id type string split by `_`: exp: 1234_5678_9012 where 1234 is document_id of file 1, 5678 is document_id of file 2,
                 9012 is document_id of file 3, this is for example when we want to upsert vector of multiple files into same index, so we can use this conversation_id to manage metadata and cache for this vector)
             dimension: Dimensionality of the vector
             np_vectors: Array of vector embeddings (list of floats)
@@ -69,7 +68,7 @@ class IVectorStoreService(IVectorDBService, ABC):
         pass
 
     @abstractmethod
-    def search(self, index: Any, conversation_id: uuid.UUID, query_vector: np.ndarray,  limit=5, 
+    def search(self, index: Any, conversation_id: int, query_vector: np.ndarray,  limit=5,
                allow_ids: set | None = None, chunk_file_map: dict | None = None, file_caller: str = "") -> IVectorDBQueryResponse:
         """
         Perform similarity search.
@@ -90,7 +89,7 @@ class IVectorStoreService(IVectorDBService, ABC):
         pass
 
     @abstractmethod
-    def delete(self, conversation_id: uuid.UUID, file_caller: str = "") -> IVectorDBDeleteResponse:
+    def delete(self, conversation_id: int, file_caller: str = "") -> IVectorDBDeleteResponse:
         """
         Delete vector from store.
 
@@ -104,7 +103,7 @@ class IVectorStoreService(IVectorDBService, ABC):
         pass
 
     # @abstractmethod
-    # def is_existed_in_metadata(self, conversation_id: uuid.UUID) -> Path | None:
+    # def is_existed_in_metadata(self, conversation_id: int) -> Path | None:
     #     """
     #     Check if conversation_id exists in metadata.
 
@@ -116,7 +115,7 @@ class IVectorStoreService(IVectorDBService, ABC):
     #     pass
 
     @abstractmethod
-    def load(self, conversation_id: uuid.UUID, file_caller: str = "") -> IVectorDBLoadResponse:
+    def load(self, conversation_id: int, file_caller: str = "") -> IVectorDBLoadResponse:
         """
         Load vector into store and cache.
 

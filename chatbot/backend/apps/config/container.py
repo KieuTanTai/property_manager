@@ -2,6 +2,7 @@ from pathlib import Path
 from backend.apps.application.conversations.application import ConversationApplication
 from backend.apps.application.document.application import DocumentApplication
 from backend.apps.application.messages.application import MessageApplication
+from backend.apps.consultation.premise_rag_service import PremiseRagService
 from backend.apps.interfaces.application.document.i_document_application import IDocumentApplication
 from dependency_injector import containers, providers
 import redis
@@ -239,6 +240,8 @@ class BackendContainer(containers.DeclarativeContainer):
         message_task=message_task,
         logger=log_pool
     )
+
+    premise_consultation = providers.Singleton(PremiseRagService)
 
     conversation_application = providers.Factory(
         ConversationApplication,

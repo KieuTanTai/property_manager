@@ -20,7 +20,7 @@ class IDocumentApplication(ABC):
         pass
 
     @abstractmethod
-    def list_files(self, conversation_id: str, file_caller: str = "") -> IFileGetResponse:
+    def list_files(self, conversation_id: int, file_caller: str = "") -> IFileGetResponse:
         """
         Lists all files associated with a specific conversation.
         Args:

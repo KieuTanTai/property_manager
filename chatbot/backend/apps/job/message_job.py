@@ -2,7 +2,6 @@ import hashlib
 import time
 from pathlib import Path
 from typing import cast
-import uuid
 import numpy as np
 import concurrent.futures
 
@@ -41,9 +40,9 @@ from sys_services.time_counter import TimeCounter
 from tests import chunking_test
 
 class MessageJob(IMessageJob):
-    def __init__(self, llm_provider_factory: ILLMProviderFactory, config_provider: IConfigProvider, 
+    def __init__(self, llm_provider_factory: ILLMProviderFactory, config_provider: IConfigProvider,
                  database_provider: IDatabaseProvider, prompt_structure: ILLMPromptStructure,
-                 locate_service: ILocateService, cache_session: IConnectCacheSession, 
+                 locate_service: ILocateService, cache_session: IConnectCacheSession,
                  memory_pool: IMemoryPool,
                  logger: ILogger, hybrid_search_service: IHybridSearchService, extract_service: IExtractContent, neo4j_service: INeo4jService):
         self.llm_provider_factory = llm_provider_factory
@@ -62,7 +61,7 @@ class MessageJob(IMessageJob):
         self.conversation_files_database = cast(IConversationFileDatabase, self.database_provider.get_model_service(ConversationFilesModel))
         self.document_database = cast(IDocumentDatabase, self.database_provider.get_model_service(DocumentModel))
 
-    def get_conversation(self, conversation_id: str) -> ConversationModel:
+    def get_conversation(self, conversation_id: int) -> ConversationModel:
         return self.conversation_database.get_by_id(conversation_id)
 
     def save_message(self, conversation: ConversationModel, is_user_send: bool, content: str) -> MessageModel:
@@ -116,11 +115,11 @@ class MessageJob(IMessageJob):
         return (graph_context, context_hits)
 
     def __thread_pool_executor_vector_search(
-        self, 
-        conversation: ConversationModel, 
-        content: str, 
-        query_embedding: np.ndarray, 
-        faiss_store: IVectorStoreService, 
+        self,
+        conversation: ConversationModel,
+        content: str,
+        query_embedding: np.ndarray,
+        faiss_store: IVectorStoreService,
         documents: list[ConversationFilesModel],
         bm25_store: ISpareVectorStoreService = None, #type: ignore
     ) -> tuple[list[IMessageJobContextHit], list[IMessageJobContextHit]]:
@@ -129,7 +128,7 @@ class MessageJob(IMessageJob):
         all_sparse_hits: list[IMessageJobContextHit] = []
         document = self.document_database.get_by_conversation(conversation)
 
-        # ID dùng để search index (thường là ID của conversation hoặc document)        
+        # ID dùng để search index (thường là ID của conversation hoặc document)
         try:
             faiss_search = self.__faiss_search(conversation.conversations_id, query_embedding, faiss_store)
             all_dense_hits.extend(faiss_search)
@@ -209,7 +208,7 @@ class MessageJob(IMessageJob):
         response = llm_client.embedding(ICompletionRequest(provider=provider, model=embedding_model_name, prompt=text))
         return response.embedding.astype(np.float32)
 
-    def __load_document_chunk_metadata(self, conversation_id: uuid.UUID) -> list[ICacheParamValue]:
+    def __load_document_chunk_metadata(self, conversation_id: int) -> list[ICacheParamValue]:
         # Ghi log file_caller cho Cache Service
         try:
             cache_service = self.cache_session.connect(file_caller=self.__load_document_chunk_metadata.__name__)
@@ -278,7 +277,7 @@ class MessageJob(IMessageJob):
                 chunk_texts.append(index_per_rows[idx])
         return chunk_texts
 
-    def __faiss_search(self, conversation_id: uuid.UUID, query_embedding: np.ndarray, faiss_store: IVectorStoreService) -> list[IMessageJobContextHit]:
+    def __faiss_search(self, conversation_id: int, query_embedding: np.ndarray, faiss_store: IVectorStoreService) -> list[IMessageJobContextHit]:
         dense_hits: list[IMessageJobContextHit] = []
         meta = self.__load_document_chunk_metadata(conversation_id)
         load_faiss = None
@@ -290,7 +289,7 @@ class MessageJob(IMessageJob):
             if load_faiss.is_success and load_faiss.index is not None:
                 self.memory_pool.add_to_pool(conversation_id, load_faiss.index)
                 self.logger.info(f"FAISS index for conversation {conversation_id} added to memory pool", source=str(self.__class__), method_call=self.__faiss_search.__name__)
-        
+
         if load_faiss:
             query_res = faiss_store.search(load_faiss, conversation_id, query_embedding, limit=5, file_caller=self.__faiss_search.__name__)
             self.logger.info(f"FAISS search returned {len(query_res.indices)} hits for conversation {conversation_id}", source=str(self.__class__), method_call=self.__faiss_search.__name__)
@@ -304,7 +303,7 @@ class MessageJob(IMessageJob):
                 dense_hit.text = text
         return dense_hits
 
-    def __bm25_search(self, conversation_id: uuid.UUID, content: str, bm25_store: ISpareVectorStoreService) -> list[IMessageJobContextHit]:
+    def __bm25_search(self, conversation_id: int, content: str, bm25_store: ISpareVectorStoreService) -> list[IMessageJobContextHit]:
         sparse_hits: list[IMessageJobContextHit] = []
         meta = self.__load_document_chunk_metadata(conversation_id)
         load_bm25 = bm25_store.load(conversation_id, file_caller=self.__bm25_search.__name__)
@@ -321,12 +320,12 @@ class MessageJob(IMessageJob):
                 spare_hit.text = text
         return sparse_hits
 
-    def get_conversation_title(self, conversation_id: str) -> str:
+    def get_conversation_title(self, conversation_id: int) -> str:
         conversation = self.conversation_database.get_by_id(conversation_id)
         self.logger.info(f"Retrieved conversation title for {conversation_id}: {conversation.conversations_title}", Path(__file__).name, self.get_conversation_title.__name__)
         return conversation.conversations_title
 
-    def get_messages(self, conversation_id: str, limit: int, offset: int) -> list[IMessageDTO]:
+    def get_messages(self, conversation_id: int, limit: int, offset: int) -> list[IMessageDTO]:
         self.logger.info(f"Fetching messages for conversation {conversation_id} with limit={limit} and offset={offset}", Path(__file__).name, self.get_messages.__name__)
         conversation = self.conversation_database.get_by_id(conversation_id)
         self.logger.info(f"Retrieved conversation for {conversation_id}: {conversation.conversations_title}", Path(__file__).name, self.get_messages.__name__)
@@ -340,10 +339,8 @@ class MessageJob(IMessageJob):
         dtos = []
         for m in reversed(paginated_qs):
             dto = IMessageDTO(
-                id=str(
-                    m.messages_id
-                ),  # Thay bằng tên trường id thực tế trong Model của bạn
-                conversation_id=str(conversation_id),
+                id=m.messages_id,
+                conversation_id=int(conversation_id),
                 role="user" if m.messages_is_user_send else "assistant",
                 content=m.messages_content,
                 created_at=m.messages_created_at.isoformat(),
@@ -354,11 +351,11 @@ class MessageJob(IMessageJob):
         self.logger.info(f"Total DTOs created: {len(dtos)} for conversation {conversation_id}", Path(__file__).name, self.get_messages.__name__)
         return dtos
 
-    def count_messages(self, conversation_id: str) -> int:
+    def count_messages(self, conversation_id: int) -> int:
         conversation = self.conversation_database.get_by_id(conversation_id)
         self.logger.info(f"Counting messages for conversation {conversation_id}", Path(__file__).name, self.count_messages.__name__)
         self.logger.info(f"Retrieved message count for conversation {conversation_id}: {self.message_database.get_by_conversation(conversation).count()}", Path(__file__).name, self.count_messages.__name__)
         count = self.message_database.get_by_conversation(conversation).count()
         self.logger.info(f"Final message count for conversation {conversation_id}: {count}", Path(__file__).name, self.count_messages.__name__)
         return count
-    
+

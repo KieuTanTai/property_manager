@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from typing import Any
-import uuid
 
 from anyio import Path
 import faiss
@@ -11,7 +10,7 @@ class IMemoryPool(ABC):
     """
     Contract for Faiss Memory Pool Service.
     This service manages the in-memory storage of Faiss indices for active conversations, allowing for efficient retrieval and management of indices during the conversation lifecycle.
-    Key is type Any to allow flexibility in using either conversation_id (str) or faiss_file_id (uuid.UUID) as the key for indexing the Faiss indices in the memory pool.
+    Key is type Any to allow flexibility in using either conversation_id (str) or faiss_file_id (int) as the key for indexing the Faiss indices in the memory pool.
     """
     @abstractmethod
     def add_to_cache_pool(

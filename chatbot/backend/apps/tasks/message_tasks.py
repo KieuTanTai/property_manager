@@ -28,7 +28,7 @@ class MessageTask(IMessageTask):
         """Return the task name for routing."""
         return Path(__file__).stem  # Dynamic name based on filename
 
-    def run(self, conversation_id: str, content: str, provider_name: EProviderName, pipeline_type: EPipelineType, model_name: str, embedding_model_name: str) -> IMessageJobResponse:
+    def run(self, conversation_id: int, content: str, provider_name: EProviderName, pipeline_type: EPipelineType, model_name: str, embedding_model_name: str) -> IMessageJobResponse:
         self.time_counter.reset()
         self.time_counter.start()
         
@@ -74,7 +74,7 @@ class MessageTask(IMessageTask):
         time_counter_response = self.time_counter.mapping_to_chat_response_time_counter(embedding_time=embedding_time_ms, retrieval_time=retrieval_time, llm_time=llm_time, save_time=save_time)
         # --- RETURN RESPONSE NÀY TRÊN TASK ---
         return IMessageJobResponse(
-            conversation_id=conversation_id,
+            conversation_id=int(conversation_id),
             provider=provider_name.value,
             model=model_name,
             latency_ms=int(elapsed),
@@ -83,7 +83,7 @@ class MessageTask(IMessageTask):
             time_counter=time_counter_response
         )
         
-    def get_history(self, conversation_id: str, limit: int = 50, offset: int = 0) -> IChatHistoryResponse:
+    def get_history(self, conversation_id: int, limit: int = 50, offset: int = 0) -> IChatHistoryResponse:
         self.time_counter.reset()
         self.time_counter.start()
         
@@ -98,7 +98,7 @@ class MessageTask(IMessageTask):
         elapsed = self.time_counter.get_elapsed_time()
         self.logger.info(f"Task get_history completed in {elapsed:.2f}ms", Path(__file__).name, self.get_history.__name__)
         response = IChatHistoryResponse(
-            conversation_id=str(conversation_id),
+            conversation_id=int(conversation_id),
             conversation_title=title,
             messages=formatted_messages,  # Đã là List[IMessageDTO] từ Job đưa lên
             count=len(formatted_messages),

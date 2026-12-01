@@ -1,7 +1,6 @@
 import asyncio
 import hashlib
 from pathlib import Path
-import uuid
 from venv import create
 import faiss
 from typing import Any, cast
@@ -168,7 +167,7 @@ class UploadJob(IUploadJob):
     def step_save(
         self,
         provider: EProviderName,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         document_ids: list[str],
         embedding_batches: list[np.ndarray],
         chunk_texts: list[str],
@@ -203,7 +202,7 @@ class UploadJob(IUploadJob):
 
     def summarize_document(self, 
                             faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap, 
-                            conversation_id: uuid.UUID,
+                            conversation_id: int,
                             cache_param_values: list[ICacheParamValue],
                             provider: EProviderName,
                             model_name: str,
@@ -222,7 +221,7 @@ class UploadJob(IUploadJob):
 
     def step_cache(
         self,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         chunk_responses: list[IChunkResponse],
         file_caller: str = "",
     ) -> ICacheResponse:
@@ -275,7 +274,7 @@ class UploadJob(IUploadJob):
 
     async def step_build_knowledge_graph(
         self,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         graph_params: list[IGraphRagParam],
         model_name: str,
         embedding_model_name: str,
@@ -370,7 +369,7 @@ class UploadJob(IUploadJob):
     ## ------------------- PRIVATE METHODS -------------------
     async def __run_pipeline_create_retriever(
         self,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         embedder: Embedder,
         llm_model: LLMInterface,
         template: str,
@@ -440,7 +439,7 @@ class UploadJob(IUploadJob):
         self,
         provider: EProviderName,
         embed_stack: np.ndarray,
-        file_name: uuid.UUID,
+        file_name: int,
         ids: np.ndarray = np.ndarray([], dtype=np.int64),
         file_caller: str = "",
     ) -> tuple[IVectorDBUpsertResponse, faiss.IndexFlatL2 | faiss.IndexIDMap]:
@@ -469,7 +468,7 @@ class UploadJob(IUploadJob):
     #     self,
     #     provider: EProviderName,
     #     chunk_texts: list[str],
-    #     file_name: uuid.UUID,
+    #     file_name: int,
     #     file_caller: str = "",
     # ) -> IVectorDBUpsertResponse | None:
     #     if chunk_texts is None or len(chunk_texts) == 0:
@@ -524,7 +523,7 @@ class UploadJob(IUploadJob):
         self,
         faiss_service: IVectorStoreService,
         faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap,
-        conversation_id: uuid.UUID,
+        conversation_id: int,
         embedding_query: np.ndarray,
         cache_param_values: list[ICacheParamValue],
         file_caller: str = "",

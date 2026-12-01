@@ -1,6 +1,5 @@
 from pathlib import Path
 from typing import Any, cast
-import uuid
 
 # Import Interfaces
 from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
@@ -97,7 +96,7 @@ class ConversationJob(IConversationJob):
             )
             raise ValueError("Failed to create initial conversation")
 
-    def check_existed_conversation(self, conversation_id: uuid.UUID, file_caller: str = "") -> ConversationModel | None:
+    def check_existed_conversation(self, conversation_id: int, file_caller: str = "") -> ConversationModel | None:
         try:
             existed = self.conversation_database.get_by_id(conversation_id)
             self.logger.info(
@@ -137,14 +136,14 @@ class ConversationJob(IConversationJob):
             method_call=self.generate_bootstrap_message.__name__,
         )
         return IConversationJobResponse(
-            conversation_id=str(conversation.conversations_id),
+            conversation_id=conversation.conversations_id,
             status=True,
             message_model=self.__save_message(conversation, False, assistant_response.content if assistant_response else summarize),
             generate_response=assistant_response
         )
 
     #! NOTE: DONT USE THIS NOW
-    def remove_conversation(self, conversation_id: str, file_caller: str = "") -> int:
+    def remove_conversation(self, conversation_id: int, file_caller: str = "") -> int:
         try:
             removed_count = self.conversation_database.delete(conversation_id)
             self.logger.info(
@@ -163,7 +162,7 @@ class ConversationJob(IConversationJob):
             )
         return 0
 
-    def change_title_conversation(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def change_title_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         try:
             updated_count = self.conversation_database.update_title(conversation_id, new_title)
             self.logger.info(

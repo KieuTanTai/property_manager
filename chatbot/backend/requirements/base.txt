@@ -28,7 +28,8 @@ gunicorn==26.0.0
 neo4j
 neo4j-graphrag == 1.17.0
 mariadb
-mistralai
+mysqlclient>=2.2.1
+mistralai>=2.0.0,<3.0.0
 NLTK
 google-genai
 ollama

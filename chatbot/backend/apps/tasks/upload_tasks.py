@@ -7,7 +7,6 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from dataclasses import asdict
 from typing import Any, cast
 from pathlib import Path
-import uuid
 from celery import Task
 import numpy as np
 
@@ -54,7 +53,7 @@ class UploadTask(IUploadTask):
 
     # * New run method to handle for new interface with file paths,
     # * this will help to reduce the time of upload document, and also can handle multiple upload document at the same time
-    def run_with_paths(self, conversation_id: uuid.UUID, file_paths: list[Path], provider_name: EProviderName, model_name: str, file_name: str, file_caller: str = "") -> IUploadResponse:
+    def run_with_paths(self, conversation_id: int, file_paths: list[Path], provider_name: EProviderName, model_name: str, file_name: str, file_caller: str = "") -> IUploadResponse:
         self.logger.info(f"Starting UploadTask with file paths {file_paths} and provider {provider_name} called by {file_caller}", source=Path(__file__).name, call_by=file_caller, method_call=self.run_with_paths.__name__)
         try:
             # Chạy luồng lõi
@@ -70,7 +69,7 @@ class UploadTask(IUploadTask):
             self.logger.error(f"Error processing file paths {file_paths}: {exc}", source=Path(__file__).name, call_by=file_caller, method_call=self.run_with_paths.__name__)
             raise exc
 
-    async def run_graph_pipeline_with_paths(self, conversation_id: uuid.UUID, file_paths: list[Path], provider_name: EProviderName, embed_model_name: str, model_name: str, file_caller: str = "") -> IGraphRagUploadResponse:
+    async def run_graph_pipeline_with_paths(self, conversation_id: int, file_paths: list[Path], provider_name: EProviderName, embed_model_name: str, model_name: str, file_caller: str = "") -> IGraphRagUploadResponse:
         self.logger.info(f"Starting Graph RAG UploadTask with file paths {file_paths} and provider {provider_name} called by {file_caller}", source=Path(__file__).name, call_by=file_caller, method_call=self.run_graph_pipeline_with_paths.__name__)
         try:
             conversation_model = self.conversation_database.get_by_id(conversation_id)
@@ -81,7 +80,7 @@ class UploadTask(IUploadTask):
             self.logger.error(f"Error processing file paths {file_paths} for graph pipeline: {exc}", source=Path(__file__).name, call_by=file_caller, method_call=self.run_graph_pipeline_with_paths.__name__)
             raise exc
 
-    def list_files(self, conversation_id: str, file_caller: str = "") -> list[ConversationFilesModel]:
+    def list_files(self, conversation_id: int, file_caller: str = "") -> list[ConversationFilesModel]:
         self.logger.info(f"Listing files for conversation_id: {conversation_id}", source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
         try:
             conversation_model = self.conversation_database.get_by_id(conversation_id)
@@ -261,8 +260,8 @@ class UploadTask(IUploadTask):
         self.logger.info(f"Built document tuples: {[(doc.pk, doc_id) for doc, doc_id in result]}", source=Path(__file__).name, call_by=self.__build_documents.__name__, method_call=self.__build_documents.__name__)
         return result
 
-    def __upload_to_vector_store(self, provider: EProviderName, document_ids: list[str], conversation_id: uuid.UUID,
-                                document_id: uuid.UUID,
+    def __upload_to_vector_store(self, provider: EProviderName, document_ids: list[str], conversation_id: int,
+                                document_id: int,
                                  embedding_batches: list[np.ndarray], chunk_texts: list[str] = [], ids: np.ndarray = np.ndarray([], dtype=np.int64), file_caller: str = "") -> IUploadResponse:
         try:            
             upload_response = self.upload_job.step_save(provider, conversation_id, document_ids, embedding_batches, chunk_texts, ids, file_caller=self.__upload_to_vector_store.__name__)
@@ -294,7 +293,7 @@ class UploadTask(IUploadTask):
             chunk_responses.append(chunk_response)
         return chunk_responses, texts
 
-    def __cache(self, conversation_id: uuid.UUID, chunk_responses: list[IChunkResponse]) -> ICacheResponse:
+    def __cache(self, conversation_id: int, chunk_responses: list[IChunkResponse]) -> ICacheResponse:
         cache_response = self.upload_job.step_cache(conversation_id, chunk_responses, file_caller=self.__cache.__name__)
         return cache_response
 

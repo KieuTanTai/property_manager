@@ -37,11 +37,15 @@ services:
       DJANGO_SETTINGS_MODULE: app.settings.local
       DEBUG: "1"
       ALLOWED_HOSTS: localhost,127.0.0.1,backend,frontend,host.docker.internal
-      DB_ENGINE: django.db.backends.sqlite3
       REDIS_ENDPOINT: redis://redis:6379
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
       OLLAMA_BASE_URL: http://ollama:11434
+      DB_HOST: host.docker.internal
+      IDENTITY_INTERNAL_AUTHORIZATION_URL: https://host.docker.internal:7048/internal/auth/authorize
+      IDENTITY_TLS_SKIP_VERIFY: "1"
+      # Forward the host/Fish environment value; Compose env_file alone does not read shell exports.
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Export INTERNAL_GATEWAY_API_KEY before starting Compose}
       TMPDIR: /shared-tmp
       TMP: /shared-tmp
       TEMP: /shared-tmp
@@ -50,10 +54,11 @@ services:
         condition: service_healthy
       ollama:
         condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
-      - ./db.sqlite3:/app/db.sqlite3
       - ./storage:/app/storage
       - ./backend/metadata:/app/backend/metadata
       - ./docs/logs:/app/docs/logs
@@ -68,7 +73,6 @@ services:
       - .env
     environment:
       DJANGO_SETTINGS_MODULE: app.settings.local
-      DB_ENGINE: django.db.backends.sqlite3
       REDIS_ENDPOINT: redis://redis:6379
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
@@ -81,8 +85,9 @@ services:
         condition: service_healthy
       ollama:
         condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
-      - ./db.sqlite3:/app/db.sqlite3
       - ./storage:/app/storage
       - ./backend/metadata:/app/backend/metadata
       - ./docs/logs:/app/docs/logs

@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-import uuid
 
 from celery import Task
 
@@ -54,7 +53,7 @@ class IConversationTask(ABC, Task):
         pass
 
     @abstractmethod
-    def rename(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def rename(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         """
         Renames the conversation with the given ID to the new title.
         Args:
@@ -69,7 +68,7 @@ class IConversationTask(ABC, Task):
         pass
 
     @abstractmethod
-    def remove(self, conversation_id: str, file_caller: str = "") -> int:
+    def remove(self, conversation_id: int, file_caller: str = "") -> int:
         """
         Removes any resources associated with the given conversation ID.
         This can include cleaning up cached data, temporary files, or any other resources that were created during the conversation preparation process.

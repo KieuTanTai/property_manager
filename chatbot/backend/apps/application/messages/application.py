@@ -27,7 +27,7 @@ class MessageApplication(IMessageApllication):
 
     def send_message(
         self,
-        conversation_id: str,
+        conversation_id: int,
         user_input: str,
         provider_name: str,
         model_name: str,
@@ -53,9 +53,9 @@ class MessageApplication(IMessageApllication):
             time_counter_response = ai_response.time_counter
             # TRẢ VỀ OBJECT DATACLASS THAY VÌ DICT
             return ISendMessageResponse(
-                conversation_id=conversation_id,
-                user_message_id=getattr(ai_response, 'user_message_id', ""),
-                assistant_message_id=getattr(ai_response, 'assistant_message_id', ""),
+                conversation_id=int(conversation_id),
+                user_message_id=getattr(ai_response, 'user_message_id', None),
+                assistant_message_id=getattr(ai_response, 'assistant_message_id', None),
                 assistant_message=getattr(ai_response, 'assistant_message', ""), 
                 provider=provider_name,
                 model=model_name,
@@ -71,7 +71,7 @@ class MessageApplication(IMessageApllication):
             self.logger.error(f"Error processing message: {e}", Path(__file__).name, file_caller, self.send_message.__name__)
             raise
 
-    def get_conversation_messages(self, conversation_id: str, limit: int = 50, offset: int = 0, file_caller: str = "") -> IChatHistoryResponse:
+    def get_conversation_messages(self, conversation_id: int, limit: int = 50, offset: int = 0, file_caller: str = "") -> IChatHistoryResponse:
         try:
             self.logger.info(f"Application routing get_history to Task...", 
                              Path(__file__).name, file_caller, self.get_conversation_messages.__name__)
@@ -88,7 +88,7 @@ class MessageApplication(IMessageApllication):
     # ==================== Private Helper Methods ====================
 
     def _validate_message_input(
-        self, conversation_id: str, user_input: str, provider_name: str, model_name: str
+        self, conversation_id: int, user_input: str, provider_name: str, model_name: str
     ) -> None:
         if not conversation_id:
             raise ValueError("Conversation ID is required")

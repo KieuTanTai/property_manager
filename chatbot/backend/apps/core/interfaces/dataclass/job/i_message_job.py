@@ -11,7 +11,7 @@ class IMessageJobContextHit:
 
 @dataclass
 class IMessageJobResponse:
-    conversation_id: str
+    conversation_id: int
     provider: str
     model: str
     latency_ms: int

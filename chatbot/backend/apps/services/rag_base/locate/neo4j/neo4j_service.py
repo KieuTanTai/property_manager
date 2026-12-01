@@ -1,6 +1,5 @@
 import asyncio
 from pathlib import Path
-import uuid
 import time
 from neo4j import Driver
 from neo4j_graphrag.experimental.components.text_splitters.fixed_size_splitter import (
@@ -45,7 +44,7 @@ class Neo4jService(INeo4jService):
             1
         )  # Limit to 1 concurrent file processing to manage resources
 
-    def create_vector_index(self, index_name: uuid.UUID, dimension: int, label: str = "Chunk", embedding_property: str = "embedding", similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> uuid.UUID:
+    def create_vector_index(self, index_name: int, dimension: int, label: str = "Chunk", embedding_property: str = "embedding", similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> int:
         self.logger.info(f"Creating vector index with name: {index_name}, dimension: {dimension}, label: {label}, embedding_property: {embedding_property}, similarity_fn: {similarity_fn.value}", Path(__file__).name, self.create_vector_index.__name__, self.create_vector_index.__name__)
         create_vector_index(self.driver, name=str(index_name).replace("-", "_"), label=label, embedding_property=embedding_property, dimensions=dimension, similarity_fn=similarity_fn.value)
         # self.__safe_create_vector_index(name=str(index_name), label=label, embedding_property=embedding_property, dimensions=dimension, similarity_fn=similarity_fn.value)
@@ -55,7 +54,7 @@ class Neo4jService(INeo4jService):
     def get_vector_cypher_retriever(
         self,
         embedder: Embedder,
-        index_name: uuid.UUID,
+        index_name: int,
         file_caller="",
     ) -> VectorCypherRetriever:
         self.logger.info(f"Getting Vector Cypher Retriever with index: {index_name}", Path(__file__).name, file_caller, self.get_vector_cypher_retriever.__name__)
@@ -65,7 +64,7 @@ class Neo4jService(INeo4jService):
     async def execute_file_to_kg_pipeline(
         self,
         retrieval_query: str,
-        index_name: uuid.UUID,
+        index_name: int,
         params: list[IGraphRagParam],
         llm_model: LLMInterface,
         embedder: Embedder,
@@ -91,7 +90,7 @@ class Neo4jService(INeo4jService):
         )
         return self.create_graph_retriever(retrieval_query, embedder, index_name, file_caller)
 
-    def wait_for_index_ready(self, index_name: uuid.UUID, timeout: int = 30, file_caller="") -> bool:
+    def wait_for_index_ready(self, index_name: int, timeout: int = 30, file_caller="") -> bool:
         self.logger.info(
             f"Waiting for index '{index_name}' to be ready with timeout of {timeout} seconds",
             Path(__file__).name,
@@ -193,7 +192,7 @@ class Neo4jService(INeo4jService):
         self,
         template: str,
         embedder: Embedder,
-        index_name: uuid.UUID,
+        index_name: int,
         file_caller="",
     ) -> VectorCypherRetriever:
         retriever = VectorCypherRetriever(

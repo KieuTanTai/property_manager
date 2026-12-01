@@ -35,7 +35,7 @@ class DocumentApplication(IDocumentApplication):
                          Path(__file__).name, file_caller, self.upload_document.__name__)
         return self.__upload_document_task(request, file_caller)
 
-    def list_files(self, conversation_id: str, file_caller: str = "") -> IFileGetResponse:
+    def list_files(self, conversation_id: int, file_caller: str = "") -> IFileGetResponse:
         self.logger.info(f"Listing files for conversation_id: {conversation_id}",
                          Path(__file__).name, file_caller, self.list_files.__name__)
         try:

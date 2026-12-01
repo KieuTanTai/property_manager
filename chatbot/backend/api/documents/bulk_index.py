@@ -27,7 +27,7 @@ def _get_celery_task():
 class DocumentBulkIndexView(APIView):
     """
     POST /api/documents/index/bulk/
-    Body: { "document_ids": ["uuid1", "uuid2", ...] }
+    Body: { "document_ids": [1, 2, ...] }
     Returns: { "total": int, "results": [...], "celery_available": bool }
     """
 
@@ -41,17 +41,18 @@ class DocumentBulkIndexView(APIView):
             )
 
         # Validate documents exist
-        valid_ids: list[str] = []
+        valid_ids: list[int] = []
         invalid_ids: list[str] = []
         for doc_id in raw_ids:
-            doc_id_str = str(doc_id).strip()
-            if not doc_id_str:
+            doc_id_value = str(doc_id).strip()
+            if not doc_id_value:
                 continue
             try:
-                DocumentModel.objects.get(pk=doc_id_str)
-                valid_ids.append(doc_id_str)
+                doc_id_int = int(doc_id_value)
+                DocumentModel.objects.get(pk=doc_id_int)
+                valid_ids.append(doc_id_int)
             except Exception:
-                invalid_ids.append(doc_id_str)
+                invalid_ids.append(doc_id_value)
 
         if not valid_ids:
             return Response(

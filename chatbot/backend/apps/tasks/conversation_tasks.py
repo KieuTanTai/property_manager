@@ -5,7 +5,6 @@ Handles conversation bootstrapping via background workers.
 
 from dataclasses import asdict
 from pathlib import Path
-import uuid
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
 from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse, IConversationRelationshipResponse, IConversationPostResponse, IconversationDocumentGetResponse
@@ -34,7 +33,7 @@ class ConversationTask(IConversationTask):
         )
         return self.conversation_job.get_all_conversations(user_id, file_caller=file_caller)
 
-    def rename(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def rename(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         self.logger.info(
             f"Renaming conversation {conversation_id} to new title: {new_title}",
             source=Path(__file__).name,
@@ -44,7 +43,7 @@ class ConversationTask(IConversationTask):
         return self.conversation_job.change_title_conversation(conversation_id, new_title, file_caller=file_caller)
 
     #! NOTE: Will continue fixing this after fix delete_job, tasks
-    def remove(self, conversation_id: str, file_caller: str = "") -> int:
+    def remove(self, conversation_id: int, file_caller: str = "") -> int:
         self.logger.info(
             f"Removing conversation {conversation_id} and associated resources",
             source=Path(__file__).name,

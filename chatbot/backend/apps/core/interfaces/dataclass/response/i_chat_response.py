@@ -14,7 +14,7 @@ class IChatMetrics:
 @dataclass
 class IChatResponse:
     assistant: str
-    conversation_id: str
+    conversation_id: int
     metrics: IChatMetrics
     generate_response: Optional[IGenerateResponse] = None
     new_conversation: bool = False

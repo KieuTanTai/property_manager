@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ConversationModel',
             fields=[
-                ('conversations_id', models.UUIDField(default=uuid.uuid7, editable=False, primary_key=True, serialize=False)),
+                ('conversations_id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('conversations_name', models.CharField(db_column='conversations_name', db_index=True, default='', max_length=255)),
                 ('conversations_title', models.CharField(db_column='conversations_title', default='', max_length=255)),
                 ('conversations_created_at', models.DateTimeField(auto_now_add=True)),
@@ -28,7 +28,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ConversationCacheModel',
             fields=[
-                ('conversation_cache_id', models.UUIDField(default=uuid.uuid7, editable=False, primary_key=True, serialize=False)),
+                ('conversation_cache_id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('conversation_cache_is_active', models.BooleanField(default=True)),
                 ('conversation_cache_file_path', models.CharField(blank=True, max_length=512, null=True)),
                 ('conversation_cache_created_at', models.DateTimeField(auto_now=True)),
@@ -42,7 +42,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='DocumentModel',
             fields=[
-                ('document_id', models.UUIDField(default=uuid.uuid7, editable=False, primary_key=True, serialize=False)),
+                ('document_id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('documents_is_active', models.BooleanField(default=True)),
                 ('documents_created_at', models.DateTimeField(auto_now_add=True)),
                 ('documents_file_path', models.CharField(blank=True, max_length=512, null=True)),
@@ -57,7 +57,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ConversationFilesModel',
             fields=[
-                ('conversation_files_id', models.UUIDField(default=uuid.uuid7, editable=False, primary_key=True, serialize=False)),
+                ('conversation_files_id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('conversation_files_cloud_id', models.CharField(db_column='conversation_files_cloud_id', db_index=True, max_length=255)),
                 ('conversation_files_uploaded_at', models.DateTimeField(auto_now_add=True)),
                 ('conversation_files_document', models.ForeignKey(db_column='conversation_files_document_id', on_delete=django.db.models.deletion.CASCADE, related_name='conversation_files', to='chat.documentmodel')),
@@ -69,7 +69,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='MessageModel',
             fields=[
-                ('messages_id', models.UUIDField(default=uuid.uuid7, editable=False, primary_key=True, serialize=False)),
+                ('messages_id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('messages_is_user_send', models.BooleanField()),
                 ('messages_content', models.TextField()),
                 ('messages_created_at', models.DateTimeField(auto_now_add=True)),

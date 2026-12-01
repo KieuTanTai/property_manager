@@ -4,5 +4,5 @@ from dataclasses import dataclass
 class INeo4jSearchRequest:
     query_text: str
     top_k: int
-    # conversation_id: str
+    # conversation_id: int
     # document_ids: list[str]

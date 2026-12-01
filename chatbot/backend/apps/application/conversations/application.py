@@ -1,5 +1,4 @@
 from pathlib import Path
-import uuid
 
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
@@ -39,7 +38,7 @@ class ConversationApplication(IConversationApplication):
                          Path(__file__).name, file_caller, self.list_conversations.__name__)
         return self.conversation_task.get_all_conversations(user_id=user_id)
     
-    def rename_conversation(self, conversation_id: str, new_title: str, file_caller: str = "") -> ConversationModel:
+    def rename_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
         self.logger.info(f"Renaming conversation with id: {conversation_id} to new title: {new_title}",
                          Path(__file__).name, file_caller, self.rename_conversation.__name__)
         return self.conversation_task.rename(conversation_id=conversation_id, new_title=new_title)
