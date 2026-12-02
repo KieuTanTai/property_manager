@@ -25,18 +25,6 @@ namespace Identity.Infrastructure.Credentials
 
         private readonly Lock _sync = new();
 
-        public override void Dispose()
-        {
-            lock (_sync)
-            {
-                foreach (var key in _keys)
-                    key.Dispose();
-                _keys.Clear();
-            }
-
-            base.Dispose();
-        }
-
         public RsaSigningKey GetCurrentSigningKey()
         {
             lock (_sync)
@@ -56,6 +44,18 @@ namespace Identity.Infrastructure.Credentials
                     existing.KeyId.Equals(keyId, StringComparison.Ordinal) && existing.VerificationEndsAt > now);
                 return key?.Rsa.ExportSubjectPublicKeyInfoPem();
             }
+        }
+
+        public override void Dispose()
+        {
+            lock (_sync)
+            {
+                foreach (var key in _keys)
+                    key.Dispose();
+                _keys.Clear();
+            }
+
+            base.Dispose();
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)

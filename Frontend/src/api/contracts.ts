@@ -25,7 +25,7 @@ async function request<T>(path: string, init?: RequestInit, includeAccessToken =
         response = await fetch(`${base}${path}`, {
             ...init,
             headers: createApiHeaders(
-                { ...(init?.body ? {"Content-Type": "application/json"} : {}), ...init?.headers },
+                {...(init?.body ? {"Content-Type": "application/json"} : {}), ...init?.headers},
                 includeAccessToken,
             ),
         })

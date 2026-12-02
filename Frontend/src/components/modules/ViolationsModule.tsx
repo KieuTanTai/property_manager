@@ -38,7 +38,7 @@ export function ViolationsModule({
 
     useEffect(() => {
         const controller = new AbortController()
-        const loadPages = async <T,>(loadPage: (cursor: string | null, signal: AbortSignal) => Promise<{
+        const loadPages = async <T, >(loadPage: (cursor: string | null, signal: AbortSignal) => Promise<{
             items: T[]; nextCursor: string | null; isHasMore: boolean
         }>) => {
             const items: T[] = []
@@ -249,7 +249,7 @@ export function ViolationsModule({
                     const contractId = event.target.value;
                     setForm({...form, contractId, tenant: getTenant(contractId)})
                 }}>{contracts.map((contract) => <option key={contract.contractId}
-                                                             value={contract.contractId}>{contract.contractId}</option>)}</select></FormField>
+                                                        value={contract.contractId}>{contract.contractId}</option>)}</select></FormField>
                 <FormField label="Khách thuê"><input className={inputCls} value={form.tenant} disabled/></FormField>
                 <FormField label="Ngày vi phạm"><input required type="date" className={inputCls} value={form.date}
                                                        disabled={disabled} onChange={(event) => setForm({

@@ -14,15 +14,15 @@ It is the thin entry layer for cross-cutting concerns, not a business domain.
 ## Main Files
 
 - `backend/apps/share/api/views.py`
-  - `HealthView`, `ProviderListView`, `ProviderTestView`
+    - `HealthView`, `ProviderListView`, `ProviderTestView`
 - `backend/apps/share/api/urls.py`
-  - routes mounted under `/api/`
+    - routes mounted under `/api/`
 - `backend/apps/share/responses/builders.py`
-  - `api_success()` and `api_error()`
+    - `api_success()` and `api_error()`
 - `backend/apps/share/exceptions/handlers.py`
-  - DRF exception handler override
+    - DRF exception handler override
 - `backend/apps/share/config/env.py`
-  - small env helper
+    - small env helper
 
 ## Endpoints
 

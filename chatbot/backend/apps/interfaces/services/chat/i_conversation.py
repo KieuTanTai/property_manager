@@ -14,7 +14,7 @@ class IConversationService(ABC):
 
     @abstractmethod
     def create_conversation(
-        self, title, document_ids, provider, model, system_prompt=None
+            self, title, document_ids, provider, model, system_prompt=None
     ):
         """
         Create a new conversation.

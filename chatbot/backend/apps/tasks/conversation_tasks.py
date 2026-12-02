@@ -5,9 +5,10 @@ Handles conversation bootstrapping via background workers.
 
 from dataclasses import asdict
 from pathlib import Path
+
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse, IConversationRelationshipResponse, IConversationPostResponse, IconversationDocumentGetResponse
+from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse
 from backend.apps.core.interfaces.services.cache.i_memory_pool import IMemoryPool
 from backend.apps.core.interfaces.system.i_logging import ILogger
 from backend.apps.core.interfaces.system.i_time_counter import ITimeCounter
@@ -16,8 +17,10 @@ from backend.apps.interfaces.job.i_conversation_job import IConversationJob
 from backend.apps.interfaces.tasks.i_conversation_task import IConversationTask
 from backend.apps.services.chat.models import ConversationModel
 
+
 class ConversationTask(IConversationTask):
-    def __init__(self, conversation_job: IConversationJob, memory_pool: IMemoryPool, logger: ILogger,time_counter: ITimeCounter):
+    def __init__(self, conversation_job: IConversationJob, memory_pool: IMemoryPool, logger: ILogger,
+                 time_counter: ITimeCounter):
         self.conversation_job = conversation_job
         self.memory_pool = memory_pool
         self.logger = logger
@@ -42,7 +45,7 @@ class ConversationTask(IConversationTask):
         )
         return self.conversation_job.change_title_conversation(conversation_id, new_title, file_caller=file_caller)
 
-    #! NOTE: Will continue fixing this after fix delete_job, tasks
+    # ! NOTE: Will continue fixing this after fix delete_job, tasks
     def remove(self, conversation_id: int, file_caller: str = "") -> int:
         self.logger.info(
             f"Removing conversation {conversation_id} and associated resources",
@@ -53,17 +56,19 @@ class ConversationTask(IConversationTask):
         # Clean up any resources associated with the conversation (e.g., cached data in FaissMemoryPool)
         return self.conversation_job.remove_conversation(conversation_id, file_caller=file_caller)
 
-    def create_init_conversation(self, conversation_title: str = "Initial Conversation", file_caller: str = "") -> ConversationModel:
+    def create_init_conversation(self, conversation_title: str = "Initial Conversation",
+                                 file_caller: str = "") -> ConversationModel:
         self.logger.info(
             f"Creating initial conversation with title: {conversation_title}",
             source=Path(__file__).name,
             call_by=file_caller,
             method_call=self.create_init_conversation.__name__,
         )
-        return self.conversation_job.create_init_conversation(conversation_title=conversation_title, file_caller=file_caller)
+        return self.conversation_job.create_init_conversation(conversation_title=conversation_title,
+                                                              file_caller=file_caller)
 
     def __load_conversation(
-        self, conversation: ConversationModel, file_caller: str = ""
+            self, conversation: ConversationModel, file_caller: str = ""
     ) -> IConversationLoadResponse:
         """
         Loads the conversation details along with the attached documents for a given conversation ID.
@@ -121,15 +126,15 @@ class ConversationTask(IConversationTask):
             raise ValueError(f"Failed to load conversation {conversation_id}")
 
     def run(
-        self,
-        provider_name: EProviderName,
-        model_name: str,
-        conversation: ConversationModel | None = None,
-        summarize: str = "",
-        file_caller: str = "",
+            self,
+            provider_name: EProviderName,
+            model_name: str,
+            conversation: ConversationModel | None = None,
+            summarize: str = "",
+            file_caller: str = "",
     ) -> IConversationJobResponse | IConversationLoadResponse:
         if conversation is not None:
-            return self.__load_conversation(conversation,file_caller=file_caller)
+            return self.__load_conversation(conversation, file_caller=file_caller)
         init_conversation = self.conversation_job.create_init_conversation(file_caller=file_caller)
         print("init", init_conversation.conversations_id)
         self.logger.info(
@@ -146,7 +151,8 @@ class ConversationTask(IConversationTask):
         self.__verify_documents_readiness(init_conversation)
 
         # Execute message generation logic
-        result_dataclass = self.conversation_job.generate_bootstrap_message(init_conversation, provider_name, model_name, summarize, file_caller)
+        result_dataclass = self.conversation_job.generate_bootstrap_message(init_conversation, provider_name,
+                                                                            model_name, summarize, file_caller)
         self.time_counter.stop()
         self.logger.info(
             f"Completed ConversationTask for conversation_id: {init_conversation.conversations_id}.\n Result: {asdict(result_dataclass)}",
@@ -156,7 +162,8 @@ class ConversationTask(IConversationTask):
         )
 
         elapsed = self.time_counter.get_elapsed_time()
-        self.logger.info(f"ConversationTask completed in {elapsed} seconds for conversation {init_conversation.conversations_id}")
+        self.logger.info(
+            f"ConversationTask completed in {elapsed} seconds for conversation {init_conversation.conversations_id}")
         return result_dataclass
 
     # --- SINGLE RESPONSIBILITY METHODS ---

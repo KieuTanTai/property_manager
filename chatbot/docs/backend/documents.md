@@ -11,18 +11,18 @@ This module is the entry point for the document flow:
 ## Main Files
 
 - `backend/apps/documents/models.py`
-  - `Document`
-  - `DocumentIndex`
+    - `Document`
+    - `DocumentIndex`
 - `backend/apps/documents/serializers.py`
-  - upload, detail, and status serializers
+    - upload, detail, and status serializers
 - `backend/apps/documents/views.py`
-  - list/detail/delete/upload/status/index endpoints
+    - list/detail/delete/upload/status/index endpoints
 - `backend/apps/documents/urls.py`
-  - routes under `/api/documents/`
+    - routes under `/api/documents/`
 - `backend/apps/documents/services/storage.py`
-  - physical file save helper
+    - physical file save helper
 - `backend/apps/documents/services/upload_service.py`
-  - creates `Document` rows and enqueues background jobs
+    - creates `Document` rows and enqueues background jobs
 
 ## Models
 

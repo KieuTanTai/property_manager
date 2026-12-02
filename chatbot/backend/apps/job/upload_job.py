@@ -1,12 +1,14 @@
 import asyncio
-import hashlib
-from pathlib import Path
-from venv import create
 import faiss
-from typing import Any, cast
+import hashlib
 import numpy as np
-
-# Import Interface và DTO
+from neo4j_graphrag.embeddings import Embedder
+from neo4j_graphrag.embeddings.google_genai import GeminiEmbedder
+from neo4j_graphrag.llm.base import LLMInterface
+from neo4j_graphrag.retrievers import VectorCypherRetriever
+from pathlib import Path
+from typing import Any, cast
+from venv import create
 
 from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
 from backend.apps.core.enums.e_provider_name import EProviderName
@@ -15,28 +17,24 @@ from backend.apps.core.interfaces.core.chunk.i_chunking import IChunking
 from backend.apps.core.interfaces.core.normalize.i_normalize import INormalize
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam, ICacheParamValue
 from backend.apps.core.interfaces.dataclass.extract.i_extract_response import IExtractResponse
-from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import ICompletionRequest, IEmbeddingResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IconversationDocumentGetResponse
+from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import (
+    ICompletionRequest,
+)
 from backend.apps.core.interfaces.dataclass.response.i_generate_response import IGenerateResponse
-from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBLoadResponse, IVectorDBLoadResponse, IVectorDBUpsertResponse
+from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBUpsertResponse
 from backend.apps.core.interfaces.dataclass.tasks.i_chunk_and_cache_response import ICacheResponse, IChunkResponse
-from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IEmbedResponse, IGraphRagParam, IGraphRagUploadResponse, IUploadResponse
+from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IEmbedResponse, IGraphRagParam, \
+    IGraphRagUploadResponse, IUploadResponse
 from backend.apps.core.interfaces.llm.i_llm_prompt_structure import ILLMPromptStructure
 from backend.apps.core.interfaces.llm.i_llm_provider_factory import ILLMProviderFactory
 from backend.apps.core.interfaces.services.cache.i_cache_service import ICacheService
-from backend.apps.core.interfaces.services.rag_base.database.i_conversation_cache_database import IConversationCacheDatabase
+from backend.apps.core.interfaces.services.rag_base.database.i_conversation_cache_database import \
+    IConversationCacheDatabase
 from backend.apps.core.interfaces.services.rag_base.database.i_conversation_database import IConversationDatabase
-from backend.apps.core.interfaces.services.rag_base.database.i_conversation_file_database import IConversationFileDatabase
+from backend.apps.core.interfaces.services.rag_base.database.i_conversation_file_database import \
+    IConversationFileDatabase
 from backend.apps.core.interfaces.services.rag_base.database.i_database_provider import IDatabaseProvider
 from backend.apps.core.interfaces.services.rag_base.database.i_document_database import IDocumentDatabase
-from backend.apps.core.interfaces.services.rag_base.locate.i_spare_vector_store_service import ISpareVectorStoreService
-from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
-from backend.apps.core.interfaces.services.rag_base.locate.neo4j.i_neo4j_service import (
-    INeo4jService,
-)
-from backend.apps.core.interfaces.services.repository.i_connect_cache_session import (
-    IConnectCacheSession,
-)
 from backend.apps.core.interfaces.services.rag_base.extract.i_extract_content import (
     IExtractContent,
 )
@@ -46,35 +44,38 @@ from backend.apps.core.interfaces.services.rag_base.locate.i_locate_service impo
 from backend.apps.core.interfaces.services.rag_base.locate.i_vector_store_service import (
     IVectorStoreService,
 )
+from backend.apps.core.interfaces.services.rag_base.locate.neo4j.i_neo4j_service import (
+    INeo4jService,
+)
+from backend.apps.core.interfaces.services.repository.i_connect_cache_session import (
+    IConnectCacheSession,
+)
 from backend.apps.core.interfaces.services.repository.i_connect_graph_db_session import IConnectGraphDBSession
 from backend.apps.core.interfaces.system.i_config import IConfigProvider
 from backend.apps.core.interfaces.system.i_logging import ILogger
 from backend.apps.interfaces.job.i_upload_job import IUploadJob
-from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, DocumentModel
+from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, \
+    DocumentModel
 from backend.apps.utils.get_instance_model_database import get_embedding_model
 from backend.apps.utils.hash_content import hash_to_numpy_int64_by_str_content
-from neo4j_graphrag.llm.base import LLMInterface
-from neo4j_graphrag.embeddings import Embedder
-from neo4j_graphrag.embeddings.google_genai import GeminiEmbedder
-from neo4j_graphrag.retrievers import VectorCypherRetriever
-from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import (
-    ICompletionRequest,
-)
+
+
+# Import Interface và DTO
 
 class UploadJob(IUploadJob):
     def __init__(
-        self,
-        extract_service: IExtractContent,
-        normalize: INormalize,
-        chunker: IChunking,
-        cache_session: IConnectCacheSession,
-        llm_provider_factory: ILLMProviderFactory,
-        locate_service: ILocateService,
-        config_provider: IConfigProvider,
-        logger: ILogger,
-        database_provider: IDatabaseProvider,
-        session_provider: IConnectGraphDBSession,
-        llm_prompt_structure: ILLMPromptStructure,
+            self,
+            extract_service: IExtractContent,
+            normalize: INormalize,
+            chunker: IChunking,
+            cache_session: IConnectCacheSession,
+            llm_provider_factory: ILLMProviderFactory,
+            locate_service: ILocateService,
+            config_provider: IConfigProvider,
+            logger: ILogger,
+            database_provider: IDatabaseProvider,
+            session_provider: IConnectGraphDBSession,
+            llm_prompt_structure: ILLMPromptStructure,
     ):
         self.extract_service = extract_service
         self.normalize = normalize
@@ -88,13 +89,16 @@ class UploadJob(IUploadJob):
         self.session_provider = session_provider
         self.database_provider = database_provider
         self.document_database = cast(IDocumentDatabase, self.database_provider.get_model_service(DocumentModel))
-        self.conversation_files_database = cast(IConversationFileDatabase, self.database_provider.get_model_service(ConversationFilesModel))
-        self.conversation_database = cast(IConversationDatabase, self.database_provider.get_model_service(ConversationModel))
+        self.conversation_files_database = cast(IConversationFileDatabase,
+                                                self.database_provider.get_model_service(ConversationFilesModel))
+        self.conversation_database = cast(IConversationDatabase,
+                                          self.database_provider.get_model_service(ConversationModel))
         self.faiss_store = cast(IVectorStoreService, self.locate_service.get_vector_store(EBackendStorageName.FAISS))
-        self.cache_database = cast(IConversationCacheDatabase, self.database_provider.get_model_service(ConversationCacheModel))
-        
+        self.cache_database = cast(IConversationCacheDatabase,
+                                   self.database_provider.get_model_service(ConversationCacheModel))
+
     def step_extract_and_normalize(
-        self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
+            self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
     ) -> IExtractResponse:
         response = self.step_extract(file_path, provider, file_name, file_caller)
         normalized_text = self.step_normalize(response.extracted_text, file_name, file_caller)
@@ -102,7 +106,7 @@ class UploadJob(IUploadJob):
         return response
 
     def step_extract(
-        self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
+            self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
     ) -> IExtractResponse:
         response = self.extract_service.extract(
             file_path, provider, file_name, Path(__file__).name + "->" + file_caller
@@ -121,7 +125,7 @@ class UploadJob(IUploadJob):
         return self.normalize.normalize(raw_text)
 
     def step_chunk(
-        self, document_id: str, normalized_text: str, file_caller: str = ""
+            self, document_id: str, normalized_text: str, file_caller: str = ""
     ) -> IChunkResponse:
         chunk_texts = self.chunker.create_chunks(normalized_text)
         self.logger.info(
@@ -148,10 +152,10 @@ class UploadJob(IUploadJob):
         return response
 
     def step_embed(
-        self,
-        chunk_response: IChunkResponse,
-        provider: EProviderName,
-        file_caller: str = "",
+            self,
+            chunk_response: IChunkResponse,
+            provider: EProviderName,
+            file_caller: str = "",
     ) -> IEmbedResponse:
         chunk_texts = chunk_response.chunk_texts
         document_id = chunk_response.document_id
@@ -165,16 +169,17 @@ class UploadJob(IUploadJob):
         return IEmbedResponse(document_id, embeddings)
 
     def step_save(
-        self,
-        provider: EProviderName,
-        conversation_id: int,
-        document_ids: list[str],
-        embedding_batches: list[np.ndarray],
-        chunk_texts: list[str],
-        ids: np.ndarray,
-        file_caller: str = "",
+            self,
+            provider: EProviderName,
+            conversation_id: int,
+            document_ids: list[str],
+            embedding_batches: list[np.ndarray],
+            chunk_texts: list[str],
+            ids: np.ndarray,
+            file_caller: str = "",
     ) -> IUploadResponse | None:
-        self.__validate_before_save(embedding_batches, ids, document_ids, chunk_texts, provider, file_caller=file_caller)
+        self.__validate_before_save(embedding_batches, ids, document_ids, chunk_texts, provider,
+                                    file_caller=file_caller)
         embed_stack = np.vstack(embedding_batches)
         self.logger.info(
             f"Stacked embeddings shape: {embed_stack.shape} for provider {provider}",
@@ -197,33 +202,35 @@ class UploadJob(IUploadJob):
             embeddings_stack=embed_stack,
             faiss_upsert=faiss_upsert_response,
             # bm25_upsert=bm25_response,
-            created_at= np.datetime64("now"),
+            created_at=np.datetime64("now"),
         )
 
-    def summarize_document(self, 
-                            faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap, 
-                            conversation_id: int,
-                            cache_param_values: list[ICacheParamValue],
-                            provider: EProviderName,
-                            model_name: str,
-                            file_caller: str = "") -> IGenerateResponse:
+    def summarize_document(self,
+                           faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap,
+                           conversation_id: int,
+                           cache_param_values: list[ICacheParamValue],
+                           provider: EProviderName,
+                           model_name: str,
+                           file_caller: str = "") -> IGenerateResponse:
         llm_client = self.llm_provider_factory.get_provider(provider)
         embedding_model_name = get_embedding_model(self.config_provider, provider)
         embedding_request = ICompletionRequest(provider, embedding_model_name, "summarize document")
-        print("HELLO")        
-        embedding_result = llm_client.embedding(embedding_request, file_caller=self.summarize_document.__name__).embedding
+        print("HELLO")
+        embedding_result = llm_client.embedding(embedding_request,
+                                                file_caller=self.summarize_document.__name__).embedding
         embedding_result = embedding_result.astype(np.float32)
-        original_texts = self.__get_orriginal_texts(self.faiss_store, faiss_index, conversation_id, embedding_result, cache_param_values, file_caller)
+        original_texts = self.__get_orriginal_texts(self.faiss_store, faiss_index, conversation_id, embedding_result,
+                                                    cache_param_values, file_caller)
         template = self.llm_prompt_structure.build_summary_prompt(original_texts)
         request = ICompletionRequest(provider, model_name, template)
         print("hello")
         return llm_client.generate(request, file_caller=self.summarize_document.__name__)
 
     def step_cache(
-        self,
-        conversation_id: int,
-        chunk_responses: list[IChunkResponse],
-        file_caller: str = "",
+            self,
+            conversation_id: int,
+            chunk_responses: list[IChunkResponse],
+            file_caller: str = "",
     ) -> ICacheResponse:
         self.logger.info(
             f"Creating cache for conversation {conversation_id} with {len(chunk_responses)} chunk responses",
@@ -238,7 +245,8 @@ class UploadJob(IUploadJob):
             if not isinstance(cache_service, ICacheService):
                 raise ValueError("Cache service is not properly initialized")
             # * NOTE: convert chunk and embedding responses to ICacheParamValue list to store in cache, because cache only accept string key and ICacheParamValue list as value, the original chunk keys are stored in cache with the hashed keys as reference, so when get from cache, we can use the hashed keys to get the original chunk keys and chunk texts for further processing
-            cache_param = ICacheParam(key=str(conversation_id), values=self.__convert_to_cache_param_value(chunk_responses))
+            cache_param = ICacheParam(key=str(conversation_id),
+                                      values=self.__convert_to_cache_param_value(chunk_responses))
             path = cache_service.set(
                 cache_param, file_caller=self.step_cache.__name__
             )
@@ -273,14 +281,14 @@ class UploadJob(IUploadJob):
         return ICacheResponse(conversation_id, cache_param, path)
 
     async def step_build_knowledge_graph(
-        self,
-        conversation_id: int,
-        graph_params: list[IGraphRagParam],
-        model_name: str,
-        embedding_model_name: str,
-        provider: EProviderName = EProviderName.GEMINI,
-        similarity_fn: ESimilarityFn = ESimilarityFn.COSINE,
-        file_caller: str = "",
+            self,
+            conversation_id: int,
+            graph_params: list[IGraphRagParam],
+            model_name: str,
+            embedding_model_name: str,
+            provider: EProviderName = EProviderName.GEMINI,
+            similarity_fn: ESimilarityFn = ESimilarityFn.COSINE,
+            file_caller: str = "",
     ) -> IGraphRagUploadResponse:
         self.logger.info(
             f"Create a knowledge graph for the given documents {', '.join([graph_param.document_id for graph_param in graph_params])}",
@@ -310,10 +318,8 @@ class UploadJob(IUploadJob):
             created_at=np.datetime64("now"),
         )
 
-
-
     def build_chunk_keys(
-        self, file_id: str, chunk_texts: list[str], file_caller: str = ""
+            self, file_id: str, chunk_texts: list[str], file_caller: str = ""
     ) -> list[tuple[np.int64, str]]:
         """create chunk keys based on file_id with structure: file_id:chunk_index
         after that hashing this key to 64 bit integer for numpy array dtype int64
@@ -321,9 +327,11 @@ class UploadJob(IUploadJob):
         chunk_keys_tuples = []
         for idx, chunk in enumerate(chunk_texts):
             chunk_key_str = f"{file_id}:{idx}"
-            self.logger.info(f"key_str: {chunk_key_str}",Path(__file__).name, Path(__file__).name, self.build_chunk_keys.__name__)
+            self.logger.info(f"key_str: {chunk_key_str}", Path(__file__).name, Path(__file__).name,
+                             self.build_chunk_keys.__name__)
             chunk_key_hash = hash_to_numpy_int64_by_str_content(chunk_key_str)
-            self.logger.info(f"key_hash: {chunk_key_hash}", Path(__file__).name, Path(__file__).name, self.build_chunk_keys.__name__) 
+            self.logger.info(f"key_hash: {chunk_key_hash}", Path(__file__).name, Path(__file__).name,
+                             self.build_chunk_keys.__name__)
             chunk_keys_tuples.append((chunk_key_hash, chunk))
         if not chunk_keys_tuples:
             self.logger.error(
@@ -344,7 +352,7 @@ class UploadJob(IUploadJob):
         return chunk_keys_tuples
 
     def build_name(
-        self, document_ids: list[str], split_by: str = "_", file_caller: str = ""
+            self, document_ids: list[str], split_by: str = "_", file_caller: str = ""
     ) -> str:
         sorted_ids = sorted(document_ids)
         name = split_by.join(sorted_ids)
@@ -357,32 +365,35 @@ class UploadJob(IUploadJob):
         return name
 
     def list_files(self, conversation: ConversationModel, file_caller: str = "") -> list[ConversationFilesModel]:
-        self.logger.info(f"Listing files for conversation_id: {conversation.pk}", source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
+        self.logger.info(f"Listing files for conversation_id: {conversation.pk}", source=Path(__file__).name,
+                         call_by=file_caller, method_call=self.list_files.__name__)
         try:
             response = self.conversation_files_database.get_by_conversation(conversation)
-            self.logger.info(f"Successfully listed files for conversation_id: {conversation.pk}", source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
+            self.logger.info(f"Successfully listed files for conversation_id: {conversation.pk}",
+                             source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
             return [file for file in response if isinstance(file, ConversationFilesModel)]
         except Exception as e:
-            self.logger.error(f"Error listing files for conversation_id: {conversation.pk}, error: {str(e)}", source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
+            self.logger.error(f"Error listing files for conversation_id: {conversation.pk}, error: {str(e)}",
+                              source=Path(__file__).name, call_by=file_caller, method_call=self.list_files.__name__)
             raise e
 
     ## ------------------- PRIVATE METHODS -------------------
     async def __run_pipeline_create_retriever(
-        self,
-        conversation_id: int,
-        embedder: Embedder,
-        llm_model: LLMInterface,
-        template: str,
-        params: list[IGraphRagParam],
-        similarity_fn: ESimilarityFn,
-        file_caller: str = "",
+            self,
+            conversation_id: int,
+            embedder: Embedder,
+            llm_model: LLMInterface,
+            template: str,
+            params: list[IGraphRagParam],
+            similarity_fn: ESimilarityFn,
+            file_caller: str = "",
     ) -> VectorCypherRetriever:
         try:
             service = self.session_provider.connect(file_caller=self.step_build_knowledge_graph.__name__)
             if (service is None) or (not isinstance(service, INeo4jService)):
                 raise ValueError("Failed to get a valid Neo4jService instance from the session")
             service.create_vector_index(
-                index_name=conversation_id, 
+                index_name=conversation_id,
                 dimension=embedder.embedding_dim if isinstance(embedder, GeminiEmbedder) else 768,
                 label="Chunk",
                 embedding_property="embedding",
@@ -408,11 +419,13 @@ class UploadJob(IUploadJob):
             raise e
         finally:
             self.logger.info(
-                f"Disconnecting session provider after building knowledge graph for conversation {conversation_id}", Path(__file__).name, file_caller, self.step_build_knowledge_graph.__name__
+                f"Disconnecting session provider after building knowledge graph for conversation {conversation_id}",
+                Path(__file__).name, file_caller, self.step_build_knowledge_graph.__name__
             )
             self.session_provider.disconnect(file_caller=self.step_build_knowledge_graph.__name__)
 
-    def __validate_before_save(self, embedding_batches: list[np.ndarray], ids: np.ndarray, document_ids: list[str], chunk_texts: list[str], provider: EProviderName, file_caller: str = "") -> None:
+    def __validate_before_save(self, embedding_batches: list[np.ndarray], ids: np.ndarray, document_ids: list[str],
+                               chunk_texts: list[str], provider: EProviderName, file_caller: str = "") -> None:
         if embedding_batches is None or len(embedding_batches) == 0:
             self.logger.error(
                 f"No embeddings to save for provider {provider} for document ids: {document_ids}",
@@ -436,12 +449,12 @@ class UploadJob(IUploadJob):
             )
 
     def __save_to_faiss(
-        self,
-        provider: EProviderName,
-        embed_stack: np.ndarray,
-        file_name: int,
-        ids: np.ndarray = np.ndarray([], dtype=np.int64),
-        file_caller: str = "",
+            self,
+            provider: EProviderName,
+            embed_stack: np.ndarray,
+            file_name: int,
+            ids: np.ndarray = np.ndarray([], dtype=np.int64),
+            file_caller: str = "",
     ) -> tuple[IVectorDBUpsertResponse, faiss.IndexFlatL2 | faiss.IndexIDMap]:
         self.logger.info(
             f"Saving embeddings to FAISS for provider {provider} with ids: {ids}",
@@ -461,7 +474,8 @@ class UploadJob(IUploadJob):
             file_caller,
             self.__save_to_faiss.__name__,
         )
-        self.logger.info(f"Upserted: {faiss_file_name.path}",Path(__file__).name,file_caller,self.__save_to_faiss.__name__)
+        self.logger.info(f"Upserted: {faiss_file_name.path}", Path(__file__).name, file_caller,
+                         self.__save_to_faiss.__name__)
         return faiss_file_name, index
 
     # def __save_to_bm25(
@@ -510,7 +524,7 @@ class UploadJob(IUploadJob):
     #     return upsert_response
 
     def __convert_to_cache_param_value(
-        self, chunk_responses: list[IChunkResponse]
+            self, chunk_responses: list[IChunkResponse]
     ) -> list[ICacheParamValue]:
         """Convert chunk and embedding responses to list of ICacheParamValue"""
         result: list[ICacheParamValue] = []
@@ -520,13 +534,13 @@ class UploadJob(IUploadJob):
         return result
 
     def __get_orriginal_texts(
-        self,
-        faiss_service: IVectorStoreService,
-        faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap,
-        conversation_id: int,
-        embedding_query: np.ndarray,
-        cache_param_values: list[ICacheParamValue],
-        file_caller: str = "",
+            self,
+            faiss_service: IVectorStoreService,
+            faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap,
+            conversation_id: int,
+            embedding_query: np.ndarray,
+            cache_param_values: list[ICacheParamValue],
+            file_caller: str = "",
     ) -> str:
         response = faiss_service.search(
             faiss_index,
@@ -555,7 +569,7 @@ class UploadJob(IUploadJob):
         )
         return "\n".join(original_texts)
 
-    #! NOTE: ids build by hashing the content to ensure the same content, not by file_id, will have the same id, which is important for deduplication and update scenarios. The hash is truncated to fit within typical ID length limits while minimizing collision risk.
+    # ! NOTE: ids build by hashing the content to ensure the same content, not by file_id, will have the same id, which is important for deduplication and update scenarios. The hash is truncated to fit within typical ID length limits while minimizing collision risk.
     def __get_embedding_model(self, provider: EProviderName) -> str:
         for provider_record in self.config_provider.get_list_providers():
             if provider_record.provider_name == provider:
@@ -563,7 +577,7 @@ class UploadJob(IUploadJob):
         raise ValueError(f"Embedding model not configured for provider {provider}")
 
     def __embed_chunk_texts(
-        self, chunk_texts: list[str], provider: EProviderName
+            self, chunk_texts: list[str], provider: EProviderName
     ) -> np.ndarray:
         llm_client = self.llm_provider_factory.get_provider(provider)
         model_name = self.__get_embedding_model(provider)

@@ -5,11 +5,12 @@ Interface for Delete Job module.
 from abc import ABC, abstractmethod
 from typing import List
 
+
 class IDeleteJob(ABC):
     """
     Contract for Document Deletion Processing across all Vector and Graph databases.
     """
-    
+
     @abstractmethod
     def step_delete_vectors(self, document_id: str, file_caller: str = "") -> bool:
         """
@@ -30,7 +31,7 @@ class IDeleteJob(ABC):
         Xóa dữ liệu thô (Chunk text) đã lưu trong Redis Cache.
         """
         pass
-    
+
     @abstractmethod
     def step_delete_cloud_file(self, file_id: str, file_caller: str = "") -> bool:
         """

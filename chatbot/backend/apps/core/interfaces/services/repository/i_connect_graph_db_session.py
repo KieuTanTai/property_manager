@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 
 from backend.apps.core.interfaces.services.repository.i_connect_session import IConnectSession
 
+
 class IConnectGraphDBSession(IConnectSession, ABC):
     """
     Base Interface for connecting to graph database session.

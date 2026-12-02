@@ -3,13 +3,13 @@ Vector store interface module.
 Abstract interface for vector storage operations.
 """
 
+import numpy as np
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
-from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBDeleteResponse, IVectorDBLoadResponse, IVectorDBQueryResponse, IVectorDBUpsertResponse
+from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBDeleteResponse, \
+    IVectorDBLoadResponse, IVectorDBQueryResponse, IVectorDBUpsertResponse
 from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
 
 
@@ -21,10 +21,10 @@ class IVectorStoreService(IVectorDBService, ABC):
 
     @abstractmethod
     def create_index(
-        self,
-        np_vectors: np.ndarray,
-        ids: np.ndarray = np.array([], dtype=np.int64),
-        file_caller: str = "",
+            self,
+            np_vectors: np.ndarray,
+            ids: np.ndarray = np.array([], dtype=np.int64),
+            file_caller: str = "",
     ) -> Any:
         """
         Create vector index with specified dimension.
@@ -45,10 +45,10 @@ class IVectorStoreService(IVectorDBService, ABC):
 
     @abstractmethod
     def upsert(
-        self,
-        index: Any,
-        conversation_id: int,
-        file_caller: str = ""
+            self,
+            index: Any,
+            conversation_id: int,
+            file_caller: str = ""
     ) -> IVectorDBUpsertResponse:
         """
         Insert or update vector in store.
@@ -68,8 +68,9 @@ class IVectorStoreService(IVectorDBService, ABC):
         pass
 
     @abstractmethod
-    def search(self, index: Any, conversation_id: int, query_vector: np.ndarray,  limit=5,
-               allow_ids: set | None = None, chunk_file_map: dict | None = None, file_caller: str = "") -> IVectorDBQueryResponse:
+    def search(self, index: Any, conversation_id: int, query_vector: np.ndarray, limit=5,
+               allow_ids: set | None = None, chunk_file_map: dict | None = None,
+               file_caller: str = "") -> IVectorDBQueryResponse:
         """
         Perform similarity search.
 

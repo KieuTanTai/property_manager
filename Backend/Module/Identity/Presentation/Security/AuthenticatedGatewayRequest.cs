@@ -19,19 +19,30 @@ namespace Identity.Presentation.Security
 
             var expectedKey = configuration["INTERNAL_GATEWAY_API_KEY"];
             var providedKey = request.Headers["X-Internal-Gateway-Key"].ToString();
-            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey)) return false;
+            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
+            {
+                return false;
+            }
 
             var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
             var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            if (expectedBytes.Length != providedBytes.Length ||
-                !CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes) ||
-                !Guid.TryParse(request.Headers["X-Authenticated-Account-Id"], out accountId))
+            if (expectedBytes.Length != providedBytes.Length
+                || !CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes)
+                || !Guid.TryParse(request.Headers["X-Authenticated-Account-Id"], out accountId))
+            {
                 return false;
+            }
 
             var authorization = request.Headers.Authorization.ToString();
-            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
             var tokenParts = authorization["Bearer ".Length..].Split('.');
-            if (tokenParts.Length != 3) return false;
+            if (tokenParts.Length != 3)
+            {
+                return false;
+            }
 
             try
             {
@@ -54,7 +65,10 @@ namespace Identity.Presentation.Security
 
         private static void ReadClaimValues(JsonElement payload, string name, HashSet<string> values)
         {
-            if (!payload.TryGetProperty(name, out var claim)) return;
+            if (!payload.TryGetProperty(name, out var claim))
+            {
+                return;
+            }
             switch (claim.ValueKind)
             {
                 case JsonValueKind.Array:

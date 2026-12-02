@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import logging
 import os
-
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework import status
 
-from backend.apps.services.chat.models import ConversationModel, MessageModel
 from backend.api.conversations.authentication import authenticated_account_id
 from backend.apps.consultation.premise_rag_service import PremiseRagService
+from backend.apps.services.chat.models import ConversationModel, MessageModel
 
 # Singleton application instance
 DEFAULT_LOGGER = logging.getLogger(__name__)
@@ -21,8 +20,10 @@ class ConversationListView(APIView):
         account_id, error = authenticated_account_id(request)
         if error:
             return error
-        conversations = ConversationModel.objects.filter(conversations_account_id=account_id).order_by("-conversations_created_at")
-        data = [{"id": item.conversations_id, "title": item.conversations_title, "status": "ready"} for item in conversations]
+        conversations = ConversationModel.objects.filter(conversations_account_id=account_id).order_by(
+            "-conversations_created_at")
+        data = [{"id": item.conversations_id, "title": item.conversations_title, "status": "ready"} for item in
+                conversations]
         return Response(data, status=status.HTTP_200_OK)
 
     def post(self, request):
@@ -88,7 +89,8 @@ class MessageListView(APIView):
             limit = max(1, min(int(request.query_params.get("limit", 50)), 100))
             offset = max(0, int(request.query_params.get("offset", 0)))
             conversation = ConversationModel.objects.get(pk=conversation_id, conversations_account_id=account_id)
-            messages = MessageModel.objects.filter(messages_conversation=conversation).order_by("messages_created_at", "messages_id")
+            messages = MessageModel.objects.filter(messages_conversation=conversation).order_by("messages_created_at",
+                                                                                                "messages_id")
             total = messages.count()
             data = [{"id": item.messages_id, "conversation_id": conversation_id,
                      "role": "user" if item.messages_is_user_send else "assistant",
@@ -115,10 +117,12 @@ class MessageListView(APIView):
         try:
             conversation = ConversationModel.objects.get(pk=conversation_id, conversations_account_id=account_id)
         except (ValueError, ConversationModel.DoesNotExist):
-            return Response({"code": "CONVERSATION_NOT_FOUND", "error": "Không tìm thấy phiên tư vấn."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"code": "CONVERSATION_NOT_FOUND", "error": "Không tìm thấy phiên tư vấn."},
+                            status=status.HTTP_404_NOT_FOUND)
 
         if not isinstance(content, str) or not content.strip():
-            return Response({"code": "INVALID_QUESTION", "error": "Vui lòng nhập câu hỏi cần tư vấn."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"code": "INVALID_QUESTION", "error": "Vui lòng nhập câu hỏi cần tư vấn."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         user_record = MessageModel.objects.create(
             messages_conversation=conversation,

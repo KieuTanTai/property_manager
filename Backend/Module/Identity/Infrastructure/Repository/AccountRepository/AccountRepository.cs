@@ -126,7 +126,7 @@ namespace Identity.Infrastructure.Repository.AccountRepository
             }
             return await query.FirstOrDefaultAsync(cancellationToken);
         }
-        
+
         public async Task<AccountModel?> GetAccountForLoginByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading the account for Google login.");
@@ -138,7 +138,7 @@ namespace Identity.Infrastructure.Repository.AccountRepository
                 .Include(account => account.UserProfile)
                 .FirstOrDefaultAsync(account => account.AccountGoogleId == googleId, cancellationToken);
         }
-        
+
         // Paging methods
         public async Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingAsync(Guid? cursor, int pageSize,
             CancellationToken cancellationToken = default)

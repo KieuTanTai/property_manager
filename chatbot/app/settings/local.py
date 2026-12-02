@@ -1,7 +1,7 @@
-import os
 import logging
-from pathlib import Path
+import os
 from dotenv import load_dotenv
+from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -27,7 +27,7 @@ if _sentry_dsn:
         )
         logging.getLogger("sentry_sdk").info("Sentry initialised")
     except ImportError:
-        pass   # sentry-sdk not installed
+        pass  # sentry-sdk not installed
 
 # ── 2. Celery (Background Tasks) ───────────────────────────────────────────────
 _celery_app = None
@@ -37,6 +37,7 @@ _redis_backend = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
 
 try:
     import celery
+
     _celery_app = celery.Celery(
         "smartdocs",
         broker=_redis_broker,

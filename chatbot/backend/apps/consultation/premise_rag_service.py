@@ -3,14 +3,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import numpy as np
 import os
 import re
-from typing import Any
-
-import numpy as np
 from google import genai
 from google.genai import types
-
+from typing import Any
 
 _IMAGE_DATA_URI = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\r\n]+)$", re.IGNORECASE)
 _MAX_IMAGES_PER_PREMISE = 3
@@ -96,7 +94,9 @@ class PremiseRagService:
             media: list[str] = []
             if isinstance(media_source, list):
                 for entry in media_source[:_MAX_IMAGES_PER_PREMISE]:
-                    value = entry if isinstance(entry, str) else entry.get("url", entry.get("imageUrl", "")) if isinstance(entry, dict) else ""
+                    value = entry if isinstance(entry, str) else entry.get("url",
+                                                                           entry.get("imageUrl", "")) if isinstance(
+                        entry, dict) else ""
                     if isinstance(value, str) and _IMAGE_DATA_URI.fullmatch(value.strip()):
                         media.append(value.strip())
 
@@ -190,9 +190,9 @@ class PremiseRagService:
                 image_count += 1
 
         context_text = (
-            "Dữ liệu các mặt bằng được truy xuất (JSON):\n"
-            + json.dumps(facts, ensure_ascii=False)
-            + "\nẢnh được gắn nhãn ngay trước từng ảnh để xác định đúng mặt bằng."
+                "Dữ liệu các mặt bằng được truy xuất (JSON):\n"
+                + json.dumps(facts, ensure_ascii=False)
+                + "\nẢnh được gắn nhãn ngay trước từng ảnh để xác định đúng mặt bằng."
         )
         user_content: list[types.Part] = [types.Part.from_text(text=f"{context_text}\n\nCâu hỏi: {question}")]
         user_content.extend(image_blocks)

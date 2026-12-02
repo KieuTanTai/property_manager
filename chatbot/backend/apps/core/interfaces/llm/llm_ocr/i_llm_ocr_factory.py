@@ -1,5 +1,5 @@
-from pathlib import Path
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from backend.apps.core.interfaces.llm.llm_ocr.i_llm_ocr import ILLMOCR
 

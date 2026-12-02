@@ -26,11 +26,13 @@
 
 ### CHUNKING
 
-- NLTK : `https://docs.langchain.com/oss/python/integrations/splitters/split_by_token`, `https://www.nltk.org/install.html`
+- NLTK : `https://docs.langchain.com/oss/python/integrations/splitters/split_by_token`,
+  `https://www.nltk.org/install.html`
 
 ### LLM
 
-- Gemini-api: `https://ai.google.dev/gemini-api/docs/embeddings`, `https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-embedding-2/`
+- Gemini-api: `https://ai.google.dev/gemini-api/docs/embeddings`,
+  `https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-embedding-2/`
 
 - Mistral ai: `https://docs.mistral.ai/studio-api/knowledge-rag/libraries`
 
@@ -38,7 +40,9 @@
 
 ### LOCATING
 
-- Faiss: `https://langchain-opentutorial.gitbook.io/langchain-opentutorial/09-vectorstore/11-faiss`, `https://www.pinecone.io/learn/series/faiss/faiss-tutorial/`, `https://www.sqlservercentral.com/articles/vector-db-implementation-using-faiss`
+- Faiss: `https://langchain-opentutorial.gitbook.io/langchain-opentutorial/09-vectorstore/11-faiss`,
+  `https://www.pinecone.io/learn/series/faiss/faiss-tutorial/`,
+  `https://www.sqlservercentral.com/articles/vector-db-implementation-using-faiss`
 
 ### CACHING
 

@@ -29,8 +29,7 @@ namespace Identity.Presentation.Controller
 
         private bool HasPermission(string permissionCode)
         {
-            return AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out _, out _, out var permissions) &&
-                   permissions.Contains(permissionCode);
+            return AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out _, out _, out var permissions) && permissions.Contains(permissionCode);
         }
 
         #region GET
@@ -182,7 +181,10 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!HasPermission("IDENTITY_ROLE_ASSIGN")) return Forbid();
+            if (!HasPermission("IDENTITY_ROLE_ASSIGN"))
+            {
+                return Forbid();
+            }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
@@ -240,7 +242,10 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN")) return Forbid();
+            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN"))
+            {
+                return Forbid();
+            }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
@@ -310,7 +315,10 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!HasPermission("IDENTITY_ROLE_ASSIGN")) return Forbid();
+            if (!HasPermission("IDENTITY_ROLE_ASSIGN"))
+            {
+                return Forbid();
+            }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
             {
@@ -375,7 +383,10 @@ namespace Identity.Presentation.Controller
             [FromBody] IdListRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN")) return Forbid();
+            if (!HasPermission("IDENTITY_PERMISSION_ASSIGN"))
+            {
+                return Forbid();
+            }
 
             if (!IsValidId(accountId) || request.Ids.Any(id => id == Guid.Empty))
             {

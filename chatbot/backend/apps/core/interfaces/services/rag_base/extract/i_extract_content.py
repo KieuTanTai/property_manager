@@ -4,11 +4,12 @@ Abstract interface for file content extraction orchestration.
 """
 
 from abc import ABC, abstractmethod
-from pathlib import Path
-from backend.apps.core.enums.e_provider_name import EProviderName
 from mistralai.client.models import OCRResponse
+from pathlib import Path
 
+from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.extract.i_extract_response import IExtractResponse
+
 
 class IExtractContent(ABC):
     """
@@ -18,11 +19,11 @@ class IExtractContent(ABC):
 
     @abstractmethod
     def extract(
-        self,
-        file_path: Path,
-        provider: EProviderName,
-        file_name: str,
-        call_by: str = "",
+            self,
+            file_path: Path,
+            provider: EProviderName,
+            file_name: str,
+            call_by: str = "",
     ) -> IExtractResponse:
         """
         Extract content from file.
@@ -38,4 +39,3 @@ class IExtractContent(ABC):
             ValueError if provider is not specified or if extracted text is empty/whitespace
         """
         pass
-

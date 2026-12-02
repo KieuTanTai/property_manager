@@ -1,19 +1,19 @@
 from abc import ABC, abstractmethod
+from celery import Task
 from pathlib import Path
 from typing import List
 
-from celery import Task
-
 from backend.apps.core.enums.e_provider_name import EProviderName
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IconversationDocumentGetResponse
-from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IEmbedResponse, IGraphRagUploadResponse, IUploadResponse
-from backend.apps.services.chat.models import ConversationFilesModel, ConversationModel
+from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IGraphRagUploadResponse, IUploadResponse
+from backend.apps.services.chat.models import ConversationFilesModel
+
 
 class IUploadTask(ABC, Task):
     """Contract for Celery Upload Processing Task."""
 
     @abstractmethod
-    def run_with_paths(self, conversation_id: int, file_paths: list[Path], provider_name: EProviderName, model_name: str, file_name: str, file_caller:str = "") -> IUploadResponse:
+    def run_with_paths(self, conversation_id: int, file_paths: list[Path], provider_name: EProviderName,
+                       model_name: str, file_name: str, file_caller: str = "") -> IUploadResponse:
         """
         Executes document RAG pipeline via UploadJob.
         Must return a JSON-serializable dictionary.
@@ -33,7 +33,9 @@ class IUploadTask(ABC, Task):
         pass
 
     @abstractmethod
-    async def run_graph_pipeline_with_paths(self, conversation_id: int, file_paths: list[Path], provider_name: EProviderName, embed_model_name: str, model_name: str, file_caller:str = "") -> IGraphRagUploadResponse:
+    async def run_graph_pipeline_with_paths(self, conversation_id: int, file_paths: list[Path],
+                                            provider_name: EProviderName, embed_model_name: str, model_name: str,
+                                            file_caller: str = "") -> IGraphRagUploadResponse:
         """
         Executes document RAG pipeline with graph retriever via UploadJob.
         Must return a JSON-serializable dictionary.

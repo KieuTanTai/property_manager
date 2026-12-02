@@ -2,7 +2,8 @@
 
 ## Overview
 
-Hybrid search combines **semantic search (FAISS)** and **keyword search (BM25)** to provide comprehensive document retrieval:
+Hybrid search combines **semantic search (FAISS)** and **keyword search (BM25)** to provide comprehensive document
+retrieval:
 
 - **FAISS**: Semantic similarity using embeddings (contextual understanding)
 - **BM25**: Keyword matching (lexical relevance)
@@ -27,22 +28,22 @@ Upload File
 ### Components
 
 1. **BM25Service** (`backend/apps/services/rag_base/locate/bm25_service.py`)
-   - Implements `IVectorStoreService` interface
-   - Stores chunk texts in JSON metadata files
-   - Performs BM25-like scoring (word matching)
+    - Implements `IVectorStoreService` interface
+    - Stores chunk texts in JSON metadata files
+    - Performs BM25-like scoring (word matching)
 
 2. **HybridSearchService** (`backend/apps/services/rag_base/hybrid_search_service.py`)
-   - Orchestrates FAISS + BM25 searches
-   - Merges and ranks results with weighted scoring
-   - Default weights: FAISS 60%, BM25 40%
+    - Orchestrates FAISS + BM25 searches
+    - Merges and ranks results with weighted scoring
+    - Default weights: FAISS 60%, BM25 40%
 
 3. **Updated UploadJob** (`backend/apps/job/upload_job.py`)
-   - Builds both FAISS and BM25 indexes during document upload
-   - Returns success status for both
+    - Builds both FAISS and BM25 indexes during document upload
+    - Returns success status for both
 
 4. **Updated ConversationJob** (`backend/apps/job/conversation_job.py`)
-   - New method: `hybrid_search_in_conversation()`
-   - Supports semantic + keyword search on conversation documents
+    - New method: `hybrid_search_in_conversation()`
+    - Supports semantic + keyword search on conversation documents
 
 ## Usage
 
@@ -61,6 +62,7 @@ upload_document_task('document-id', provider='mistral')
 ```
 
 Returns:
+
 ```json
 {
   "document_id": "doc-123",
@@ -189,14 +191,17 @@ merged = hybrid_search.search(
 ## Performance Tuning
 
 ### For Recall (Find all relevant docs)
+
 - Increase `limit` parameter
 - Increase both weights (closer to 1.0)
 
 ### For Precision (Find only highly relevant docs)
+
 - Decrease `limit` parameter
 - Use higher `faiss_weight` for semantic relevance
 
 ### For Speed
+
 - Use smaller `limit` (fewer merges)
 - Cache query embeddings if running multiple searches
 
@@ -294,7 +299,8 @@ bm25_service.upsert(texts_map, vector_id="document-id")
 
 ## Known Limitations
 
-1. **BM25 Scoring**: Current implementation uses simple word matching, not full BM25 algorithm. For production, consider using `rank_bm25` library:
+1. **BM25 Scoring**: Current implementation uses simple word matching, not full BM25 algorithm. For production, consider
+   using `rank_bm25` library:
    ```bash
    pip install rank-bm25
    ```
@@ -316,6 +322,9 @@ bm25_service.upsert(texts_map, vector_id="document-id")
 
 - **Backend job orchestration**: [backend/apps/job/upload_job.py](../../backend/apps/job/upload_job.py)
 - **Conversation search**: [backend/apps/job/conversation_job.py](../../backend/apps/job/conversation_job.py)
-- **BM25 service**: [backend/apps/services/rag_base/locate/bm25_service.py](../../backend/apps/services/rag_base/locate/bm25_service.py)
-- **Hybrid search**: [backend/apps/services/rag_base/hybrid_search_service.py](../../backend/apps/services/rag_base/hybrid_search_service.py)
-- **Enum values**: [backend/apps/core/enums/e_backend_storage_name.py](../../backend/apps/core/enums/e_backend_storage_name.py)
+- **BM25
+  service**: [backend/apps/services/rag_base/locate/bm25_service.py](../../backend/apps/services/rag_base/locate/bm25_service.py)
+- **Hybrid
+  search**: [backend/apps/services/rag_base/hybrid_search_service.py](../../backend/apps/services/rag_base/hybrid_search_service.py)
+- **Enum
+  values**: [backend/apps/core/enums/e_backend_storage_name.py](../../backend/apps/core/enums/e_backend_storage_name.py)

@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 
-from backend.apps.core.interfaces.services.cache.i_cache_service import ICacheService
 from backend.apps.core.interfaces.services.repository.i_connect_session import IConnectSession
 
 

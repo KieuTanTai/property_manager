@@ -29,9 +29,9 @@ namespace Identity.Presentation.Controller
 
         private readonly IMappingHelper _apiHelper = apiHelper;
 
-        private readonly IIdentityHelper<AccountModel> _helper = helper;
-
         private readonly IConfiguration _configuration = configuration;
+
+        private readonly IIdentityHelper<AccountModel> _helper = helper;
 
         private readonly ILogPool _logPool = logPool;
 
@@ -46,10 +46,10 @@ namespace Identity.Presentation.Controller
 
         private bool IsValidPasswordChange(RecordUpdateAccountPasswordRequest request)
         {
-            return _helper.IsEmailValid(request.Email) &&
-                   (string.IsNullOrWhiteSpace(request.OldPassword) || _helper.IsPasswordValid(request.OldPassword)) &&
-                   _helper.IsPasswordValid(request.NewPassword) &&
-                   !string.Equals(request.OldPassword, request.NewPassword, StringComparison.Ordinal);
+            return _helper.IsEmailValid(request.Email)
+                   && (string.IsNullOrWhiteSpace(request.OldPassword) || _helper.IsPasswordValid(request.OldPassword))
+                   && _helper.IsPasswordValid(request.NewPassword)
+                   && !string.Equals(request.OldPassword, request.NewPassword, StringComparison.Ordinal);
         }
 
         private bool TryGetAuthenticatedAccountId(out Guid accountId)
@@ -57,20 +57,23 @@ namespace Identity.Presentation.Controller
             accountId = Guid.Empty;
             var expectedKey = _configuration["INTERNAL_GATEWAY_API_KEY"];
             var providedKey = Request.Headers["X-Internal-Gateway-Key"].ToString();
-            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey)) return false;
+            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
+            {
+                return false;
+            }
 
             var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
             var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            return expectedBytes.Length == providedBytes.Length &&
-                   CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes) &&
-                   Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out accountId);
+            return expectedBytes.Length == providedBytes.Length
+                   && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes)
+                   && Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out accountId);
         }
 
         private bool IsValidAccountModel(AccountModel account, bool requireId)
         {
-            return (!requireId || account.AccountId != Guid.Empty) && _helper.IsEmailValid(account.AccountEmail) &&
-                   (!string.IsNullOrWhiteSpace(account.AccountPassword) && account.AccountPassword.Length <= 255 ||
-                    !string.IsNullOrWhiteSpace(account.AccountGoogleId));
+            return (!requireId || account.AccountId != Guid.Empty)
+                   && _helper.IsEmailValid(account.AccountEmail)
+                   && (!string.IsNullOrWhiteSpace(account.AccountPassword) && account.AccountPassword.Length <= 255 || !string.IsNullOrWhiteSpace(account.AccountGoogleId));
         }
 
         private bool AreValidAccountsForUpdate(IReadOnlyCollection<AccountModel>? accounts)
@@ -319,7 +322,9 @@ namespace Identity.Presentation.Controller
             _logger.LogLayerInformation(_logPool, Module, Layer, "Account password change request received.");
 
             if (!TryGetAuthenticatedAccountId(out var authenticatedAccountId))
+            {
                 return Unauthorized("Authenticated account identity could not be established.");
+            }
 
             if (!IsValidPasswordChange(requestDto))
             {
@@ -330,7 +335,10 @@ namespace Identity.Presentation.Controller
             try
             {
                 var account = await _accountApplication.GetAccountByEmailAsync(requestDto.Email, cancellationToken);
-                if (account?.AccountId != authenticatedAccountId) return Forbid();
+                if (account?.AccountId != authenticatedAccountId)
+                {
+                    return Forbid();
+                }
 
                 var result = await _accountApplication.ChangePasswordAsync(requestDto.Email, requestDto.OldPassword, requestDto.NewPassword, cancellationToken);
                 if (result == 0)

@@ -3,11 +3,13 @@ from typing import List
 
 from backend.apps.core.interfaces.dataclass.application.i_message_response import IChatTimeCounter
 
+
 @dataclass
 class IMessageJobContextHit:
     text: str
     score: float
     source_document_id: str | None = None
+
 
 @dataclass
 class IMessageJobResponse:

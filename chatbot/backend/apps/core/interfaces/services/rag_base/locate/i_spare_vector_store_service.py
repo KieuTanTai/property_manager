@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBDeleteResponse, IVectorDBLoadResponse, IVectorDBQueryResponse, IVectorDBUpsertResponse
+from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBDeleteResponse, \
+    IVectorDBLoadResponse, IVectorDBQueryResponse, IVectorDBUpsertResponse
 from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
 
 
@@ -9,7 +10,7 @@ class ISpareVectorStoreService(IVectorDBService, ABC):
 
     @abstractmethod
     def upsert(
-        self, index: dict[str, str], conversation_id: int, file_caller: str = ""
+            self, index: dict[str, str], conversation_id: int, file_caller: str = ""
     ) -> IVectorDBUpsertResponse:
         """Insert or update vector in store.
         Requires provider-specific index object or identifier to perform upsert operation, and conversation_id for metadata and cache management.
@@ -25,12 +26,12 @@ class ISpareVectorStoreService(IVectorDBService, ABC):
 
     @abstractmethod
     def search(
-        self,
-        index: Any,
-        conversation_id: int,
-        query_text: str,
-        limit: int = 5,
-        file_caller: str = "",
+            self,
+            index: Any,
+            conversation_id: int,
+            query_text: str,
+            limit: int = 5,
+            file_caller: str = "",
     ) -> IVectorDBQueryResponse:
         """Perform similarity search.
         Args:

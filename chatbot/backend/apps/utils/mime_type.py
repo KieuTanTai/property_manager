@@ -28,7 +28,7 @@ def get_mime_type_from_path(file_path: Path) -> EMimeType:
 
 
 def get_dir_by_mime_type(
-    storage_dir: Path, mime_type: EMimeType, logger: ILogger) -> Path:
+        storage_dir: Path, mime_type: EMimeType, logger: ILogger) -> Path:
     if mime_type == EMimeType.PDF:
         return storage_dir / "pdf"
     if mime_type == EMimeType.DOCX:

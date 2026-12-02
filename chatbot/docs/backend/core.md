@@ -2,7 +2,8 @@
 
 ## Purpose
 
-`core` main focus of project, just implements chunking, normalize for pipeline rag, and define interfaces for external modules.
+`core` main focus of project, just implements chunking, normalize for pipeline rag, and define interfaces for external
+modules.
 
 Its job is:
 
@@ -13,11 +14,11 @@ Its job is:
 ## Main Files
 
 - `backend/apps/core/normalize/normalize.py`
-  - cleans raw text into a stable normalized form
+    - cleans raw text into a stable normalized form
 - `backend/apps/core/chunk/chunker.py`
-  - splits normalized text into chunks using LangChain text splitters
+    - splits normalized text into chunks using LangChain text splitters
 - `backend/apps/core/interfaces/`
-  - define interfaces for external services, also for chunker.py and normalize.py
+    - define interfaces for external services, also for chunker.py and normalize.py
 
 ## Current Behavior
 

@@ -1,9 +1,32 @@
 import type {FormHTMLAttributes, ReactNode, SubmitEvent} from "react"
-import {useEffect, useState} from "react"
+import {useCallback, useEffect, useRef, useState} from "react"
 import {APP_SETTINGS} from "@/config/appSettings"
 import type {UserProfileModel} from "@/types/identity.ts"
 import type {PremiseStatus} from "../premises/types"
 import type {ContractStatus, InvoiceStatus, TicketType} from "@/types/modules.ts"
+
+
+export function usePopupTransition(onClose: () => void, duration = 220) {
+    const [isClosing, setIsClosing] = useState(false)
+    const timer = useRef<number | null>(null)
+    const close = useCallback(() => {
+        if (timer.current !== null) return
+        setIsClosing(true)
+        timer.current = window.setTimeout(() => {
+            timer.current = null
+            onClose()
+        }, duration)
+    }, [duration, onClose])
+    const reopen = useCallback(() => {
+        if (timer.current !== null) window.clearTimeout(timer.current)
+        timer.current = null
+        setIsClosing(false)
+    }, [])
+    useEffect(() => () => {
+        if (timer.current !== null) window.clearTimeout(timer.current)
+    }, [])
+    return {isClosing, close, reopen}
+}
 
 type ProcessingFormProps = Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & {
     processing?: boolean
@@ -365,6 +388,7 @@ export function Modal({
                           wide = false,
                           compact = false,
                           panelClassName = "",
+                          isClosing: controlledClosing,
                       }: {
     title: string
     onClose: () => void
@@ -372,19 +396,29 @@ export function Modal({
     wide?: boolean
     compact?: boolean
     panelClassName?: string
+    isClosing?: boolean
 }) {
+    const ownTransition = usePopupTransition(onClose)
+    const isClosing = controlledClosing ?? ownTransition.isClosing
+    const requestClose = controlledClosing === undefined ? ownTransition.close : onClose
+    useEffect(() => {
+        if (controlledClosing !== undefined) return
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") ownTransition.close()
+        }
+        window.addEventListener("keydown", closeOnEscape)
+        return () => window.removeEventListener("keydown", closeOnEscape)
+    }, [controlledClosing, ownTransition.close])
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className={`fixed inset-0 z-50 flex items-center justify-center ${isClosing ? "popup-backdrop-exit" : "popup-backdrop-enter"}`}
             style={{background: "rgba(10,14,26,0.6)"}}
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose()
+                if (event.target === event.currentTarget) requestClose()
             }}
-
-
         >
             <div
-                className={`rounded-xl shadow-2xl w-full ${
+                className={`popup-panel-${isClosing ? "exit" : "enter"} rounded-xl shadow-2xl w-full ${
                     wide ? (compact ? "max-w-5xl" : "max-w-6xl") : "max-w-lg"
                 } mx-4 max-h-[calc(100vh-3rem)] overflow-y-auto ${panelClassName || "bg-white"}`}
                 onMouseDown={(event) => event.stopPropagation()}
@@ -397,7 +431,7 @@ export function Modal({
                         {title}
                     </h3>
                     <button
-                        onClick={onClose}
+                        onClick={requestClose}
                         className="text-gray-400 hover:text-gray-600 transition-colors text-2xl leading-none"
                     >
                         &times;

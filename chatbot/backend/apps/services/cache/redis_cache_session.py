@@ -1,21 +1,21 @@
+import redis
 from pathlib import Path
 
+from backend.apps.core.interfaces.services.cache.i_cache_service import ICacheService
 from backend.apps.core.interfaces.services.cache.i_memory_pool import IMemoryPool
 from backend.apps.core.interfaces.services.repository.i_connect_cache_session import IConnectCacheSession
-import redis
-
-from backend.apps.core.interfaces.services.cache.i_cache_service import ICacheService
 from backend.apps.core.interfaces.system.i_config import IConfigProvider
 from backend.apps.services.cache.radis_cache_service import RedisCacheService
+
 
 class RedisCacheSession(IConnectCacheSession):
 
     def __init__(
-        self,
-        config_provider: IConfigProvider,
-        metadata_dir: Path,
-        memory_pool: IMemoryPool,
-        logger,
+            self,
+            config_provider: IConfigProvider,
+            metadata_dir: Path,
+            memory_pool: IMemoryPool,
+            logger,
     ):
         if config_provider is None:
             raise ValueError("Redis configuration must be provided")
@@ -25,11 +25,14 @@ class RedisCacheSession(IConnectCacheSession):
         self.logger = logger
 
     def connect(self, file_caller="") -> ICacheService:
-        self.logger.info("Connecting to Redis cache session...", Path(__file__).name, file_caller, self.connect.__name__)
-        return RedisCacheService(redis_client=self.redis_client, metadata_dir=self.metadata_dir, memory_pool=self.memory_pool, logger=self.logger)
+        self.logger.info("Connecting to Redis cache session...", Path(__file__).name, file_caller,
+                         self.connect.__name__)
+        return RedisCacheService(redis_client=self.redis_client, metadata_dir=self.metadata_dir,
+                                 memory_pool=self.memory_pool, logger=self.logger)
 
     def disconnect(self, file_caller=""):
-        self.logger.info("Disconnecting from Redis cache session...", Path(__file__).name, file_caller, self.disconnect.__name__)
+        self.logger.info("Disconnecting from Redis cache session...", Path(__file__).name, file_caller,
+                         self.disconnect.__name__)
         self.redis_client.close()
 
     def __create_redis_client(self, config_provider: IConfigProvider) -> redis.Redis:

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from sys_services.read_config.read_list_provider import LIST_PROVIDERS
 

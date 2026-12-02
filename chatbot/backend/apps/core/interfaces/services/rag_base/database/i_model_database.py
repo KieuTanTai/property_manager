@@ -4,10 +4,8 @@ Defines CRUD behavior shared by Django model database services.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Generic, TypeVar
-
 from django.db.models import Model, QuerySet
-
+from typing import Any, Generic, TypeVar
 
 TModel = TypeVar("TModel", bound=Model)
 
@@ -25,7 +23,7 @@ class IModelDatabase(ABC, Generic[TModel]):
         """Get one model instance by primary key."""
         pass
 
-    @abstractmethod 
+    @abstractmethod
     def get_by_ids(self, model_ids: list[Any]) -> QuerySet[TModel]:
         """Get multiple model instances by primary keys."""
         pass

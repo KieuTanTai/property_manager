@@ -5,9 +5,11 @@ from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response
 from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse
 from backend.apps.services.chat.models import ConversationModel
 
+
 class IConversationApplication(ABC):
     @abstractmethod
-    def create_init_conversation(self, conversation_title: str = "<New Conversation>", file_caller: str = "") -> ConversationModel:
+    def create_init_conversation(self, conversation_title: str = "<New Conversation>",
+                                 file_caller: str = "") -> ConversationModel:
         """
         Create a new conversation for a user.
         :param user_id: The ID of the user creating the conversation.
@@ -44,12 +46,12 @@ class IConversationApplication(ABC):
 
     @abstractmethod
     def run_application_pipeline(
-        self,
-        provider_name: EProviderName,
-        model_name: str,
-        conversation: ConversationModel | None,
-        summarize: str = "",
-        file_caller: str = "",
+            self,
+            provider_name: EProviderName,
+            model_name: str,
+            conversation: ConversationModel | None,
+            summarize: str = "",
+            file_caller: str = "",
     ) -> IConversationJobResponse | IConversationLoadResponse:
         """
         Run the application pipeline for a conversation.

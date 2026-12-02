@@ -3,12 +3,12 @@ import {formatDateTime} from "../../scripts/format"
 import {BaseTable} from "../modules/shared"
 
 export function ProductsTab({
-    products,
-    onEdit,
-    onDelete,
-    canEdit = true,
-    canDelete = true,
-}: Props) {
+                                products,
+                                onEdit,
+                                onDelete,
+                                canEdit = true,
+                                canDelete = true,
+                            }: Props) {
     return (
         <BaseTable
             rows={products}

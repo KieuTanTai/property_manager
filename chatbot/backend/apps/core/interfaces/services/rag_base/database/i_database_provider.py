@@ -4,14 +4,12 @@ Resolves model database services by Django model type.
 """
 
 from abc import ABC, abstractmethod
-from typing import TypeVar
-
 from django.db.models import Model
+from typing import TypeVar
 
 from backend.apps.core.interfaces.services.rag_base.database.i_model_database import (
     IModelDatabase,
 )
-
 
 TModel = TypeVar("TModel", bound=Model)
 
@@ -28,4 +26,3 @@ class IDatabaseProvider(ABC):
             document_database = provider.get_model_service(DocumentModel)
         """
         pass
-    

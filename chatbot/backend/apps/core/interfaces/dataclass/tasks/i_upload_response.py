@@ -1,16 +1,17 @@
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, List
 import faiss
 import numpy as np
+from dataclasses import dataclass, field
+from neo4j_graphrag.retrievers import VectorCypherRetriever
+from pathlib import Path
+from typing import Any, List
+
 from backend.apps.core.interfaces.dataclass.extract.i_extract_response import IExtractResponse
-from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import IEmbeddingResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IGraphTimeCounterResponse, ITimeCounterResponse
+from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IGraphTimeCounterResponse, \
+    ITimeCounterResponse
 from backend.apps.core.interfaces.dataclass.response.i_generate_response import IGenerateResponse
 from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBUpsertResponse
-from neo4j_graphrag.retrievers import VectorCypherRetriever
-
 from backend.apps.services.chat.models import ConversationFilesModel
+
 
 @dataclass
 class IExtractMapping:
@@ -20,6 +21,7 @@ class IExtractMapping:
     document_path: Path
     extract_content: IExtractResponse
 
+
 @dataclass
 class IEmbedResponse:
     def __init__(self):
@@ -27,6 +29,7 @@ class IEmbedResponse:
 
     document_id: str
     embeddings: np.ndarray = field(default_factory=lambda: np.array([], dtype=np.float32))
+
 
 @dataclass
 class IUploadResponse:
@@ -47,7 +50,7 @@ class IUploadResponse:
     conversation_cache_path: Path = field(default_factory=Path)
 
 
-@dataclass 
+@dataclass
 class IGraphRagParam:
     def __init__(self):
         pass
@@ -56,6 +59,7 @@ class IGraphRagParam:
     document_id: str
     chunk_content: str
     chunk_id: np.int64
+
 
 @dataclass
 class IGraphRagUploadResponse:

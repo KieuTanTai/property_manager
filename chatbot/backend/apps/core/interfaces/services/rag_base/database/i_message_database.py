@@ -4,9 +4,8 @@ Defines CRUD behavior for MessageModel.
 """
 
 from abc import abstractmethod
-from typing import Any
-
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_model_database import (
     IModelDatabase,
@@ -19,32 +18,32 @@ class IMessageDatabase(IModelDatabase[MessageModel]):
 
     @abstractmethod
     def create_message(
-        self,
-        conversation: ConversationModel,
-        content: str,
-        is_user_send: bool,
-        **extra_fields: Any,
+            self,
+            conversation: ConversationModel,
+            content: str,
+            is_user_send: bool,
+            **extra_fields: Any,
     ) -> MessageModel:
         """Create a message for a conversation."""
         pass
 
     @abstractmethod
     def get_by_conversation(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         """Get all messages attached to the given conversation."""
         pass
 
     @abstractmethod
     def get_user_messages(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         """Get user-sent messages for the given conversation."""
         pass
 
     @abstractmethod
     def get_assistant_messages(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         """Get assistant/system messages for the given conversation."""
         pass

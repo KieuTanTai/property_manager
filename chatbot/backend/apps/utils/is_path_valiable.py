@@ -14,7 +14,7 @@ def check_file_path(file_path: Path, logger: ILogger):
 
 
 def check_storage_dir_exists_and_accessible(
-    storage_dir: Path, logger: ILogger
+        storage_dir: Path, logger: ILogger
 ):
     if not os.path.exists(storage_dir):
         logger.warning(

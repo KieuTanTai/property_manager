@@ -2,26 +2,27 @@
 
 ## Purpose
 
-`llm` provides a provider-agnostic interface for text generation and a factory that resolves Gemini, Ollama, or mock behavior from settings.
+`llm` provides a provider-agnostic interface for text generation and a factory that resolves Gemini, Ollama, or mock
+behavior from settings.
 
 The rest of the codebase should call this module, not provider SDKs directly.
 
 ## Main Files
 
 - `backend/apps/llm/interfaces/base.py`
-  - `CompletionRequest`
-  - `CompletionResponse`
-  - `LLMClient` protocol
+    - `CompletionRequest`
+    - `CompletionResponse`
+    - `LLMClient` protocol
 - `backend/apps/llm/clients/gemini.py`
-  - async Gemini adapter
+    - async Gemini adapter
 - `backend/apps/llm/clients/ollama.py`
-  - async Ollama adapter
+    - async Ollama adapter
 - `backend/apps/llm/clients/mock.py`
-  - deterministic mock adapter
+    - deterministic mock adapter
 - `backend/apps/llm/services/provider_factory.py`
-  - resolves which client to use
+    - resolves which client to use
 - `backend/apps/llm/services/completion_service.py`
-  - sync-friendly wrapper used by the chat module
+    - sync-friendly wrapper used by the chat module
 
 ## Current Behavior
 

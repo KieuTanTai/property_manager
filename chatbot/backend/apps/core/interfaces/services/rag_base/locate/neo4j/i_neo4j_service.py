@@ -1,12 +1,14 @@
 from abc import ABC, abstractmethod
-from pathlib import Path
 from neo4j_graphrag.embeddings import Embedder
+from neo4j_graphrag.generation.prompts import RagTemplate
 from neo4j_graphrag.llm.base import LLMInterface
 from neo4j_graphrag.retrievers import VectorCypherRetriever
-from neo4j_graphrag.generation.prompts import RagTemplate
+from pathlib import Path
+
 from backend.apps.core.enums.e_similarity_fn import ESimilarityFn
 from backend.apps.core.interfaces.dataclass.locate.i_neo4j_search_request import INeo4jSearchRequest
 from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IGraphRagParam
+
 
 class INeo4jService(ABC):
     """
@@ -20,18 +22,18 @@ class INeo4jService(ABC):
     third: create a retriever using create_graph_retriever, and then use the search method to perform queries against the graph database and generate responses using the LLM, without necessarily running the file to knowledge graph pipeline or creating a RAG template, depending on the use case and requirements of the application.
     after that: you can use the search method to perform queries against the graph database and generate responses using the LLM, leveraging the created retriever and RAG template as needed for the specific query and response generation process.
     """
-    
+
     @abstractmethod
     # def get_simple_KG_pipeline(self, llm_model: LLMInterface, embedder: Embedder) -> SimpleKGPipeline:
     #     pass
     async def execute_file_to_kg_pipeline(
-        self,
-        retrieval_query: str,
-        index_name: int,
-        params: list[IGraphRagParam],
-        llm_model: LLMInterface,
-        embedder: Embedder,
-        file_caller="",
+            self,
+            retrieval_query: str,
+            index_name: int,
+            params: list[IGraphRagParam],
+            llm_model: LLMInterface,
+            embedder: Embedder,
+            file_caller="",
     ) -> VectorCypherRetriever:
         """
         Executes the file to knowledge graph pipeline for the given file paths using the provided LLM model and embedder.
@@ -49,10 +51,10 @@ class INeo4jService(ABC):
 
     @abstractmethod
     def get_vector_cypher_retriever(
-        self,
-        embedder: Embedder,
-        index_name: int,
-        file_caller="",
+            self,
+            embedder: Embedder,
+            index_name: int,
+            file_caller="",
     ) -> VectorCypherRetriever:
         """
         Creates and returns a VectorCypherRetriever based on the provided embedder and index name.
@@ -65,7 +67,9 @@ class INeo4jService(ABC):
         pass
 
     @abstractmethod
-    def create_vector_index(self, index_name: int, dimension: int, label: str = "Chunk", embedding_property: str = "embedding", similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> int:
+    def create_vector_index(self, index_name: int, dimension: int, label: str = "Chunk",
+                            embedding_property: str = "embedding",
+                            similarity_fn: ESimilarityFn = ESimilarityFn.COSINE) -> int:
         """
         Creates a vector index in the Neo4j database with the specified parameters.
         :param index_name: Name of the index to create
@@ -90,7 +94,8 @@ class INeo4jService(ABC):
         pass
 
     @abstractmethod
-    def search(self, search_request: INeo4jSearchRequest, llm: LLMInterface, retriever: VectorCypherRetriever, template: RagTemplate, file_caller="") -> str:
+    def search(self, search_request: INeo4jSearchRequest, llm: LLMInterface, retriever: VectorCypherRetriever,
+               template: RagTemplate, file_caller="") -> str:
         """
         Performs a search operation on the Neo4j database using the provided query, LLM, retriever, and template.
         :param search_request: The search request containing the query and parameters.
@@ -102,9 +107,9 @@ class INeo4jService(ABC):
         """
         pass
 
-
     @abstractmethod
-    def create_graph_retriever(self, template: str, embedder: Embedder, index_name: int, file_caller="") -> VectorCypherRetriever:
+    def create_graph_retriever(self, template: str, embedder: Embedder, index_name: int,
+                               file_caller="") -> VectorCypherRetriever:
         """
         Creates a graph retriever based on the provided RAG template, embedder, and index name.
         This method can be used to create a retriever that is configured to retrieve relevant information from the Neo4j database using the specified template and embedding strategy, allowing for flexible retrieval operations based on different templates and embedding configurations.

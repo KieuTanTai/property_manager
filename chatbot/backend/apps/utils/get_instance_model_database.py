@@ -14,11 +14,13 @@ def get_instance_model_database(model_type: Any, database_provider: IDatabasePro
         raise ValueError(f"Document database service for {model_type.__name__} is not available.")
     return document_database
 
+
 def get_embedding_model(config_provider: IConfigProvider, provider: EProviderName) -> str:
     for provider_record in config_provider.get_list_providers():
         if provider_record.provider_name == provider:
             return provider_record.embed_model_name
     raise ValueError(f"Embedding model not configured for provider {provider}")
+
 
 def get_model_name(config_provider: IConfigProvider, provider: EProviderName) -> str:
     for provider_record in config_provider.get_list_providers():

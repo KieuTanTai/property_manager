@@ -4,9 +4,8 @@ Defines CRUD behavior for ConversationFilesModel.
 """
 
 from abc import abstractmethod
-from typing import Any
-
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_model_database import (
     IModelDatabase,
@@ -19,26 +18,26 @@ class IConversationFileDatabase(IModelDatabase[ConversationFilesModel]):
 
     @abstractmethod
     def create_conversation_file(
-        self,
-        document: DocumentModel,
-        cloud_id: str,
-        **extra_fields: Any,
+            self,
+            document: DocumentModel,
+            cloud_id: str,
+            **extra_fields: Any,
     ) -> ConversationFilesModel:
         """Create a file link for a document."""
         pass
 
     @abstractmethod
     def create_conversation_files_bulk(
-        self,
-        document_cloud_id_pairs: list[tuple[DocumentModel, str]],
-        **extra_fields: Any,
+            self,
+            document_cloud_id_pairs: list[tuple[DocumentModel, str]],
+            **extra_fields: Any,
     ) -> list[ConversationFilesModel]:
         """Bulk create file links for multiple documents."""
         pass
 
     @abstractmethod
     def get_by_document(
-        self, document: DocumentModel
+            self, document: DocumentModel
     ) -> QuerySet[ConversationFilesModel]:
         """Get file links attached to the given document."""
         pass

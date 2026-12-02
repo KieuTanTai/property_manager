@@ -1,11 +1,13 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationRelationshipResponse, IconversationDocumentGetResponse
+from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationRelationshipResponse
 from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBLoadResponse
 from backend.apps.services.chat.models import ConversationModel, MessageModel
+
 
 class IConversationJob(ABC):
     """Contract for Conversation Preparation Processing."""
@@ -22,7 +24,8 @@ class IConversationJob(ABC):
         pass
 
     @abstractmethod
-    def change_title_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
+    def change_title_conversation(self, conversation_id: int, new_title: str,
+                                  file_caller: str = "") -> ConversationModel:
         """Changes the title of the conversation document.
         Args:
             conversation_id (str): The ID of the conversation to rename.
@@ -56,7 +59,8 @@ class IConversationJob(ABC):
         pass
 
     @abstractmethod
-    def create_init_conversation(self, conversation_title: str = "Initial Conversation", file_caller: str = "") -> ConversationModel:
+    def create_init_conversation(self, conversation_title: str = "Initial Conversation",
+                                 file_caller: str = "") -> ConversationModel:
         """Creates an initial conversation entry in the database.
         Args:
             conversation_title (str): The title of the conversation to create.
@@ -69,7 +73,8 @@ class IConversationJob(ABC):
         pass
 
     @abstractmethod
-    def generate_bootstrap_message(self, conversation: ConversationModel, provider: EProviderName, model_name: str, summarize: str = "", file_caller: str = "") -> IConversationJobResponse:
+    def generate_bootstrap_message(self, conversation: ConversationModel, provider: EProviderName, model_name: str,
+                                   summarize: str = "", file_caller: str = "") -> IConversationJobResponse:
         """
         Need create an initial conversation first before calling this method to ensure that the conversation entry exists in the database 
         and can be associated with the generated bootstrap message.
@@ -88,7 +93,8 @@ class IConversationJob(ABC):
 
     # pipeline: Load existed conversation, check if all documents are ready, generate bootstrap message, and return the response
     @abstractmethod
-    def check_conversation_is_valid(self, conversation: ConversationModel, file_caller: str = "") -> IConversationRelationshipResponse | None:
+    def check_conversation_is_valid(self, conversation: ConversationModel,
+                                    file_caller: str = "") -> IConversationRelationshipResponse | None:
         """
         Checks if the conversation with the given ID is valid and has all necessary resources (e.g., cache, document, files) associated with it.
         Args:
@@ -103,7 +109,7 @@ class IConversationJob(ABC):
 
     @abstractmethod
     def load_faiss_index(
-        self, conversation: ConversationModel, file_caller: str = ""
+            self, conversation: ConversationModel, file_caller: str = ""
     ) -> IVectorDBLoadResponse | None:
         """
         Loads the FAISS index for the given conversation from the vector store service.
@@ -147,7 +153,7 @@ class IConversationJob(ABC):
 
     @abstractmethod
     def check_existed_conversation(
-        self, conversation_id: int, file_caller: str = ""
+            self, conversation_id: int, file_caller: str = ""
     ) -> ConversationModel | None:
         """
         Checks if a conversation with the given ID exists.

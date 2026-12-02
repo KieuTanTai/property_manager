@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 from neo4j_graphrag.generation.prompts import RagTemplate
+
+
 class ILLMPromptStructure(ABC):
     @abstractmethod
     def build_summary_prompt(self, user_input: str) -> str:

@@ -1,8 +1,8 @@
+import numpy as np
 from dataclasses import dataclass, field
 
-import numpy as np
-
 from backend.apps.core.enums.e_provider_name import EProviderName
+
 
 @dataclass
 class ICompletionRequest:
@@ -17,6 +17,7 @@ class IEmbeddingResponse:
     embedding: np.ndarray
     shape: tuple
     dimensions: int
+
 
 @dataclass
 class ICompletionResponse:

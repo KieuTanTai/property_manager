@@ -1,9 +1,10 @@
 import React, {useEffect, useMemo, useRef, useState} from "react"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {contractApi} from "@/api/contracts"
+import {identityApi} from "@/api/identity"
 import {premiseApi, type PublicPremise} from "@/api/premise"
 import type {ContactInfoModel} from "@/types/contracts"
-import {Modal, PremiseStatusBadge, premiseStatusSurface, ProcessingForm} from "../modules/shared"
+import {Modal, PremiseStatusBadge, premiseStatusSurface, ProcessingForm, usePopupTransition} from "../modules/shared"
 import {PublicHomeProps} from "@/components/public/types.ts";
 import debounce from "lodash.debounce"
 import {MyAccountDialog} from "./MyAccountDialog"
@@ -23,7 +24,15 @@ const parseArea = (value: string) => {
     return match ? Number(match[0]) : null
 }
 
-export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPremisesLoaded, session, onLogout, onPasswordChanged}: PublicHomeProps) {
+export function PublicHome({
+                               onManager,
+                               onCustomerLogin,
+                               onCustomerRegister,
+                               onPremisesLoaded,
+                               session,
+                               onLogout,
+                               onPasswordChanged
+                           }: PublicHomeProps) {
     const [query, setQuery] = useState("")
     const [areaRange, setAreaRange] = useState<[number, number] | null>(null)
     const [isAreaFilterOpen, setIsAreaFilterOpen] = useState(false)
@@ -85,10 +94,32 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
     const [contactSuccess, setContactSuccess] = useState<string | null>(null)
     const [contactSending, setContactSending] = useState(false)
     const [selectedPremise, setSelectedPremise] = useState<PublicPremise | null>(null)
+    const {
+        isClosing: isPremiseClosing,
+        close: closePremise,
+        reopen: reopenPremise
+    } = usePopupTransition(() => setSelectedPremise(null))
     const [ownerContact, setOwnerContact] = useState<ContactInfoModel | null>(null)
     const [activeMediaIndex, setActiveMediaIndex] = useState(0)
     const [isImageFullscreen, setIsImageFullscreen] = useState(false)
     const [isAccountOpen, setIsAccountOpen] = useState(false)
+    const [accountAvatarUrl, setAccountAvatarUrl] = useState<string | null>(null)
+
+    useEffect(() => {
+        if (!session) {
+            setAccountAvatarUrl(null);
+            return
+        }
+        let active = true
+        void identityApi.getProfileByAccountId(session.accountId).then((profile) => {
+            if (active) setAccountAvatarUrl(profile.userProfileAvatarUrl)
+        }).catch(() => {
+            if (active) setAccountAvatarUrl(null)
+        })
+        return () => {
+            active = false
+        }
+    }, [session?.accountId])
 
     useEffect(() => {
         let active = true
@@ -133,12 +164,12 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
             if (isImageFullscreen) {
                 setIsImageFullscreen(false)
             } else {
-                setSelectedPremise(null)
+                closePremise()
             }
         }
         window.addEventListener("keydown", closeOnEscape)
         return () => window.removeEventListener("keydown", closeOnEscape)
-    }, [isImageFullscreen, selectedPremise])
+    }, [closePremise, isImageFullscreen, selectedPremise])
 
     const contactEmail = ownerContact?.contactInfoEmail?.trim() ?? ""
     const contactPhone = ownerContact?.contactInfoPhone?.trim() ?? ""
@@ -196,6 +227,7 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
         setContactError(null)
         setActiveMediaIndex(0)
         setIsImageFullscreen(false)
+        reopenPremise()
         setSelectedPremise(premise)
     }
 
@@ -232,10 +264,10 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
     const requestPremiseConsultation = () => {
         if (!selectedPremise || selectedPremise.status !== "available") return
         setContactPremiseId(selectedPremise.id)
-        setSelectedPremise(null)
+        closePremise()
         window.setTimeout(() => {
             document.getElementById("contact")?.scrollIntoView({behavior: "smooth", block: "start"})
-        }, 0)
+        }, 220)
     }
 
     return (
@@ -257,15 +289,37 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                     </nav>
                     <div className="flex items-center gap-2">
                         {session && <>
-                            <button type="button" onClick={() => setIsAccountOpen(true)} aria-label="Tài khoản của tôi" title="Tài khoản của tôi" className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-sm font-bold text-white ring-offset-2 hover:ring-2 hover:ring-blue-300">{session.email.charAt(0).toUpperCase()}</button>
-                            <button type="button" onClick={onLogout} className="rounded-lg border border-white/20 px-3 py-2 text-xs text-white hover:bg-white/10">Thoát</button>
+                            <button type="button" onClick={() => setIsAccountOpen(true)} aria-label="Tài khoản của tôi"
+                                    title="Tài khoản của tôi"
+                                    className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-sm font-bold text-white ring-offset-2 transition hover:ring-2 hover:ring-blue-300">{accountAvatarUrl ?
+                                <img src={accountAvatarUrl} alt="" onError={(event) => {
+                                    event.currentTarget.onerror = null;
+                                    event.currentTarget.src = "/assets/avatar-placeholder.svg"
+                                }}
+                                     className="h-full w-full rounded-full object-cover"/> : session.email.charAt(0).toUpperCase()}</button>
+                            <button type="button" onClick={onLogout}
+                                    className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-400/30">Thoát
+                            </button>
                         </>}
                         {!session && <>
-                            <button type="button" onClick={onCustomerLogin} className="rounded-xl border border-white/20 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">Đăng nhập</button>
-                            <button type="button" onClick={onCustomerRegister} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">Đăng ký</button>
+                            <button type="button" onClick={onCustomerLogin}
+                                    className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/30">Đăng
+                                nhập
+                            </button>
+                            <button type="button" onClick={onCustomerRegister}
+                                    className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">Đăng
+                                ký
+                            </button>
                         </>}
-                        {session?.roleCodes.some((role) => role !== "Customer") && <button type="button" onClick={onManager} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace</button>}
-                        <a href="/manager/" onClick={(event) => {event.preventDefault(); onManager()}} className="hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:inline-flex">Quản lý</a>
+                        {session?.roleCodes.some((role) => role.trim().toUpperCase() !== "" && role.trim().toUpperCase() !== "CUSTOMER") &&
+                            <button type="button" onClick={onManager}
+                                    className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace</button>}
+                        <a href="/manager/" onClick={(event) => {
+                            event.preventDefault();
+                            onManager()
+                        }}
+                           className="hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:inline-flex">Quản
+                            lý</a>
                     </div>
                 </div>
             </header>
@@ -329,22 +383,30 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                     </div>
                 </section>
 
-                <section ref={aboutRef} id="about" className={`scroll-mt-24 border-y border-slate-100 bg-white scroll-reveal ${revealed.about ? "is-visible" : ""}`}>
-                    <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 md:items-center lg:px-8 lg:py-20">
+                <section ref={aboutRef} id="about"
+                         className={`scroll-mt-24 border-y border-slate-100 bg-white scroll-reveal ${revealed.about ? "is-visible" : ""}`}>
+                    <div
+                        className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 md:items-center lg:px-8 lg:py-20">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">ManagerSpace</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Tìm nơi kinh doanh phù hợp, bắt đầu thuận lợi.</h2>
-                            <p className="mt-5 text-sm leading-7 text-slate-600">Ban quản lý hỗ trợ khách thuê tìm hiểu mặt bằng, sắp xếp lịch tham quan và trao đổi các điều khoản hợp đồng. Tài khoản khách thuê sẽ được cấp trực tiếp sau khi hợp đồng được ký.</p>
+                            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Tìm nơi kinh doanh
+                                phù hợp, bắt đầu thuận lợi.</h2>
+                            <p className="mt-5 text-sm leading-7 text-slate-600">Ban quản lý hỗ trợ khách thuê tìm hiểu
+                                mặt bằng, sắp xếp lịch tham quan và trao đổi các điều khoản hợp đồng. Tài khoản khách
+                                thuê sẽ được cấp trực tiếp sau khi hợp đồng được ký.</p>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                             {["Thông tin mặt bằng rõ ràng", "Hỗ trợ sắp xếp lịch xem", "Trao đổi trực tiếp với quản lý", "Hợp đồng và tài khoản minh bạch"].map((item, index) => (
-                                <div key={item} className="rounded-2xl border border-slate-100 bg-[#f8fafc] p-5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-sm font-semibold text-blue-700">0{index + 1}</span><p className="mt-4 text-sm font-semibold text-slate-800">{item}</p></div>
+                                <div key={item} className="rounded-2xl border border-slate-100 bg-[#f8fafc] p-5"><span
+                                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-sm font-semibold text-blue-700">0{index + 1}</span>
+                                    <p className="mt-4 text-sm font-semibold text-slate-800">{item}</p></div>
                             ))}
                         </div>
                     </div>
                 </section>
 
-                <section ref={spacesRef} id="spaces" className={`mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-24 scroll-reveal ${revealed.spaces ? "is-visible" : ""}`}>
+                <section ref={spacesRef} id="spaces"
+                         className={`mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-24 scroll-reveal ${revealed.spaces ? "is-visible" : ""}`}>
                     <div className="flex flex-col gap-6">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Danh sách mặt
@@ -357,10 +419,14 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
 
                     </div>
 
-                    <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div
+                        className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                             <label className="relative min-w-52 flex-1 sm:max-w-xs">
-                                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><span className="material-symbols-outlined text-[20px]" aria-hidden="true">search</span></span>
+                                <span
+                                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><span
+                                    className="material-symbols-outlined text-[20px]"
+                                    aria-hidden="true">search</span></span>
                                 <input value={query} onChange={(event) => {
                                     const value = event.target.value
                                     setQuery(value)
@@ -370,45 +436,131 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none transition duration-300 placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"/>
                             </label>
                             <div ref={areaFilterRef} className="relative">
-                                <button type="button" aria-expanded={isAreaFilterOpen} aria-haspopup="dialog" onClick={() => setIsAreaFilterOpen((open) => !open)}
+                                <button type="button" aria-expanded={isAreaFilterOpen} aria-haspopup="dialog"
+                                        onClick={() => setIsAreaFilterOpen((open) => !open)}
                                         className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${areaRange ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
-                                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+                                    <span className="material-symbols-outlined text-[20px]"
+                                          aria-hidden="true">tune</span>
                                     Diện tích
-                                    {areaRange && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs">{selectedMinArea}–{selectedMaxArea} m²</span>}
-                                    <span className="material-symbols-outlined text-base" aria-hidden="true">{isAreaFilterOpen ? "keyboard_arrow_up" : "keyboard_arrow_down"}</span>
+                                    {areaRange && <span
+                                        className="rounded-full bg-blue-100 px-2 py-0.5 text-xs">{selectedMinArea}–{selectedMaxArea} m²</span>}
+                                    <span className="material-symbols-outlined text-base"
+                                          aria-hidden="true">{isAreaFilterOpen ? "keyboard_arrow_up" : "keyboard_arrow_down"}</span>
                                 </button>
-                                {isAreaFilterOpen && <div role="dialog" aria-label="Lọc theo diện tích" className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/10 ui-switch-enter">
+                                {isAreaFilterOpen && <div role="dialog" aria-label="Lọc theo diện tích"
+                                                          className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/10 ui-switch-enter">
                                     <div className="flex items-start justify-between gap-3">
-                                        <div><p className="text-sm font-semibold text-slate-900">Khoảng diện tích</p><p className="mt-1 text-xs text-slate-500">Kéo hai đầu để chọn khoảng phù hợp.</p></div>
-                                        <button type="button" aria-label="Đóng bộ lọc diện tích" onClick={() => setIsAreaFilterOpen(false)} className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
+                                        <div><p className="text-sm font-semibold text-slate-900">Khoảng diện tích</p><p
+                                            className="mt-1 text-xs text-slate-500">Kéo hai đầu để chọn khoảng phù
+                                            hợp.</p></div>
+                                        <button type="button" aria-label="Đóng bộ lọc diện tích"
+                                                onClick={() => setIsAreaFilterOpen(false)}
+                                                className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                                            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                                        </button>
                                     </div>
                                     <p className="mt-4 text-sm font-semibold text-blue-700">{premisesLoading ? "Đang tải..." : `${selectedMinArea}–${selectedMaxArea} m²`}</p>
-                                    <div className={`relative mt-2 flex h-11 items-center px-2 ${premisesLoading || allPremises.length === 0 ? "opacity-50" : ""}`}>
-                                        <div className="absolute left-2 right-2 h-1.5 rounded-full bg-slate-200"><div className="absolute inset-y-0 rounded-full bg-blue-600" style={{left: `${selectedMinPercent}%`, right: `${100 - selectedMaxPercent}%`}}/></div>
-                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1" value={selectedMinArea} aria-label="Diện tích tối thiểu" aria-valuetext={`${selectedMinArea} mét vuông`} disabled={premisesLoading || allPremises.length === 0} onPointerDown={() => setActiveAreaThumb("min")} onFocus={() => setActiveAreaThumb("min")} onChange={(event) => {const value = Math.min(Number(event.target.value), selectedMaxArea); setAreaRange([value, selectedMaxArea]); setPage(1)}} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2" style={{zIndex: activeAreaThumb === "min" ? 30 : 20}}/>
-                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1" value={selectedMaxArea} aria-label="Diện tích tối đa" aria-valuetext={`${selectedMaxArea} mét vuông`} disabled={premisesLoading || allPremises.length === 0} onPointerDown={() => setActiveAreaThumb("max")} onFocus={() => setActiveAreaThumb("max")} onChange={(event) => {const value = Math.max(Number(event.target.value), selectedMinArea); setAreaRange([selectedMinArea, value]); setPage(1)}} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2" style={{zIndex: activeAreaThumb === "max" ? 30 : 20}}/>
+                                    <div
+                                        className={`relative mt-2 flex h-11 items-center px-2 ${premisesLoading || allPremises.length === 0 ? "opacity-50" : ""}`}>
+                                        <div className="absolute left-2 right-2 h-1.5 rounded-full bg-slate-200">
+                                            <div className="absolute inset-y-0 rounded-full bg-blue-600" style={{
+                                                left: `${selectedMinPercent}%`,
+                                                right: `${100 - selectedMaxPercent}%`
+                                            }}/>
+                                        </div>
+                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1"
+                                               value={selectedMinArea} aria-label="Diện tích tối thiểu"
+                                               aria-valuetext={`${selectedMinArea} mét vuông`}
+                                               disabled={premisesLoading || allPremises.length === 0}
+                                               onPointerDown={() => setActiveAreaThumb("min")}
+                                               onFocus={() => setActiveAreaThumb("min")} onChange={(event) => {
+                                            const value = Math.min(Number(event.target.value), selectedMaxArea);
+                                            setAreaRange([value, selectedMaxArea]);
+                                            setPage(1)
+                                        }}
+                                               className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
+                                               style={{zIndex: activeAreaThumb === "min" ? 30 : 20}}/>
+                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1"
+                                               value={selectedMaxArea} aria-label="Diện tích tối đa"
+                                               aria-valuetext={`${selectedMaxArea} mét vuông`}
+                                               disabled={premisesLoading || allPremises.length === 0}
+                                               onPointerDown={() => setActiveAreaThumb("max")}
+                                               onFocus={() => setActiveAreaThumb("max")} onChange={(event) => {
+                                            const value = Math.max(Number(event.target.value), selectedMinArea);
+                                            setAreaRange([selectedMinArea, value]);
+                                            setPage(1)
+                                        }}
+                                               className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
+                                               style={{zIndex: activeAreaThumb === "max" ? 30 : 20}}/>
                                     </div>
-                                    <div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => {setAreaRange(null); setPage(1)}} className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Đặt lại</button><button type="button" onClick={() => setIsAreaFilterOpen(false)} className="rounded-lg bg-[#111b2e] px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Áp dụng</button></div>
+                                    <div className="mt-3 flex items-center justify-between">
+                                        <button type="button" onClick={() => {
+                                            setAreaRange(null);
+                                            setPage(1)
+                                        }}
+                                                className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Đặt
+                                            lại
+                                        </button>
+                                        <button type="button" onClick={() => setIsAreaFilterOpen(false)}
+                                                className="rounded-lg bg-[#111b2e] px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Áp
+                                            dụng
+                                        </button>
+                                    </div>
                                 </div>}
                             </div>
-                            <div className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Lọc mặt bằng theo trạng thái">
+                            <div className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="group"
+                                 aria-label="Lọc mặt bằng theo trạng thái">
                                 {PREMISE_STATUS_TABS.map((tab) => {
                                     const count = tab.key === "all" ? searchedPremises.length : searchedPremises.filter((premise) => premise.status === tab.key).length
-                                    return <button type="button" key={tab.key} aria-pressed={statusTab === tab.key} onClick={() => {setStatusTab(tab.key); setPage(1)}} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${statusTab === tab.key ? "bg-[#111b2e] text-white shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>
-                                        {tab.label}<span className={`min-w-5 rounded-full px-1 text-center text-[10px] ${statusTab === tab.key ? "bg-white/15 text-white" : "bg-white text-slate-500"}`}>{count}</span>
+                                    return <button type="button" key={tab.key} aria-pressed={statusTab === tab.key}
+                                                   onClick={() => {
+                                                       setStatusTab(tab.key);
+                                                       setPage(1)
+                                                   }}
+                                                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${statusTab === tab.key ? "bg-[#111b2e] text-white shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>
+                                        {tab.label}<span
+                                        className={`min-w-5 rounded-full px-1 text-center text-[10px] ${statusTab === tab.key ? "bg-white/15 text-white" : "bg-white text-slate-500"}`}>{count}</span>
                                     </button>
                                 })}
                             </div>
                         </div>
 
-                        {pageCount > 1 && <nav className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-slate-50 p-1" aria-label="Phân trang mặt bằng">
-                            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"><span className="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-                            <span className="flex min-w-16 items-center justify-center gap-1 text-sm text-slate-500" aria-live="polite">
-                                {isEditingPage ? <input type="number" min={1} max={pageCount} step={1} autoFocus aria-label="Chuyển đến trang" value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={commitPageInput} onKeyDown={(event) => {if (event.key === "Enter") commitPageInput(); if (event.key === "Escape") {setPageInput(String(currentPage)); setIsEditingPage(false)}}} className="w-12 rounded-lg border border-blue-300 px-1 py-1 text-center font-semibold text-blue-700 outline-none focus:ring-2 focus:ring-blue-200"/> : <button type="button" aria-label={`Trang hiện tại ${currentPage}, bấm để nhập số trang`} onClick={() => {setPageInput(String(currentPage)); setIsEditingPage(true)}} className="rounded-lg px-2 py-1 font-semibold text-blue-700 transition duration-300 hover:bg-blue-50">{currentPage}</button>}
-                                <span>/</span>{pageCount}
+                        {pageCount > 1 &&
+                            <nav className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-slate-50 p-1"
+                                 aria-label="Phân trang mặt bằng">
+                                <button type="button" onClick={() => setPage(currentPage - 1)}
+                                        disabled={currentPage === 1} aria-label="Trang trước"
+                                        className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35">
+                                    <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                                </button>
+                                <span className="flex min-w-16 items-center justify-center gap-1 text-sm text-slate-500"
+                                      aria-live="polite">
+                                {isEditingPage ? <input type="number" min={1} max={pageCount} step={1} autoFocus
+                                                        aria-label="Chuyển đến trang" value={pageInput}
+                                                        onChange={(event) => setPageInput(event.target.value)}
+                                                        onBlur={commitPageInput} onKeyDown={(event) => {
+                                        if (event.key === "Enter") commitPageInput();
+                                        if (event.key === "Escape") {
+                                            setPageInput(String(currentPage));
+                                            setIsEditingPage(false)
+                                        }
+                                    }}
+                                                        className="w-12 rounded-lg border border-blue-300 px-1 py-1 text-center font-semibold text-blue-700 outline-none focus:ring-2 focus:ring-blue-200"/> :
+                                    <button type="button"
+                                            aria-label={`Trang hiện tại ${currentPage}, bấm để nhập số trang`}
+                                            onClick={() => {
+                                                setPageInput(String(currentPage));
+                                                setIsEditingPage(true)
+                                            }}
+                                            className="rounded-lg px-2 py-1 font-semibold text-blue-700 transition duration-300 hover:bg-blue-50">{currentPage}</button>}
+                                    <span>/</span>{pageCount}
                             </span>
-                            <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Trang sau" className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"><span className="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
-                        </nav>}
+                                <button type="button" onClick={() => setPage(currentPage + 1)}
+                                        disabled={currentPage === pageCount} aria-label="Trang sau"
+                                        className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35">
+                                    <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                                </button>
+                            </nav>}
                     </div>
 
                     {premisesLoading ? (
@@ -423,7 +575,8 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                             </button>
                         </div>
                     ) : visiblePremises.length ? (
-                        <div key={`${statusTab}-${currentPage}`} className="ui-switch-enter mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                        <div key={`${statusTab}-${currentPage}`}
+                             className="ui-switch-enter mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                             {pagedPremises.map((premise) => {
                                 const media = premise.media
                                 const canRequestConsultation = premise.status === "available"
@@ -476,8 +629,9 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                                     canRequestConsultation ? "bg-linear-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 group-hover:shadow-md group-hover:shadow-blue-600/25" : "bg-white text-slate-700 ring-1 ring-slate-200 group-hover:bg-slate-50"
                                                 }`}>
                                                 {canRequestConsultation ? "Xem chi tiết và liên hệ" : "Xem chi tiết mặt bằng"}
-                                                <span className="material-symbols-outlined text-base transition-transform duration-200 group-hover:translate-x-0.5"
-                                                      aria-hidden="true">
+                                                <span
+                                                    className="material-symbols-outlined text-base transition-transform duration-200 group-hover:translate-x-0.5"
+                                                    aria-hidden="true">
                                                     open_in_new
                                                 </span>
                                             </span>
@@ -497,14 +651,20 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
 
             </main>
 
-            <footer ref={footerRef} id="contact" className={`relative isolate scroll-mt-24 overflow-hidden bg-[#0b1220] text-white scroll-reveal ${revealed.contact ? "is-visible" : ""}`}>
-                <div className="pointer-events-none absolute -right-40 -top-40 -z-10 size-96 rounded-full bg-blue-500/10 blur-3xl"/>
+            <footer ref={footerRef} id="contact"
+                    className={`relative isolate scroll-mt-24 overflow-hidden bg-[#0b1220] text-white scroll-reveal ${revealed.contact ? "is-visible" : ""}`}>
+                <div
+                    className="pointer-events-none absolute -right-40 -top-40 -z-10 size-96 rounded-full bg-blue-500/10 blur-3xl"/>
                 <div className="mx-auto max-w-7xl px-5 py-16 sm:py-20 lg:px-8 lg:py-24">
                     <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
                         <div>
-                            <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/15 bg-blue-300/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-blue-200"><span className="material-symbols-outlined text-base" aria-hidden="true">support_agent</span>Liên hệ</p>
-                            <h2 className="mt-5 max-w-lg text-3xl font-semibold tracking-tight sm:text-4xl">Cùng tìm mặt bằng cho kế hoạch của bạn.</h2>
-                            <p className="mt-4 max-w-lg text-sm leading-7 text-slate-300">Gửi nhu cầu cho ban quản lý hoặc liên hệ trực tiếp để được tư vấn và sắp xếp lịch tham quan.</p>
+                            <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/15 bg-blue-300/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">
+                                <span className="material-symbols-outlined text-base"
+                                      aria-hidden="true">support_agent</span>Liên hệ</p>
+                            <h2 className="mt-5 max-w-lg text-3xl font-semibold tracking-tight sm:text-4xl">Cùng tìm mặt
+                                bằng cho kế hoạch của bạn.</h2>
+                            <p className="mt-4 max-w-lg text-sm leading-7 text-slate-300">Gửi nhu cầu cho ban quản lý
+                                hoặc liên hệ trực tiếp để được tư vấn và sắp xếp lịch tham quan.</p>
                             <div className="mt-8 space-y-3 text-sm">
                                 {contactPhone && zaloContactUrl &&
                                     <a className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 text-slate-200 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
@@ -551,21 +711,33 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                         className="min-w-0 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl shadow-black/20 sm:p-8">
                             <div>
                                 <h3 className="text-xl font-semibold">Gửi yêu cầu tư vấn</h3>
-                                <p className="mt-2 text-sm text-slate-500">Thông tin sẽ được gửi trực tiếp đến ban quản lý.</p>
+                                <p className="mt-2 text-sm text-slate-500">Thông tin sẽ được gửi trực tiếp đến ban quản
+                                    lý.</p>
                             </div>
-                            {!session ? <div className="flex flex-col gap-3 rounded-2xl my-2 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="flex items-start gap-3 text-sm text-blue-950">
-                                    <span className="material-symbols-outlined mt-0.5 text-blue-600" aria-hidden="true">lock</span>
-                                    <p><strong className="font-semibold">Cần đăng nhập để gửi yêu cầu.</strong><br/><span className="text-blue-800">Đăng nhập tài khoản khách hàng để điền và gửi form này.</span></p>
-                                </div>
-                                <button type="button" onClick={() => {setContactError(null); onCustomerLogin()}}
-                                        className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20">
-                                    Đăng nhập <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
-                                </button>
-                            </div> : <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                                <span className="material-symbols-outlined text-base" aria-hidden="true">verified_user</span>
-                                Đang gửi yêu cầu với tài khoản <strong className="font-semibold">{session.email}</strong>
-                            </p>}
+                            {!session ? <div
+                                    className="flex flex-col gap-3 rounded-2xl my-2 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex items-start gap-3 text-sm text-blue-950">
+                                        <span className="material-symbols-outlined mt-0.5 text-blue-600"
+                                              aria-hidden="true">lock</span>
+                                        <p><strong className="font-semibold">Cần đăng nhập để gửi yêu
+                                            cầu.</strong><br/><span className="text-blue-800">Đăng nhập tài khoản khách hàng để điền và gửi form này.</span>
+                                        </p>
+                                    </div>
+                                    <button type="button" onClick={() => {
+                                        setContactError(null);
+                                        onCustomerLogin()
+                                    }}
+                                            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20">
+                                        Đăng nhập <span className="material-symbols-outlined text-base"
+                                                        aria-hidden="true">arrow_forward</span>
+                                    </button>
+                                </div> :
+                                <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                                    <span className="material-symbols-outlined text-base"
+                                          aria-hidden="true">verified_user</span>
+                                    Đang gửi yêu cầu với tài khoản <strong
+                                    className="font-semibold">{session.email}</strong>
+                                </p>}
                             <fieldset disabled={!session || contactSending}
                                       className="grid gap-4 disabled:opacity-55 sm:grid-cols-2">
                                 <label className="block"><span
@@ -602,14 +774,21 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                                   className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{contactSuccess}</p>}
                             <button type="submit" disabled={!session || contactSending}
                                     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:from-blue-500 hover:to-indigo-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-45">
-                                {contactSending ? "Đang gửi yêu cầu..." : <>Gửi yêu cầu tư vấn <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></>}
+                                {contactSending ? "Đang gửi yêu cầu..." : <>Gửi yêu cầu tư vấn <span
+                                    className="material-symbols-outlined text-base"
+                                    aria-hidden="true">arrow_forward</span></>}
                             </button>
                         </ProcessingForm>
                     </div>
-                    <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+                    <div
+                        className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
                         <span>© {new Date().getFullYear()} ManagerSpace · Thông tin mặt bằng</span>
-                        <a href="/manager/" onClick={(event) => {event.preventDefault(); onManager()}}
-                           className="inline-flex items-center gap-2 font-medium text-slate-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"><span>Dành cho ban quản lý</span><span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>
+                        <a href="/manager/" onClick={(event) => {
+                            event.preventDefault();
+                            onManager()
+                        }}
+                           className="inline-flex items-center gap-2 font-medium text-slate-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"><span>Dành cho ban quản lý</span><span
+                            className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>
                     </div>
                 </div>
             </footer>
@@ -617,7 +796,8 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
             {selectedPremise && (
                 <Modal
                     title={`Thông tin mặt bằng: ${selectedPremise.name}`}
-                    onClose={() => setSelectedPremise(null)}
+                    onClose={closePremise}
+                    isClosing={isPremiseClosing}
                     wide
                     compact
                     panelClassName={premiseStatusSurface[selectedPremise.status]}
@@ -655,7 +835,8 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                             onClick={() => setActiveMediaIndex((index) => (index - 1 + selectedPremiseMedia.length) % selectedPremiseMedia.length)}
                                             className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300/30"
                                         >
-                                            <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                                            <span className="material-symbols-outlined"
+                                                  aria-hidden="true">chevron_left</span>
                                         </button>
                                         <button
                                             type="button"
@@ -663,7 +844,8 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                             onClick={() => setActiveMediaIndex((index) => (index + 1) % selectedPremiseMedia.length)}
                                             className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300/30"
                                         >
-                                            <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                                            <span className="material-symbols-outlined"
+                                                  aria-hidden="true">chevron_right</span>
                                         </button>
                                         <span
                                             className="absolute bottom-3 right-3 rounded-full bg-slate-950/70 px-2.5 py-1 text-xs font-semibold text-white">
@@ -682,7 +864,9 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                             aria-label={`Xem ảnh ${index + 1}`}
                                             aria-current={index === activeMediaIndex ? "true" : undefined}
                                             className="grid h-8 w-8 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                                        ><span className={`h-1.5 rounded-full transition-all ${index === activeMediaIndex ? "w-6 bg-blue-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}/></button>
+                                        ><span
+                                            className={`h-1.5 rounded-full transition-all ${index === activeMediaIndex ? "w-6 bg-blue-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}/>
+                                        </button>
                                     ))}
                                 </div>
                             )}
@@ -751,7 +935,8 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                     nhận yêu cầu tư vấn.</p>
                                 <button type="button" onClick={requestPremiseConsultation}
                                         className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25">
-                                    Yêu cầu tư vấn <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                                    Yêu cầu tư vấn <span className="material-symbols-outlined text-base"
+                                                         aria-hidden="true">arrow_forward</span>
                                 </button>
                             </div> : <div className="rounded-2xl border border-slate-100 bg-slate-50 p-6 lg:col-span-2">
                                 <h3 className="text-lg font-semibold text-slate-900">Mặt bằng hiện không nhận tư
@@ -763,7 +948,7 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                                     này.
                                 </p>
                                 <div className="flex justify-end">
-                                    <button type="button" onClick={() => setSelectedPremise(null)}
+                                    <button type="button" onClick={closePremise}
                                             className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20">
                                         Đóng
                                     </button>
@@ -826,7 +1011,9 @@ export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPr
                     )}
                 </div>
             )}
-            {isAccountOpen && session && <MyAccountDialog session={session} onClose={() => setIsAccountOpen(false)} onPasswordChanged={onPasswordChanged}/>}
+            {isAccountOpen && session && <MyAccountDialog session={session} onClose={() => setIsAccountOpen(false)}
+                                                          onAvatarChanged={setAccountAvatarUrl}
+                                                          onPasswordChanged={onPasswordChanged}/>}
         </div>
     )
 }

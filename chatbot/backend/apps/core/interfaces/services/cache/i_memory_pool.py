@@ -1,10 +1,10 @@
+import faiss
 from abc import ABC, abstractmethod
+from anyio import Path
 from typing import Any
 
-from anyio import Path
-import faiss
+from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParamValue
 
-from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam, ICacheParamValue
 
 class IMemoryPool(ABC):
     """
@@ -12,12 +12,13 @@ class IMemoryPool(ABC):
     This service manages the in-memory storage of Faiss indices for active conversations, allowing for efficient retrieval and management of indices during the conversation lifecycle.
     Key is type Any to allow flexibility in using either conversation_id (str) or faiss_file_id (int) as the key for indexing the Faiss indices in the memory pool.
     """
+
     @abstractmethod
     def add_to_cache_pool(
-        self,
-        key: str,
-        values: list[ICacheParamValue],
-        file_caller: str = "",
+            self,
+            key: str,
+            values: list[ICacheParamValue],
+            file_caller: str = "",
     ) -> dict[str, list[ICacheParamValue]]:
         """
         Adds cache parameters to the cache pool.
@@ -44,10 +45,10 @@ class IMemoryPool(ABC):
 
     @abstractmethod
     def add_to_pool(
-        self,
-        key: Any,
-        index: faiss.IndexFlatL2 | faiss.IndexIDMap,
-        file_caller: str = "",
+            self,
+            key: Any,
+            index: faiss.IndexFlatL2 | faiss.IndexIDMap,
+            file_caller: str = "",
     ) -> dict[str, faiss.IndexFlatL2 | faiss.IndexIDMap | Any]:
         """
         Adds a document to the Faiss memory pool.

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass
 class INeo4jSearchRequest:
     query_text: str

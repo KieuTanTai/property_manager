@@ -3,7 +3,7 @@
 ## Installation
 
 1. Create virtual environment using python/python3:
-    python3 -m venv ./.venv
+   python3 -m venv ./.venv
 
 2. Using Virtual environment:
     - `Window`: ./.venv/Scripts/active

@@ -14,15 +14,22 @@ const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const SESSION_CHECK_INTERVAL_MS = 15 * 1000
 
 type ManagerSession = UserSession
-const hasManagerRole = (roleCodes: string[]) => roleCodes.some((role) => role !== "Customer")
+const hasManagerRole = (roleCodes: string[]) => roleCodes.some((role) => {
+    const normalizedRole = role.trim().toUpperCase()
+    return normalizedRole !== "" && normalizedRole !== "CUSTOMER"
+})
 
-function ManagerLoginLanding({onHome}: {onHome: () => void}) {
+function ManagerLoginLanding({onHome}: { onHome: () => void }) {
     return <main className="grid min-h-screen place-items-center bg-[#111b2e] px-5 text-white">
         <div className="text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500 text-xl font-bold">M</span>
+            <span
+                className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500 text-xl font-bold">M</span>
             <h1 className="mt-5 text-3xl font-semibold">Khu vực quản lý</h1>
             <p className="mt-2 text-sm text-slate-300">Đăng nhập bằng tài khoản được cấp quyền quản lý.</p>
-            <button type="button" onClick={onHome} className="mt-6 text-sm font-medium text-blue-200 underline underline-offset-4">Quay về trang mặt bằng</button>
+            <button type="button" onClick={onHome}
+                    className="mt-6 text-sm font-medium text-blue-200 underline underline-offset-4">Quay về trang mặt
+                bằng
+            </button>
         </div>
     </main>
 }
@@ -185,11 +192,16 @@ export default function App() {
     return (
         <>
             {isManagerRoute && session && hasManagerRole(session.roleCodes) ? (
-                <Suspense fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải không gian làm việc…</div>}>
+                <Suspense
+                    fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải
+                        không gian làm việc…</div>}>
                     <ManagerWorkspace accountId={session.accountId} email={session.email} roleCodes={session.roleCodes}
                                       permissionCodes={session.permissionCodes}
                                       hasPassword={session.hasPassword}
-                                      onPasswordChanged={() => setSession((current) => current ? {...current, hasPassword: true} : current)}
+                                      onPasswordChanged={() => setSession((current) => current ? {
+                                          ...current,
+                                          hasPassword: true
+                                      } : current)}
                                       onLogout={handleLogout} onHome={() => navigate("/")}/>
                 </Suspense>
             ) : isManagerRoute ? (
@@ -199,7 +211,10 @@ export default function App() {
                             onCustomerRegister={() => openCustomerAuth("register")}
                             onPremisesLoaded={handlePremisesLoaded} session={session}
                             onLogout={handleLogout}
-                            onPasswordChanged={() => setSession((current) => current ? {...current, hasPassword: true} : current)}/>
+                            onPasswordChanged={() => setSession((current) => current ? {
+                                ...current,
+                                hasPassword: true
+                            } : current)}/>
             )}
 
             {isLoginOpen && (
@@ -214,7 +229,8 @@ export default function App() {
                                                      className="ml-1 font-semibold underline">Về trang chủ</button>
                 </div>
             )}
-            {path !== MANAGER_PATH && <ConsultationChatWidget premises={consultationPremises} session={session} onLoginRequired={() => openCustomerAuth("login")}/>}
+            {path !== MANAGER_PATH && <ConsultationChatWidget premises={consultationPremises} session={session}
+                                                              onLoginRequired={() => openCustomerAuth("login")}/>}
         </>
     )
 }

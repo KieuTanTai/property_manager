@@ -1,49 +1,36 @@
+import redis
+from dependency_injector import containers, providers
 from pathlib import Path
+
 from backend.apps.application.conversations.application import ConversationApplication
 from backend.apps.application.document.application import DocumentApplication
 from backend.apps.application.messages.application import MessageApplication
 from backend.apps.consultation.premise_rag_service import PremiseRagService
-from backend.apps.interfaces.application.document.i_document_application import IDocumentApplication
-from dependency_injector import containers, providers
-import redis
 from backend.apps.core.chunk.chunker import Chunker
 from backend.apps.core.normalize.normalize import Normalize
-from backend.apps.llm.llm_prompt_structure import LLMPromptStructure
-from backend.apps.llm.llm_provider_factory import LLMProviderFactory
-from backend.apps.job.message_job import MessageJob
-from backend.apps.job.delete_job import DeleteJob
 from backend.apps.job.conversation_job import ConversationJob
+from backend.apps.job.delete_job import DeleteJob
+from backend.apps.job.message_job import MessageJob
 from backend.apps.job.upload_job import UploadJob
-from backend.apps.tasks.upload_tasks import UploadTask
-from backend.apps.tasks.message_tasks import MessageTask
-from backend.apps.tasks.delete_task import DeleteTask
-from backend.apps.tasks.conversation_tasks import ConversationTask
-from backend.apps.services.cache.memory_pool import FaissMemoryPool
-from backend.apps.services.cache.radis_cache_service import RedisCacheService
-from backend.apps.services.cache.redis_cache_session import RedisCacheSession
-from backend.apps.services.database.database_provider import DatabaseProvider
-from backend.apps.services.rag_base.locate.neo4j.neo4j_node_labels_config import Neo4jNodeLabelsConfig
-from backend.apps.services.rag_base.locate.neo4j.neo4j_session import Neo4jSession
-from backend.apps.services.rag_base.storage.storage_service import FileStorageService
-from backend.apps.core.interfaces.services.rag_base.storage.i_storage import IFileStorage
-from backend.apps.core.interfaces.llm.llm_ocr.i_llm_ocr_factory import ILLMOCRFactory
-from backend.apps.core.interfaces.llm.llm_ocr.i_llm_uploader import ILLMUploader
-from backend.apps.core.interfaces.services.rag_base.extract.i_extract_content import (
-    IExtractContent,
-)
-from backend.apps.core.interfaces.services.rag_base.locate.i_locate_service import (
-    ILocateService,
-)
 from backend.apps.llm.llm_ocr.llm_ocr_factory import LLMOCRFactory
 from backend.apps.llm.llm_ocr.mistral_uploader import MistralUploader
+from backend.apps.llm.llm_prompt_structure import LLMPromptStructure
+from backend.apps.llm.llm_provider_factory import LLMProviderFactory
+from backend.apps.services.cache.memory_pool import FaissMemoryPool
+from backend.apps.services.cache.redis_cache_session import RedisCacheSession
+from backend.apps.services.database.database_provider import DatabaseProvider
 from backend.apps.services.rag_base.extract.extract_content_service import (
     ExtractContentService,
 )
-from backend.apps.services.rag_base.locate.faiss_service import FaissService
-from backend.apps.services.rag_base.search.hybrid_search_service import HybridSearchService
 from backend.apps.services.rag_base.locate.locate_service import LocateService
-from backend.apps.core.interfaces.system.i_config import IConfigProvider
-from backend.apps.core.interfaces.system.i_logging import ILogger
+from backend.apps.services.rag_base.locate.neo4j.neo4j_node_labels_config import Neo4jNodeLabelsConfig
+from backend.apps.services.rag_base.locate.neo4j.neo4j_session import Neo4jSession
+from backend.apps.services.rag_base.search.hybrid_search_service import HybridSearchService
+from backend.apps.services.rag_base.storage.storage_service import FileStorageService
+from backend.apps.tasks.conversation_tasks import ConversationTask
+from backend.apps.tasks.delete_task import DeleteTask
+from backend.apps.tasks.message_tasks import MessageTask
+from backend.apps.tasks.upload_tasks import UploadTask
 from sys_services.log_pool import LogPool
 from sys_services.logging import Logger
 from sys_services.read_config.config_provider import EnvConfigProvider
@@ -79,7 +66,7 @@ class BackendContainer(containers.DeclarativeContainer):
     # * singleton memory pool for faiss index, to avoid create multiple index for the same conversation, and to improve the performance of locate service by caching the index in memory.
     # * The pool is a dictionary with conversation_id as key and faiss index as value.
     # *The pool provides methods to add, get, remove and clear index in the pool, and it also logs the operations for debugging and monitoring purposes.
-    memory_pool = providers.Singleton(FaissMemoryPool, logger=log_pool) 
+    memory_pool = providers.Singleton(FaissMemoryPool, logger=log_pool)
     # Storage
     llm_ocr_factory = providers.Singleton(LLMOCRFactory, config_provider=config_provider, logger=log_pool)
     llm_uploader = providers.Factory(MistralUploader, logger=log_pool)

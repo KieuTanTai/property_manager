@@ -1,14 +1,15 @@
+import faiss
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
-
-import faiss
 
 from backend.apps.core.enums.e_pipeline_type import EPipelineType
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam
 from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBLoadResponse
-from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, DocumentModel, MessageModel
+from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, \
+    DocumentModel, MessageModel
+
 
 @dataclass
 class IConversationInfoResponse:
@@ -19,8 +20,9 @@ class IConversationInfoResponse:
     document_urls: list[str]
     document_paths: list[Path]
     type: EPipelineType = field(default=EPipelineType.BASE)
-    summarize:str = ""
-    create_at: Any = None 
+    summarize: str = ""
+    create_at: Any = None
+
 
 @dataclass
 class ITimeCounterResponse:
@@ -29,7 +31,8 @@ class ITimeCounterResponse:
     embedding_time: float
     save_time: float
     total_time: float
-    query_time: float = 0.0 # OPTIONAL, this will be used when the conversation is used to chat, and the time_counter will be updated with the query_time, this is for future implementation of time_counter in chat application
+    query_time: float = 0.0  # OPTIONAL, this will be used when the conversation is used to chat, and the time_counter will be updated with the query_time, this is for future implementation of time_counter in chat application
+
 
 @dataclass
 class IFileGetResponse:
@@ -43,10 +46,12 @@ class IConversationPostResponse:
     info: IConversationInfoResponse
     time_counter: ITimeCounterResponse | None = None
 
+
 @dataclass
 class IConversationGetResponse:
     index: faiss.IndexFlatL2 | faiss.IndexIDMap
     info: IConversationInfoResponse
+
 
 @dataclass
 class IconversationDocumentGetResponse:
@@ -54,13 +59,15 @@ class IconversationDocumentGetResponse:
     files: list[ConversationFilesModel]
     db_load: Optional[IVectorDBLoadResponse] = field(default=None)
 
-@dataclass 
+
+@dataclass
 class IConversationRelationshipResponse:
     conversation: ConversationModel
     cache: ConversationCacheModel
     faiss_document: DocumentModel
     conversation_files: list[ConversationFilesModel]
     messages: list[MessageModel] = field(default_factory=list)
+
 
 @dataclass
 class IConversationLoadResponse:
@@ -70,11 +77,13 @@ class IConversationLoadResponse:
     conversation_files: list[ConversationFilesModel]
     messages: list[MessageModel] = field(default_factory=list)
 
+
 @dataclass
 class IRetrievalTimeCounterResponse:
     retrieval_time: float
     query_time: float
     total_time: float
+
 
 @dataclass
 class IGraphTimeCounterResponse:
@@ -82,4 +91,4 @@ class IGraphTimeCounterResponse:
     chunk_time: float
     graph_retriever_time: float
     total_time: float
-    query_time: float = 0.0 # OPTIONAL, this will be used when the conversation is used to chat, and the time_counter will be updated with the query_time, this is for future implementation of time_counter in chat application
+    query_time: float = 0.0  # OPTIONAL, this will be used when the conversation is used to chat, and the time_counter will be updated with the query_time, this is for future implementation of time_counter in chat application

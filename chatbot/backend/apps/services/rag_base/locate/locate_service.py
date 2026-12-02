@@ -1,23 +1,20 @@
 from pathlib import Path
 
-from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
-from backend.apps.core.interfaces.services.rag_base.locate.i_vector_store_service import (
-    IVectorStoreService,
-)
+from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
 from backend.apps.core.interfaces.services.rag_base.locate.i_locate_service import (
     ILocateService,
 )
-from backend.apps.services.rag_base.locate.faiss_service import FaissService
-from backend.apps.services.rag_base.locate.bm25_service import BM25Service
-from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
+from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
 from backend.apps.core.interfaces.system.i_logging import ILogger
+from backend.apps.services.rag_base.locate.bm25_service import BM25Service
+from backend.apps.services.rag_base.locate.faiss_service import FaissService
 
 
 class LocateService(ILocateService):
     def __init__(
-        self,
-        metadata_dir: Path,
-        logger: ILogger,
+            self,
+            metadata_dir: Path,
+            logger: ILogger,
     ):
         self.metadata_dir = metadata_dir
         self.logger = logger

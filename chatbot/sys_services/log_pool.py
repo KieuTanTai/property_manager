@@ -3,14 +3,15 @@ Manual Pooled Logger implementation.
 Buffers logs in memory and requires an explicit flush invocation to perform block I/O.
 """
 
+import datetime
 import sys
 from pathlib import Path
-import datetime
+from threading import Lock
 from typing import List
+
 from backend.apps.core.enums.e_type_message import ETypeMessage
 from backend.apps.core.interfaces.system.i_logging import ILogger
 from sys_services.system_dirs import LOGS_DIR
-from threading import Lock
 
 
 class LogPool(ILogger):
@@ -43,12 +44,12 @@ class LogPool(ILogger):
         self.__enqueue_log_message(ETypeMessage.DEBUG, message, source, call_by, method_call)
 
     def __enqueue_log_message(
-        self,
-        type_message: ETypeMessage,
-        message: str,
-        source: str,
-        call_by: str,
-        method_call: str,
+            self,
+            type_message: ETypeMessage,
+            message: str,
+            source: str,
+            call_by: str,
+            method_call: str,
     ) -> None:
         """Đẩy log vào pool trên RAM """
         with self._lock:

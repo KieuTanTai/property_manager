@@ -2,7 +2,7 @@ namespace Identity.Models.Role
 {
     public class RolePermissionModel
     {
-        public RolePermissionModel() { }
+        public RolePermissionModel() {}
 
         public RolePermissionModel(Guid roleId, Guid permissionId)
         {

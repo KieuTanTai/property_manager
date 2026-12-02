@@ -4,10 +4,9 @@ Defines document-specific CRUD behavior for DocumentModel.
 """
 
 from abc import abstractmethod
+from django.db.models import QuerySet
 from pathlib import Path
 from typing import Any
-
-from django.db.models import QuerySet
 
 from backend.apps.core.enums.e_document_status import EDocumentStatus
 from backend.apps.core.interfaces.services.rag_base.database.i_model_database import (
@@ -21,13 +20,13 @@ class IDocumentDatabase(IModelDatabase[DocumentModel]):
 
     @abstractmethod
     def create_document(
-        self,
-        conversation: ConversationModel,
-        file_path: Path | None = None,
-        status: EDocumentStatus = EDocumentStatus.UPLOADED,
-        content: str | None = None,
-        is_active: bool = True,
-        **extra_fields: Any,
+            self,
+            conversation: ConversationModel,
+            file_path: Path | None = None,
+            status: EDocumentStatus = EDocumentStatus.UPLOADED,
+            content: str | None = None,
+            is_active: bool = True,
+            **extra_fields: Any,
     ) -> DocumentModel:
         """Create a document with the fields used by the upload pipeline."""
         pass

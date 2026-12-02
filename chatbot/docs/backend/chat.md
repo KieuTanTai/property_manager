@@ -2,26 +2,27 @@
 
 ## Purpose
 
-`chat` owns conversations, attached documents, message history, and the request orchestration for asking questions against prepared document context.
+`chat` owns conversations, attached documents, message history, and the request orchestration for asking questions
+against prepared document context.
 
 This module is the main consumer of `retrieval` and `llm`.
 
 ## Main Files
 
 - `backend/apps/chat/models.py`
-  - `Conversation`
-  - `ConversationDocument`
-  - `Message`
+    - `Conversation`
+    - `ConversationDocument`
+    - `Message`
 - `backend/apps/chat/serializers.py`
-  - serializers for conversation create/detail/status and messages
+    - serializers for conversation create/detail/status and messages
 - `backend/apps/chat/views.py`
-  - list/create/detail/status/document-update/message endpoints
+    - list/create/detail/status/document-update/message endpoints
 - `backend/apps/chat/urls.py`
-  - routes under `/api/conversations/`
+    - routes under `/api/conversations/`
 - `backend/apps/chat/services/conversation_service.py`
-  - creates conversations and attaches documents
+    - creates conversations and attaches documents
 - `backend/apps/chat/services/message_service.py`
-  - saves user messages, calls retrieval, calls llm, saves assistant messages
+    - saves user messages, calls retrieval, calls llm, saves assistant messages
 
 ## Models
 

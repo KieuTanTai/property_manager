@@ -2,24 +2,22 @@
 Interface for Upload Job module.
 """
 
-from abc import ABC, abstractmethod
-from pathlib import Path
-
 import faiss
 import numpy as np
+from abc import ABC, abstractmethod
+from neo4j_graphrag.retrievers import VectorCypherRetriever
+from pathlib import Path
 
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.enums.e_similarity_fn import ESimilarityFn
-from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam, ICacheParamValue
+from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParamValue
 from backend.apps.core.interfaces.dataclass.extract.i_extract_response import IExtractResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IconversationDocumentGetResponse
 from backend.apps.core.interfaces.dataclass.response.i_generate_response import IGenerateResponse
 from backend.apps.core.interfaces.dataclass.tasks.i_chunk_and_cache_response import ICacheResponse, IChunkResponse
-from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IEmbedResponse, IGraphRagParam, IGraphRagUploadResponse, IUploadResponse
-from backend.apps.core.interfaces.llm.i_llm_client import ILLMClient
-from neo4j_graphrag.retrievers import VectorCypherRetriever
-
+from backend.apps.core.interfaces.dataclass.tasks.i_upload_response import IEmbedResponse, IGraphRagParam, \
+    IGraphRagUploadResponse, IUploadResponse
 from backend.apps.services.chat.models import ConversationFilesModel, ConversationModel
+
 
 class IUploadJob(ABC):
     """
@@ -28,7 +26,7 @@ class IUploadJob(ABC):
 
     @abstractmethod
     def step_extract_and_normalize(
-        self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
+            self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
     ) -> IExtractResponse:
         """
         extract and normalize text from file
@@ -44,7 +42,7 @@ class IUploadJob(ABC):
 
     @abstractmethod
     def step_extract(
-        self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
+            self, file_path: Path, provider: EProviderName, file_name: str, file_caller: str = ""
     ) -> IExtractResponse:
         """
         extract text from file
@@ -73,7 +71,7 @@ class IUploadJob(ABC):
 
     @abstractmethod
     def step_chunk(
-        self, document_id: str, normalized_text: str, file_caller: str = ""
+            self, document_id: str, normalized_text: str, file_caller: str = ""
     ) -> IChunkResponse:
         """
         chunk text into smaller pieces for embedding
@@ -88,10 +86,10 @@ class IUploadJob(ABC):
 
     @abstractmethod
     def step_embed(
-        self,
-        chunk_response: IChunkResponse,
-        provider: EProviderName,
-        file_caller: str = "",
+            self,
+            chunk_response: IChunkResponse,
+            provider: EProviderName,
+            file_caller: str = "",
     ) -> IEmbedResponse:
         """
         embed chunked data and save to vector store
@@ -106,10 +104,10 @@ class IUploadJob(ABC):
 
     @abstractmethod
     def step_cache(
-        self,
-        conversation_id: int,
-        chunk_responses: list[IChunkResponse],
-        file_caller: str = "",
+            self,
+            conversation_id: int,
+            chunk_responses: list[IChunkResponse],
+            file_caller: str = "",
     ) -> ICacheResponse:
         """
         cache chunked data
@@ -123,14 +121,14 @@ class IUploadJob(ABC):
         pass
 
     def step_save(
-        self,
-        provider: EProviderName,
-        conversation_id: int,
-        document_ids: list[str],
-        embedding_batches: list[np.ndarray],
-        chunk_texts: list[str],
-        ids: np.ndarray,
-        file_caller: str = "",
+            self,
+            provider: EProviderName,
+            conversation_id: int,
+            document_ids: list[str],
+            embedding_batches: list[np.ndarray],
+            chunk_texts: list[str],
+            ids: np.ndarray,
+            file_caller: str = "",
     ) -> IUploadResponse | None:
         """
         save embedded data to vector store
@@ -148,13 +146,13 @@ class IUploadJob(ABC):
         pass
 
     @abstractmethod
-    def summarize_document(self, 
-                            faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap, 
-                            conversation_id: int,
-                            cache_param_values: list[ICacheParamValue],
-                            provider: EProviderName,
-                            model_name: str,
-                            file_caller: str = "") -> IGenerateResponse:
+    def summarize_document(self,
+                           faiss_index: faiss.IndexFlatL2 | faiss.IndexIDMap,
+                           conversation_id: int,
+                           cache_param_values: list[ICacheParamValue],
+                           provider: EProviderName,
+                           model_name: str,
+                           file_caller: str = "") -> IGenerateResponse:
         """
         summarize document based on original texts retrieved from vector store, this is used to improve the quality of summary by providing more context to LLM.
         Args:
@@ -173,14 +171,14 @@ class IUploadJob(ABC):
 
     @abstractmethod
     async def step_build_knowledge_graph(
-        self,
-        conversation_id: int,
-        graph_params: list[IGraphRagParam],
-        model_name: str,
-        embedding_model_name: str,
-        provider: EProviderName = EProviderName.GEMINI,
-        similarity_fn: ESimilarityFn = ESimilarityFn.COSINE,
-        file_caller: str = "",
+            self,
+            conversation_id: int,
+            graph_params: list[IGraphRagParam],
+            model_name: str,
+            embedding_model_name: str,
+            provider: EProviderName = EProviderName.GEMINI,
+            similarity_fn: ESimilarityFn = ESimilarityFn.COSINE,
+            file_caller: str = "",
     ) -> IGraphRagUploadResponse:
         """
         build knowledge graph for document
@@ -210,12 +208,12 @@ class IUploadJob(ABC):
             file_caller: function name of caller for logging
         Returns:
             file name built from document IDs
-        """        
+        """
         pass
 
     @abstractmethod
     def build_chunk_keys(
-        self, file_id: str, chunk_texts: list[str], file_caller: str = ""
+            self, file_id: str, chunk_texts: list[str], file_caller: str = ""
     ) -> list[tuple[np.int64, str]]:
         """
         build chunk keys for caching

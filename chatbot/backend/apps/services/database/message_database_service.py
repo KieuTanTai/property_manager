@@ -3,10 +3,9 @@ Message database service.
 Concrete CRUD implementation for MessageModel.
 """
 
-from typing import Any
-
 from django.db import transaction
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_message_database import (
     IMessageDatabase,
@@ -21,11 +20,11 @@ class MessageDatabaseService(IMessageDatabase):
         return MessageModel.objects.create(**fields)
 
     def create_message(
-        self,
-        conversation: ConversationModel,
-        content: str,
-        is_user_send: bool,
-        **extra_fields: Any,
+            self,
+            conversation: ConversationModel,
+            content: str,
+            is_user_send: bool,
+            **extra_fields: Any,
     ) -> MessageModel:
         return self.create(
             messages_conversation=conversation,
@@ -41,19 +40,19 @@ class MessageDatabaseService(IMessageDatabase):
         return MessageModel.objects.filter(pk__in=model_ids)
 
     def get_by_conversation(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         return MessageModel.objects.filter(
             messages_conversation=conversation
         ).order_by("messages_created_at")
 
     def get_user_messages(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         return self.get_by_conversation(conversation).filter(messages_is_user_send=True)
 
     def get_assistant_messages(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> QuerySet[MessageModel]:
         return self.get_by_conversation(conversation).filter(messages_is_user_send=False)
 

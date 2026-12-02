@@ -52,6 +52,3 @@ class IConfigProvider(ABC):
     @abstractmethod
     def get_neo4j_config(self) -> Mapping[str, Any]:
         pass
-
-
-

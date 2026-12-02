@@ -1,5 +1,7 @@
-from backend.apps.core.interfaces.llm.i_llm_prompt_structure import ILLMPromptStructure
 from neo4j_graphrag.generation.prompts import RagTemplate
+
+from backend.apps.core.interfaces.llm.i_llm_prompt_structure import ILLMPromptStructure
+
 
 class LLMPromptStructure(ILLMPromptStructure):
     """
@@ -7,6 +9,7 @@ class LLMPromptStructure(ILLMPromptStructure):
     It provides a standardized way to create prompts for different LLM providers, ensuring consistency and maintainability across the codebase.
     The prompt structure includes sections for system instructions, user input, and any additional context or constraints that may be necessary for the LLM to generate accurate and relevant responses.
     """
+
     def __init__(self):
         pass
 
@@ -45,8 +48,7 @@ class LLMPromptStructure(ILLMPromptStructure):
         NOT ALLOWED TO MAKE UP ANSWERS. ONLY USE THE INFORMATION PROVIDED ABOVE.
         """
         return prompt.strip()
-    
-    
+
     def build_summary_prompt(self, user_input: str) -> str:
         """
         Creates a structured prompt for LLM interactions based on the user input and retrieved chunks of information.
@@ -111,7 +113,6 @@ class LLMPromptStructure(ILLMPromptStructure):
 
     # * This method is used to build a prompt for a single file, which is then called by the public build_prompt_for_multiple_file method to create prompts for multiple files. It formats the retrieved chunks and user input in a structured way for the LLM to process.
 
-
     def build_prompt_for_retrieval_query(self) -> str:
         prompt = """
             // GraphRAG retrieval policy
@@ -140,6 +141,7 @@ class LLMPromptStructure(ILLMPromptStructure):
             ], '\n') AS info
         """
         return prompt.strip()
+
     def create_rag_template(self) -> RagTemplate:
         return RagTemplate(
             template="""

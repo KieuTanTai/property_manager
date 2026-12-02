@@ -3,11 +3,10 @@ Document database service.
 Concrete CRUD implementation for DocumentModel.
 """
 
-from pathlib import Path
-from typing import Any
-
 from django.db import transaction
 from django.db.models import QuerySet
+from pathlib import Path
+from typing import Any
 
 from backend.apps.core.enums.e_document_status import EDocumentStatus
 from backend.apps.core.interfaces.services.rag_base.database.i_document_database import (
@@ -23,13 +22,13 @@ class DocumentDatabaseService(IDocumentDatabase):
         return DocumentModel.objects.create(**fields)
 
     def create_document(
-        self,
-        conversation: ConversationModel,
-        file_path: str | Path | None = None,
-        status: EDocumentStatus = EDocumentStatus.UPLOADED,
-        content: str | None = None,
-        is_active: bool = True,
-        **extra_fields: Any,
+            self,
+            conversation: ConversationModel,
+            file_path: str | Path | None = None,
+            status: EDocumentStatus = EDocumentStatus.UPLOADED,
+            content: str | None = None,
+            is_active: bool = True,
+            **extra_fields: Any,
     ) -> DocumentModel:
         return self.create(
             documents_conversation=conversation,

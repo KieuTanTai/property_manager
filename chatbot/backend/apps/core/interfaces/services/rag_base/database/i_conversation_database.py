@@ -4,9 +4,8 @@ Defines conversation-specific CRUD behavior for ConversationModel.
 """
 
 from abc import abstractmethod
-from typing import Any
-
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_model_database import (
     IModelDatabase,
@@ -24,10 +23,10 @@ class IConversationDatabase(IModelDatabase[ConversationModel]):
 
     @abstractmethod
     def create_conversation(
-        self,
-        conversations_name: str = "",
-        conversations_title: str = "",
-        **extra_fields: Any,
+            self,
+            conversations_name: str = "",
+            conversations_title: str = "",
+            **extra_fields: Any,
     ) -> ConversationModel:
         """Create a conversation, optionally linked to one document."""
         pass
@@ -44,7 +43,7 @@ class IConversationDatabase(IModelDatabase[ConversationModel]):
 
     @abstractmethod
     def update_title(
-        self, conversations_id: Any, conversations_title: str
+            self, conversations_id: Any, conversations_title: str
     ) -> ConversationModel:
         """Update conversation title."""
         pass

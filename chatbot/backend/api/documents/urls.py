@@ -7,6 +7,7 @@ from backend.api.documents.views import (
     MessageListViewByConversation,
     SendMesssage
 )
+
 # from backend.api.documents.bulk_index import DocumentBulkIndexView
 
 urlpatterns = [

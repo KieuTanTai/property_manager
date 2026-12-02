@@ -3,6 +3,7 @@ from typing import Any, List
 
 from backend.apps.core.enums.e_pipeline_type import EPipelineType
 
+
 @dataclass
 class IMessageDTO:
     id: int
@@ -10,6 +11,7 @@ class IMessageDTO:
     role: str
     content: str
     created_at: str
+
 
 @dataclass
 class IChatHistoryResponse:
@@ -19,6 +21,7 @@ class IChatHistoryResponse:
     count: int
     total: int
 
+
 @dataclass
 class IChatTimeCounter:
     embedding_time: float
@@ -26,6 +29,7 @@ class IChatTimeCounter:
     llm_time: float
     save_time: float = 0.0
     total_time: float = 0.0
+
 
 @dataclass
 class ISendMessageResponse:

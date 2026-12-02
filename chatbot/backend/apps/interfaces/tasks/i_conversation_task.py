@@ -1,17 +1,18 @@
 from abc import ABC, abstractmethod
-
 from celery import Task
 
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse, IConversationPostResponse, IConversationRelationshipResponse, IconversationDocumentGetResponse
+from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationLoadResponse
 from backend.apps.services.chat.models import ConversationModel
+
 
 class IConversationTask(ABC, Task):
     """Contract for Celery Conversation Preparation Task."""
 
     @abstractmethod
-    def run(self, provider_name: EProviderName, model_name: str, conversation: ConversationModel | None, summarize: str = "", file_caller: str = "") -> IConversationJobResponse | IConversationLoadResponse:
+    def run(self, provider_name: EProviderName, model_name: str, conversation: ConversationModel | None,
+            summarize: str = "", file_caller: str = "") -> IConversationJobResponse | IConversationLoadResponse:
         """
         Executes conversation bootstrap flow.
         Must return a JSON-serializable dictionary (Serialized BootstrapMessageResponse).
@@ -27,7 +28,8 @@ class IConversationTask(ABC, Task):
         pass
 
     @abstractmethod
-    def create_init_conversation(self, conversation_title: str = "Initial Conversation", file_caller: str = "") -> ConversationModel:
+    def create_init_conversation(self, conversation_title: str = "Initial Conversation",
+                                 file_caller: str = "") -> ConversationModel:
         """
         Creates an initial conversation with the given title.
         Args:

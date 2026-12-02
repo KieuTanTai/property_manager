@@ -34,12 +34,17 @@ namespace Identity.Models.Account
 
         public AccountModel(string accountEmail, string? accountPassword, string? accountGoogleId, bool accountIsActive, bool isManualGenerateId = false)
         {
-            if (isManualGenerateId) AccountId = Guid.CreateVersion7();
+            if (isManualGenerateId)
+            {
+                AccountId = Guid.CreateVersion7();
+            }
             AccountEmail = ModelFieldGuard.Required(accountEmail, 255, nameof(accountEmail));
             AccountPassword = accountPassword is null ? null : ModelFieldGuard.Required(accountPassword, 255, nameof(accountPassword));
             AccountGoogleId = accountGoogleId is null ? null : ModelFieldGuard.Required(accountGoogleId, 255, nameof(accountGoogleId));
             if (AccountPassword is null && AccountGoogleId is null)
+            {
                 throw new ArgumentException("An account must have a password or a Google identity.");
+            }
             AccountIsActive = accountIsActive;
         }
 
@@ -65,7 +70,7 @@ namespace Identity.Models.Account
 
         [MaxLength(255)] public string? AccountPassword { get; private set; }
 
-        [MaxLength(255)] public string? AccountGoogleId { get; private set; }
+        [MaxLength(255)] public string? AccountGoogleId { get; }
 
         public bool AccountIsActive { get; private set; } = true;
 

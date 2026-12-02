@@ -1,8 +1,9 @@
-import ssl as _ssl
 import certifi as _certifi
 import os
+import ssl as _ssl
 
-#! DEPRECATED: THIS MODULE IS DEPRECATED AND SHOULD NOT BE USED DIRECTLY.
+
+# ! DEPRECATED: THIS MODULE IS DEPRECATED AND SHOULD NOT BE USED DIRECTLY.
 # Fix SSL certificate verification on Windows / environments with missing root CAs.
 # MUST be called BEFORE any httpx / httpcore / google-genai imports.
 
@@ -22,11 +23,11 @@ def apply_ssl_fix() -> None:
         _orig_cdc = _ssl.create_default_context
 
         def _patched_cdc(
-            purpose=_ssl.Purpose.SERVER_AUTH,
-            *,
-            cafile=None,
-            capath=None,
-            cadata=None,
+                purpose=_ssl.Purpose.SERVER_AUTH,
+                *,
+                cafile=None,
+                capath=None,
+                cadata=None,
         ):
             ctx = _orig_cdc(purpose=purpose, cafile=None, capath=capath, cadata=cadata)
             ctx.load_verify_locations(cafile=_ca_bundle)
@@ -38,8 +39,8 @@ def apply_ssl_fix() -> None:
         _orig_ws = _ssl.wrap_socket
 
         def _patched_ws(
-            sock, keyfile=None, certfile=None, server_side=False,
-            cert_reqs=_ssl.CERT_REQUIRED, ssl_version=None, ciphers=None,
+                sock, keyfile=None, certfile=None, server_side=False,
+                cert_reqs=_ssl.CERT_REQUIRED, ssl_version=None, ciphers=None,
         ):
             return _orig_ws(
                 sock, keyfile=keyfile, certfile=certfile,

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+
 class IConnectSession(ABC):
     """
     Base Interface for connecting to session.
@@ -7,7 +8,7 @@ class IConnectSession(ABC):
     It provides a method to establish a connection to the cache session and return a session object that can be used for cache operations.
     """
 
-    #* NOTE: change return type to a more specific session type if needed, e.g., RedisSession, MemcachedSession, etc.   
+    # * NOTE: change return type to a more specific session type if needed, e.g., RedisSession, MemcachedSession, etc.   
     @abstractmethod
     def connect(self, file_caller="") -> object:
         """

@@ -3,10 +3,9 @@ Conversation database service.
 Concrete CRUD implementation for ConversationModel.
 """
 
-from typing import Any
-
 from django.db import transaction
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_conversation_database import (
     IConversationDatabase,
@@ -21,10 +20,10 @@ class ConversationDatabaseService(IConversationDatabase):
         return ConversationModel.objects.create(**fields)
 
     def create_conversation(
-        self,
-        conversations_name: str = "",
-        conversations_title: str = "",
-        **extra_fields: Any,
+            self,
+            conversations_name: str = "",
+            conversations_title: str = "",
+            **extra_fields: Any,
     ) -> ConversationModel:
         return self.create(
             conversations_name=conversations_name,
@@ -64,7 +63,7 @@ class ConversationDatabaseService(IConversationDatabase):
         return conversation
 
     def update_title(
-        self, conversations_id: Any, conversations_title: str
+            self, conversations_id: Any, conversations_title: str
     ) -> ConversationModel:
         return self.update(
             conversations_id,

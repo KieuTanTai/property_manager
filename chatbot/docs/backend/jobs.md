@@ -9,9 +9,9 @@ This is the module that makes the backend non-blocking at the workflow level.
 ## Main Files
 
 - `backend/apps/jobs/tasks/document_tasks.py`
-  - `process_document`
+    - `process_document`
 - `backend/apps/jobs/tasks/conversation_tasks.py`
-  - `prepare_conversation`
+    - `prepare_conversation`
 
 ## Current Tasks
 
@@ -44,7 +44,8 @@ Responsibilities:
 
 - if `web` starts before MySQL is ready, the server can log a transient DB connection error
 - the worker itself is already wired and registers the document/conversation tasks
-- current Docker setup runs Celery as root inside the container, which is fine for local dev but not ideal for production
+- current Docker setup runs Celery as root inside the container, which is fine for local dev but not ideal for
+  production
 
 ## What To Extend Next
 

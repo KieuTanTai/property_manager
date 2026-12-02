@@ -4,7 +4,7 @@ from backend.apps.core.interfaces.system.i_logging import ILogger
 
 
 def check_empty_content(
-    content: str, call_by: str, logger: ILogger
+        content: str, call_by: str, logger: ILogger
 ) -> bool:
     if content.strip() == "":
         logger.warning(
@@ -20,7 +20,7 @@ def check_empty_content(
 
 
 def check_empty_contents(
-    content: list[str], call_by: str, logger: ILogger
+        content: list[str], call_by: str, logger: ILogger
 ) -> bool:
     if all(item.strip() == "" for item in content):
         logger.warning(

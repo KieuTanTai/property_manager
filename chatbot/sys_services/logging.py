@@ -4,7 +4,6 @@ All existing imports (`from sys_services.logging import DEFAULT_LOGGER`) continu
 This module re-exports the structured Logger so the public API is unchanged.
 """
 
-
 import datetime
 from pathlib import Path
 
@@ -40,12 +39,12 @@ class Logger(ILogger):
         self._log_message(ETypeMessage.DEBUG, message, source, call_by, method_call)
 
     def _log_message(
-        self,
-        type_message: ETypeMessage,
-        message: str,
-        source: str,
-        call_by: str,
-        method_call: str,
+            self,
+            type_message: ETypeMessage,
+            message: str,
+            source: str,
+            call_by: str,
+            method_call: str,
     ) -> None:
         """Internal method to handle logging to file"""
         try:

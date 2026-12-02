@@ -1,11 +1,12 @@
-from abc import ABC, abstractmethod
-from pathlib import Path
-from typing import Any, List
 import faiss
 import numpy as np
+from abc import ABC, abstractmethod
+from pathlib import Path
 from redis import Redis
+from typing import Any, List
 
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam
+
 
 class ICacheService(ABC):
     """
@@ -31,9 +32,9 @@ class ICacheService(ABC):
 
     @abstractmethod
     def set(
-        self,
-        input: ICacheParam,
-        file_caller: str = "",
+            self,
+            input: ICacheParam,
+            file_caller: str = "",
     ) -> Path | None:
         """Store a value in the cache with the specified key.
         Args:
@@ -49,9 +50,9 @@ class ICacheService(ABC):
 
     @abstractmethod
     def set_unpersisted(
-        self,
-        input: ICacheParam,
-        file_caller: str = "",
+            self,
+            input: ICacheParam,
+            file_caller: str = "",
     ) -> None:
         """Store a value in the cache with the specified key without persisting metadata.
         Args:

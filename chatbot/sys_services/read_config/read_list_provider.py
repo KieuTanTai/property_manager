@@ -2,14 +2,15 @@
 
 import os
 import re
-from typing import List
 from dotenv import load_dotenv
+from typing import List
 
 from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.system.i_provider import IProvider
 from sys_services.system_dirs import ROOT_DIR
 
 load_dotenv(ROOT_DIR / ".env")
+
 
 def get_ai_providers_config() -> list[IProvider]:
     pattern_embedding = re.compile(r"^(?=.*EMBED).*MODEL$", re.IGNORECASE)
@@ -29,8 +30,7 @@ def get_ai_providers_config() -> list[IProvider]:
         model_value = None
         embedding_value = None
 
-
-        try: 
+        try:
             name = EProviderName[match_provider.group(1)]
         except (KeyError, IndexError) as ex:
             continue
@@ -48,6 +48,7 @@ def get_ai_providers_config() -> list[IProvider]:
 
     return __mapping_results(temp_data)
 
+
 def __mapping_results(temp_data: dict) -> list[IProvider]:
     providers = list[IProvider]()
     for name, data in temp_data.items():
@@ -59,6 +60,7 @@ def __mapping_results(temp_data: dict) -> list[IProvider]:
             )
             providers.append(provider)
     return providers
+
 
 LIST_PROVIDERS = get_ai_providers_config()
 LIST_MODELS = [provider.model_name for provider in LIST_PROVIDERS if provider is not None]

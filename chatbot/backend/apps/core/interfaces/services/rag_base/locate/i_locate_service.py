@@ -5,9 +5,8 @@ Abstract interface for chunk and document location tracking.
 
 from abc import ABC, abstractmethod
 
-from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
-from backend.apps.core.interfaces.services.rag_base.locate.i_vector_store_service import IVectorStoreService
 from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
+from backend.apps.core.interfaces.services.rag_base.locate.i_vector_db_service import IVectorDBService
 
 
 class ILocateService(ABC):
@@ -15,6 +14,7 @@ class ILocateService(ABC):
         Abstract interface for get and using instance of vector storage services or graph databases
 
     """
+
     @abstractmethod
     def get_vector_store(self, backend: EBackendStorageName) -> IVectorDBService:
         """Get vector store service instance based on backend name.

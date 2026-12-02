@@ -6,22 +6,20 @@ Searches all indexed documents for query-relevant chunks.
 from __future__ import annotations
 
 import json
-import time
-from typing import Optional
-
-from backend.apps.core.interfaces.system.i_logging import ILogger
 import numpy as np
+import time
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from typing import Optional
 
-from backend.apps.services.chat.models import DocumentModel
-from backend.apps.llm.llm_provider_factory import LLMProviderFactory
-from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import ICompletionRequest
-from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.enums.e_backend_storage_name import EBackendStorageName
+from backend.apps.core.enums.e_provider_name import EProviderName
+from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import ICompletionRequest
+from backend.apps.core.interfaces.system.i_logging import ILogger
+from backend.apps.llm.llm_provider_factory import LLMProviderFactory
+from backend.apps.services.chat.models import DocumentModel
 from backend.apps.services.rag_base.locate.locate_service import LocateService
-
 from sys_services.read_config.config_provider import DEFAULT_CONFIG_PROVIDER
 from sys_services.system_dirs import METADATA_DIR
 
@@ -39,8 +37,8 @@ def _embed_query(query: str) -> np.ndarray:
 
 
 def _search_all_documents(
-    query_vector: np.ndarray,
-    top_k: int = 10,
+        query_vector: np.ndarray,
+        top_k: int = 10,
 ) -> list[dict]:
     """
     Search across ALL indexed documents in the system.

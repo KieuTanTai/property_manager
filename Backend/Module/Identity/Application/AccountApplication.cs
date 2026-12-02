@@ -39,9 +39,9 @@ namespace Identity.Application
 
         private readonly IMappingHelper _apiHelper = apiHelper;
 
-        private readonly IJwtTokenService _jwtTokenService = jwtTokenService;
-
         private readonly IGoogleIdentityTokenValidator _googleIdentityTokenValidator = googleIdentityTokenValidator;
+
+        private readonly IJwtTokenService _jwtTokenService = jwtTokenService;
 
         private readonly ILogPool _logPool = logPool;
 
@@ -104,7 +104,9 @@ namespace Identity.Application
             account ??= await RegisterGoogleAccountAsync(google, cancellationToken);
 
             if (!string.Equals(account.AccountEmail, google.Email, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new UnauthorizedAccessException("Google account email does not match the linked account email.");
+            }
             return !account.AccountIsActive ? throw new InvalidOperationException("Account is not active.") : CreateLoginResponse(account);
         }
 
@@ -121,7 +123,9 @@ namespace Identity.Application
             if (string.IsNullOrWhiteSpace(accountModel.AccountPassword))
             {
                 if (!string.IsNullOrWhiteSpace(oldPassword))
+                {
                     throw new InvalidOperationException("This account does not have a current password.");
+                }
             }
             else if (string.IsNullOrWhiteSpace(oldPassword))
             {
@@ -290,7 +294,9 @@ namespace Identity.Application
             await _accountRepository.AddAsync(account, cancellationToken);
             var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
             if (affectedRows == 0)
+            {
                 throw new InvalidOperationException("Failed to create Google account.");
+            }
 
             _logger.LogLayerInformation(_logPool, Module, Layer, "Google account registration completed.");
             return account;

@@ -1,4 +1,4 @@
-const statusMessages: Record<number, {code: string; message: string}> = {
+const statusMessages: Record<number, { code: string; message: string }> = {
     400: {code: "INVALID_REQUEST", message: "The request could not be processed."},
     401: {code: "AUTHENTICATION_REQUIRED", message: "Please sign in again."},
     403: {code: "FORBIDDEN", message: "You are not allowed to perform this action."},

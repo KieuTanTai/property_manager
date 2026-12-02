@@ -3,10 +3,9 @@ Conversation file database service.
 Concrete CRUD implementation for ConversationFilesModel.
 """
 
-from typing import Any
-
 from django.db import transaction
 from django.db.models import QuerySet
+from typing import Any
 
 from backend.apps.core.interfaces.services.rag_base.database.i_conversation_file_database import (
     IConversationFileDatabase,
@@ -21,10 +20,10 @@ class ConversationFileDatabaseService(IConversationFileDatabase):
         return ConversationFilesModel.objects.create(**fields)
 
     def create_conversation_file(
-        self,
-        document: DocumentModel,
-        cloud_id: str,
-        **extra_fields: Any,
+            self,
+            document: DocumentModel,
+            cloud_id: str,
+            **extra_fields: Any,
     ) -> ConversationFilesModel:
         return self.create(
             conversation_files_document=document,
@@ -33,9 +32,9 @@ class ConversationFileDatabaseService(IConversationFileDatabase):
         )
 
     def create_conversation_files_bulk(
-        self,
-        document_cloud_id_pairs: list[tuple[DocumentModel, str]],
-        **extra_fields: Any,
+            self,
+            document_cloud_id_pairs: list[tuple[DocumentModel, str]],
+            **extra_fields: Any,
     ) -> list[ConversationFilesModel]:
         conversation_files = [
             ConversationFilesModel(
@@ -57,7 +56,7 @@ class ConversationFileDatabaseService(IConversationFileDatabase):
         return ConversationFilesModel.objects.filter(conversation_files_cloud_id__in=cloud_ids)
 
     def get_by_document(
-        self, document: DocumentModel
+            self, document: DocumentModel
     ) -> QuerySet[ConversationFilesModel]:
         return ConversationFilesModel.objects.filter(conversation_files_document=document)
 

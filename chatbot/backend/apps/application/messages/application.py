@@ -9,7 +9,8 @@ from typing import Any, Dict
 
 from backend.apps.core.enums.e_pipeline_type import EPipelineType
 from backend.apps.core.enums.e_provider_name import EProviderName
-from backend.apps.core.interfaces.dataclass.application.i_message_response import IChatHistoryResponse, ISendMessageResponse
+from backend.apps.core.interfaces.dataclass.application.i_message_response import IChatHistoryResponse, \
+    ISendMessageResponse
 from backend.apps.core.interfaces.system.i_logging import ILogger
 from backend.apps.interfaces.application.message.i_message_application import IMessageApllication
 from backend.apps.interfaces.tasks.i_message_task import IMessageTask
@@ -26,20 +27,20 @@ class MessageApplication(IMessageApllication):
         self.logger = logger
 
     def send_message(
-        self,
-        conversation_id: int,
-        user_input: str,
-        provider_name: str,
-        model_name: str,
-        embedding_model_name: str,
-        pipeline_type: EPipelineType, # Thêm loại pipeline để gọi xuống Task
-        file_caller: str = ""
+            self,
+            conversation_id: int,
+            user_input: str,
+            provider_name: str,
+            model_name: str,
+            embedding_model_name: str,
+            pipeline_type: EPipelineType,  # Thêm loại pipeline để gọi xuống Task
+            file_caller: str = ""
     ) -> ISendMessageResponse:
         try:
             self._validate_message_input(conversation_id, user_input, provider_name, model_name)
             print(f"validate: success!")
-            self.logger.info(f"Delegating message to Task for conversation {conversation_id}", 
-            Path(__file__).name, file_caller, self.send_message.__name__)
+            self.logger.info(f"Delegating message to Task for conversation {conversation_id}",
+                             Path(__file__).name, file_caller, self.send_message.__name__)
 
             ai_response = self.message_task.run(
                 conversation_id=conversation_id,
@@ -56,7 +57,7 @@ class MessageApplication(IMessageApllication):
                 conversation_id=int(conversation_id),
                 user_message_id=getattr(ai_response, 'user_message_id', None),
                 assistant_message_id=getattr(ai_response, 'assistant_message_id', None),
-                assistant_message=getattr(ai_response, 'assistant_message', ""), 
+                assistant_message=getattr(ai_response, 'assistant_message', ""),
                 provider=provider_name,
                 model=model_name,
                 pipeline_type=pipeline_type,
@@ -68,17 +69,19 @@ class MessageApplication(IMessageApllication):
             self.logger.error(f"Validation error: {e}", Path(__file__).name, file_caller, self.send_message.__name__)
             raise
         except Exception as e:
-            self.logger.error(f"Error processing message: {e}", Path(__file__).name, file_caller, self.send_message.__name__)
+            self.logger.error(f"Error processing message: {e}", Path(__file__).name, file_caller,
+                              self.send_message.__name__)
             raise
 
-    def get_conversation_messages(self, conversation_id: int, limit: int = 50, offset: int = 0, file_caller: str = "") -> IChatHistoryResponse:
+    def get_conversation_messages(self, conversation_id: int, limit: int = 50, offset: int = 0,
+                                  file_caller: str = "") -> IChatHistoryResponse:
         try:
-            self.logger.info(f"Application routing get_history to Task...", 
+            self.logger.info(f"Application routing get_history to Task...",
                              Path(__file__).name, file_caller, self.get_conversation_messages.__name__)
 
             return self.message_task.get_history(
-                conversation_id=conversation_id, 
-                limit=limit, 
+                conversation_id=conversation_id,
+                limit=limit,
                 offset=offset
             )
         except Exception as e:
@@ -88,7 +91,7 @@ class MessageApplication(IMessageApllication):
     # ==================== Private Helper Methods ====================
 
     def _validate_message_input(
-        self, conversation_id: int, user_input: str, provider_name: str, model_name: str
+            self, conversation_id: int, user_input: str, provider_name: str, model_name: str
     ) -> None:
         if not conversation_id:
             raise ValueError("Conversation ID is required")

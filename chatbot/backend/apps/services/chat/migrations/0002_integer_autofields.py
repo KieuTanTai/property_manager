@@ -1,10 +1,8 @@
-import json
-from pathlib import Path
-import uuid
-
 import django.db.models.deletion
+import json
+import uuid
 from django.db import migrations, models
-
+from pathlib import Path
 
 TABLES = {
     "conversations": ("conversations_id", "conversations_created_at"),
@@ -130,22 +128,29 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="documentmodel",
             name="documents_conversation",
-            field=models.OneToOneField(db_column="documents_conversation_id", on_delete=django.db.models.deletion.CASCADE, related_name="document", to="chat.conversationmodel"),
+            field=models.OneToOneField(db_column="documents_conversation_id",
+                                       on_delete=django.db.models.deletion.CASCADE, related_name="document",
+                                       to="chat.conversationmodel"),
         ),
         migrations.AlterField(
             model_name="conversationcachemodel",
             name="conversation_cache_conversation",
-            field=models.OneToOneField(db_column="conversation_cache_conversation_id", on_delete=django.db.models.deletion.CASCADE, related_name="conversation_cache", to="chat.conversationmodel"),
+            field=models.OneToOneField(db_column="conversation_cache_conversation_id",
+                                       on_delete=django.db.models.deletion.CASCADE, related_name="conversation_cache",
+                                       to="chat.conversationmodel"),
         ),
         migrations.AlterField(
             model_name="conversationfilesmodel",
             name="conversation_files_document",
-            field=models.ForeignKey(db_column="conversation_files_document_id", on_delete=django.db.models.deletion.CASCADE, related_name="conversation_files", to="chat.documentmodel"),
+            field=models.ForeignKey(db_column="conversation_files_document_id",
+                                    on_delete=django.db.models.deletion.CASCADE, related_name="conversation_files",
+                                    to="chat.documentmodel"),
         ),
         migrations.AlterField(
             model_name="messagemodel",
             name="messages_conversation",
-            field=models.ForeignKey(db_column="message_conversation_id", on_delete=django.db.models.deletion.CASCADE, related_name="messages", to="chat.conversationmodel"),
+            field=models.ForeignKey(db_column="message_conversation_id", on_delete=django.db.models.deletion.CASCADE,
+                                    related_name="messages", to="chat.conversationmodel"),
         ),
         migrations.RunPython(enable_foreign_key_checks),
     ]

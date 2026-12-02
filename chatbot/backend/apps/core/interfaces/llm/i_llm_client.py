@@ -4,11 +4,10 @@ Abstract interface for language model providers.
 """
 
 from abc import ABC, abstractmethod
+from neo4j_graphrag.embeddings import Embedder
+from neo4j_graphrag.llm.base import LLMInterface
 
 from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import ICompletionRequest, IEmbeddingResponse
-from neo4j_graphrag.llm.base import LLMInterface
-from neo4j_graphrag.embeddings import Embedder
-
 from backend.apps.core.interfaces.dataclass.response.i_generate_response import IGenerateResponse
 
 
@@ -17,7 +16,6 @@ class ILLMClient(ABC):
     Abstract interface for LLM providers.
     Provider-agnostic interface for language model completions.
     """
-
 
     @abstractmethod
     def generate(self, request: ICompletionRequest, file_caller: str = "") -> IGenerateResponse:

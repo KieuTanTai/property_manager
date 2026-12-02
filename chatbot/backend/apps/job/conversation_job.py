@@ -7,33 +7,36 @@ from backend.apps.core.enums.e_provider_name import EProviderName
 from backend.apps.core.interfaces.dataclass.cache.i_cache_param_value import ICacheParam
 from backend.apps.core.interfaces.dataclass.i_dataclass_transaction import ICompletionRequest
 from backend.apps.core.interfaces.dataclass.response.i_conversation_job_response import IConversationJobResponse
-from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationRelationshipResponse, IconversationDocumentGetResponse
+from backend.apps.core.interfaces.dataclass.response.i_conversation_response import IConversationRelationshipResponse
 from backend.apps.core.interfaces.dataclass.response.i_generate_response import IGenerateResponse
 from backend.apps.core.interfaces.dataclass.response.i_vector_db_response import IVectorDBLoadResponse
 from backend.apps.core.interfaces.llm.i_llm_prompt_structure import ILLMPromptStructure
 from backend.apps.core.interfaces.llm.i_llm_provider_factory import ILLMProviderFactory
 from backend.apps.core.interfaces.services.cache.i_cache_service import ICacheService
 from backend.apps.core.interfaces.services.cache.i_memory_pool import IMemoryPool
-from backend.apps.core.interfaces.services.rag_base.database.i_conversation_cache_database import IConversationCacheDatabase
+from backend.apps.core.interfaces.services.rag_base.database.i_conversation_cache_database import \
+    IConversationCacheDatabase
 from backend.apps.core.interfaces.services.rag_base.database.i_conversation_database import IConversationDatabase
-from backend.apps.core.interfaces.services.rag_base.database.i_conversation_file_database import IConversationFileDatabase
+from backend.apps.core.interfaces.services.rag_base.database.i_conversation_file_database import \
+    IConversationFileDatabase
 from backend.apps.core.interfaces.services.rag_base.database.i_database_provider import IDatabaseProvider
 from backend.apps.core.interfaces.services.rag_base.database.i_document_database import IDocumentDatabase
 from backend.apps.core.interfaces.services.rag_base.database.i_message_database import IMessageDatabase
 from backend.apps.core.interfaces.services.rag_base.locate.i_locate_service import ILocateService
 from backend.apps.core.interfaces.services.rag_base.locate.i_vector_store_service import IVectorStoreService
+from backend.apps.core.interfaces.services.rag_base.search.i_hybrid_search_service import IHybridSearchService
 from backend.apps.core.interfaces.services.repository.i_connect_cache_session import IConnectCacheSession
 from backend.apps.core.interfaces.system.i_config import IConfigProvider
 from backend.apps.core.interfaces.system.i_logging import ILogger
-from backend.apps.core.interfaces.services.rag_base.search.i_hybrid_search_service import IHybridSearchService
 from backend.apps.interfaces.job.i_conversation_job import IConversationJob
-from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, DocumentModel, MessageModel
-from backend.apps.utils.get_instance_model_database import get_instance_model_database
+from backend.apps.services.chat.models import ConversationCacheModel, ConversationFilesModel, ConversationModel, \
+    DocumentModel, MessageModel
+
 
 class ConversationJob(IConversationJob):
 
-    def __init__(self, llm_provider_factory: ILLMProviderFactory, 
-                 llm_prompt_structure: ILLMPromptStructure, config_provider: IConfigProvider, 
+    def __init__(self, llm_provider_factory: ILLMProviderFactory,
+                 llm_prompt_structure: ILLMPromptStructure, config_provider: IConfigProvider,
                  database_provider: IDatabaseProvider,
                  locate_service: ILocateService,
                  cache_session: IConnectCacheSession,
@@ -48,11 +51,19 @@ class ConversationJob(IConversationJob):
         self.hybrid_search_service = hybrid_search_service
         self.locate_service = locate_service
         self.memory_pool = memory_pool
-        self.document_database: IDocumentDatabase = cast(IDocumentDatabase, self.database_provider.get_model_service(DocumentModel))
-        self.conversation_files_database: IConversationFileDatabase = cast(IConversationFileDatabase, self.database_provider.get_model_service(ConversationFilesModel))
-        self.message_database: IMessageDatabase = cast(IMessageDatabase, self.database_provider.get_model_service(MessageModel))
-        self.conversation_database: IConversationDatabase = cast(IConversationDatabase, self.database_provider.get_model_service(ConversationModel))
-        self.conversation_cache_database: IConversationCacheDatabase = cast(IConversationCacheDatabase, self.database_provider.get_model_service(ConversationCacheModel))
+        self.document_database: IDocumentDatabase = cast(IDocumentDatabase,
+                                                         self.database_provider.get_model_service(DocumentModel))
+        self.conversation_files_database: IConversationFileDatabase = cast(IConversationFileDatabase,
+                                                                           self.database_provider.get_model_service(
+                                                                               ConversationFilesModel))
+        self.message_database: IMessageDatabase = cast(IMessageDatabase,
+                                                       self.database_provider.get_model_service(MessageModel))
+        self.conversation_database: IConversationDatabase = cast(IConversationDatabase,
+                                                                 self.database_provider.get_model_service(
+                                                                     ConversationModel))
+        self.conversation_cache_database: IConversationCacheDatabase = cast(IConversationCacheDatabase,
+                                                                            self.database_provider.get_model_service(
+                                                                                ConversationCacheModel))
 
     def check_documents_ready(self, conversation: ConversationModel, file_caller: str = "") -> bool:
         try:
@@ -76,7 +87,8 @@ class ConversationJob(IConversationJob):
             )
             return False
 
-    def create_init_conversation(self, conversation_title: str = "Initial Conversation", file_caller: str = "") -> ConversationModel:
+    def create_init_conversation(self, conversation_title: str = "Initial Conversation",
+                                 file_caller: str = "") -> ConversationModel:
         try:
             conversation = self.conversation_database.create_conversation(conversations_title=conversation_title)
             self.logger.info(
@@ -115,7 +127,8 @@ class ConversationJob(IConversationJob):
             )
             return None
 
-    def generate_bootstrap_message(self, conversation: ConversationModel, provider: EProviderName, model_name: str, summarize: str = "", file_caller: str = "") -> IConversationJobResponse:
+    def generate_bootstrap_message(self, conversation: ConversationModel, provider: EProviderName, model_name: str,
+                                   summarize: str = "", file_caller: str = "") -> IConversationJobResponse:
         files = self.__get_conversation_files(conversation)
         if not files:
             self.logger.warning(
@@ -124,7 +137,8 @@ class ConversationJob(IConversationJob):
                 call_by=file_caller,
                 method_call=self.generate_bootstrap_message.__name__,
             )
-            raise FileNotFoundError(f"No files found for conversation {conversation.conversations_id } when generating bootstrap message.")
+            raise FileNotFoundError(
+                f"No files found for conversation {conversation.conversations_id} when generating bootstrap message.")
         assistant_response = None
         if summarize.strip() == "":
             summarize = self.llm_prompt_structure.build_init_processed_prompt("say hi to user")
@@ -138,11 +152,12 @@ class ConversationJob(IConversationJob):
         return IConversationJobResponse(
             conversation_id=conversation.conversations_id,
             status=True,
-            message_model=self.__save_message(conversation, False, assistant_response.content if assistant_response else summarize),
+            message_model=self.__save_message(conversation, False,
+                                              assistant_response.content if assistant_response else summarize),
             generate_response=assistant_response
         )
 
-    #! NOTE: DONT USE THIS NOW
+    # ! NOTE: DONT USE THIS NOW
     def remove_conversation(self, conversation_id: int, file_caller: str = "") -> int:
         try:
             removed_count = self.conversation_database.delete(conversation_id)
@@ -162,7 +177,8 @@ class ConversationJob(IConversationJob):
             )
         return 0
 
-    def change_title_conversation(self, conversation_id: int, new_title: str, file_caller: str = "") -> ConversationModel:
+    def change_title_conversation(self, conversation_id: int, new_title: str,
+                                  file_caller: str = "") -> ConversationModel:
         try:
             updated_count = self.conversation_database.update_title(conversation_id, new_title)
             self.logger.info(
@@ -200,7 +216,8 @@ class ConversationJob(IConversationJob):
             )
             return []
 
-    def check_conversation_is_valid(self, conversation: ConversationModel, file_caller: str = "") -> IConversationRelationshipResponse:
+    def check_conversation_is_valid(self, conversation: ConversationModel,
+                                    file_caller: str = "") -> IConversationRelationshipResponse:
         try:
             if conversation is None:
                 self.logger.warning(
@@ -239,7 +256,8 @@ class ConversationJob(IConversationJob):
                     call_by=file_caller,
                     method_call=self.check_conversation_is_valid.__name__,
                 )
-                raise ValueError(f"Conversation {conversation_id} is not valid. Cache: {'Exists' if cache else 'Missing'}, Document: {'Exists' if document else 'Missing'}, Files: {len(files)} found.")
+                raise ValueError(
+                    f"Conversation {conversation_id} is not valid. Cache: {'Exists' if cache else 'Missing'}, Document: {'Exists' if document else 'Missing'}, Files: {len(files)} found.")
         except Exception as e:
             self.logger.error(
                 f"Error checking validity of conversation {conversation.conversations_id}: {str(e)}",
@@ -286,7 +304,8 @@ class ConversationJob(IConversationJob):
                 call_by=file_caller,
                 method_call=self.load_cache.__name__,
             )
-            response = self.memory_pool.add_to_cache_pool(str(conversation.conversations_id), cache_param.values, file_caller)
+            response = self.memory_pool.add_to_cache_pool(str(conversation.conversations_id), cache_param.values,
+                                                          file_caller)
             if not response:
                 self.logger.warning(
                     f"Failed to add cache to memory pool for conversation {conversation.conversations_id}.",
@@ -401,7 +420,8 @@ class ConversationJob(IConversationJob):
             call_by=Path(__file__).name,
             method_call=self.__generate_assistant_response.__name__,
         )
-        return llm_client.generate(ICompletionRequest(provider=provider, model=model_name, prompt=prompt, context_hits=[]))
+        return llm_client.generate(
+            ICompletionRequest(provider=provider, model=model_name, prompt=prompt, context_hits=[]))
 
     def __save_message(self, conversation: ConversationModel, is_user_send: bool, content: str) -> MessageModel:
         self.logger.info(
@@ -414,7 +434,7 @@ class ConversationJob(IConversationJob):
         return response
 
     def __get_conversation_files(
-        self, conversation: ConversationModel
+            self, conversation: ConversationModel
     ) -> list[ConversationFilesModel]:
         try:
             files = self.conversation_files_database.get_by_conversation(conversation)

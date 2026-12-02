@@ -1,15 +1,15 @@
 from typing import Any, Mapping
 
-from backend.apps.core.interfaces.system.i_config import IConfigProvider
 from backend.apps.core.interfaces.dataclass.system.i_provider import IProvider
+from backend.apps.core.interfaces.system.i_config import IConfigProvider
 from sys_services.read_config.read_chunking_config import CHUNKING_CONFIG
 from sys_services.read_config.read_gemini_config import GEMINI_EMBEDDING_CONFIG
 from sys_services.read_config.read_google_config import (
     GOOGLE_PICKER_CONFIG,
     INITIAL_API_BASE_URL,
 )
-from sys_services.read_config.read_mistral_config import MISTRAL_CONFIG
 from sys_services.read_config.read_list_provider import LIST_EMBEDDING_MODELS, LIST_MODELS, LIST_PROVIDERS
+from sys_services.read_config.read_mistral_config import MISTRAL_CONFIG
 from sys_services.read_config.read_neo4j_config import NEO4J_CONFIG
 from sys_services.read_config.read_ollama_config import OLLAMA_CONFIG
 from sys_services.read_config.read_qdrant_config import CLUSTER_CONFIG

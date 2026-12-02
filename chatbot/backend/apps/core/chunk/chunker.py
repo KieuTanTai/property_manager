@@ -1,15 +1,16 @@
+import nltk
 from langchain_text_splitters import NLTKTextSplitter
+
 from backend.apps.core.interfaces.core.chunk.i_chunking import IChunking
 from backend.apps.core.interfaces.system.i_logging import ILogger
-import nltk
 
 
 class Chunker(IChunking):
     def __init__(
-        self,
-        logger: ILogger,
-        chunk_size: int = 1000,
-        overlap: int = 200,
+            self,
+            logger: ILogger,
+            chunk_size: int = 1000,
+            overlap: int = 200,
     ):
         self.chunk_size = chunk_size
         self.overlap = overlap

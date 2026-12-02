@@ -758,121 +758,127 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     <div className="mb-5 overflow-hidden rounded-xl border border-gray-100">
                         <div className="max-h-72 overflow-auto">
                             <div className="min-w-225">
-                        <div className="sticky top-0 z-10 grid grid-cols-5 gap-3 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-400">
-                            <span>Mặt bằng</span>
-                            <span className="text-right">Tiền thuê</span>
-                            <span className="text-right">Tiền điện</span>
-                            <span className="text-right">Tiền nước</span>
-                            <span className="text-right">Phí rác</span>
-                        </div>
-                        {premises.filter((premise) => premise.premiseStatus === "Rented").map((premise) => {
-                            const premiseId = premise.premiseId
-                            const isSelected = createPremiseIds.includes(premiseId)
-                            const fees = createDetailFees[premiseId] ?? {
-                                electricityFee: "",
-                                waterFee: "",
-                                garbageFee: "",
-                            }
-                            return (
                                 <div
-                                    key={premiseId}
-                                    className="grid grid-cols-5 items-center gap-3 border-t border-gray-50 px-4 py-3"
-                                >
-                                    <label className="flex min-w-0 items-center gap-2 text-xs text-gray-700">
-                                        <input
-                                            type="checkbox"
-                                            checked={isSelected}
-                                            onChange={(event) => {
-                                                setCreatePremiseIds(event.target.checked
-                                                    ? [...createPremiseIds, premiseId]
-                                                    : createPremiseIds.filter((id) => id !== premiseId))
-                                                if (event.target.checked) {
-                                                    setCreateDetailFees({
-                                                        ...createDetailFees,
-                                                        [premiseId]: {electricityFee: "", waterFee: "", garbageFee: ""},
-                                                    })
-                                                }
-                                            }}
-                                        />
-                                        <span className="truncate" title={premise.premiseName}>{premise.premiseName}</span>
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed text-right disabled:opacity-50`}
-                                            value={
-                                                contracts.find((contract) => contract.contractId === invoiceForm.contractId)?.contractRentalPrice ?? 0
-                                            }
-                                            disabled={!isSelected}
-                                            readOnly
-                                        />
-                                        <span
-                                            className="absolute inset-y-0 right-2 flex items-center text-xs text-gray-400 pointer-events-none">
+                                    className="sticky top-0 z-10 grid grid-cols-5 gap-3 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-400">
+                                    <span>Mặt bằng</span>
+                                    <span className="text-right">Tiền thuê</span>
+                                    <span className="text-right">Tiền điện</span>
+                                    <span className="text-right">Tiền nước</span>
+                                    <span className="text-right">Phí rác</span>
+                                </div>
+                                {premises.filter((premise) => premise.premiseStatus === "Rented").map((premise) => {
+                                    const premiseId = premise.premiseId
+                                    const isSelected = createPremiseIds.includes(premiseId)
+                                    const fees = createDetailFees[premiseId] ?? {
+                                        electricityFee: "",
+                                        waterFee: "",
+                                        garbageFee: "",
+                                    }
+                                    return (
+                                        <div
+                                            key={premiseId}
+                                            className="grid grid-cols-5 items-center gap-3 border-t border-gray-50 px-4 py-3"
+                                        >
+                                            <label className="flex min-w-0 items-center gap-2 text-xs text-gray-700">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={(event) => {
+                                                        setCreatePremiseIds(event.target.checked
+                                                            ? [...createPremiseIds, premiseId]
+                                                            : createPremiseIds.filter((id) => id !== premiseId))
+                                                        if (event.target.checked) {
+                                                            setCreateDetailFees({
+                                                                ...createDetailFees,
+                                                                [premiseId]: {
+                                                                    electricityFee: "",
+                                                                    waterFee: "",
+                                                                    garbageFee: ""
+                                                                },
+                                                            })
+                                                        }
+                                                    }}
+                                                />
+                                                <span className="truncate"
+                                                      title={premise.premiseName}>{premise.premiseName}</span>
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed text-right disabled:opacity-50`}
+                                                    value={
+                                                        contracts.find((contract) => contract.contractId === invoiceForm.contractId)?.contractRentalPrice ?? 0
+                                                    }
+                                                    disabled={!isSelected}
+                                                    readOnly
+                                                />
+                                                <span
+                                                    className="absolute inset-y-0 right-2 flex items-center text-xs text-gray-400 pointer-events-none">
                         VND
                       </span>
-                                    </div>
-                                    <input
-                                        className={`${inputCls} text-right`}
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        required
-                                        value={fees.electricityFee}
-                                        disabled={!isSelected}
-                                        onChange={(event) => {
-                                            if (!isIntegerAmountInput(event.target.value)) return
-                                            setCreateDetailFees({
-                                                ...createDetailFees,
-                                                [premiseId]: {
-                                                    ...fees,
-                                                    electricityFee: event.target.value,
-                                                },
-                                            })
-                                        }}
-                                        placeholder="Bắt buộc"
-                                    />
-                                    <input
-                                        className={`${inputCls} text-right`}
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        required
-                                        value={fees.waterFee}
-                                        disabled={!isSelected}
-                                        onChange={(event) => {
-                                            if (!isIntegerAmountInput(event.target.value)) return
-                                            setCreateDetailFees({
-                                                ...createDetailFees,
-                                                [premiseId]: {
-                                                    ...fees,
-                                                    waterFee: event.target.value,
-                                                },
-                                            })
-                                        }}
-                                        placeholder="Bắt buộc"
-                                    />
-                                    <input
-                                        className={`${inputCls} text-right`}
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        required
-                                        value={fees.garbageFee}
-                                        disabled={!isSelected}
-                                        onChange={(event) => {
-                                            if (!isIntegerAmountInput(event.target.value)) return
-                                            setCreateDetailFees({
-                                                ...createDetailFees,
-                                                [premiseId]: {
-                                                    ...fees,
-                                                    garbageFee: event.target.value,
-                                                },
-                                            })
-                                        }}
-                                        placeholder="Bắt buộc"
-                                    />
-                                </div>
-                            )
-                        })}
+                                            </div>
+                                            <input
+                                                className={`${inputCls} text-right`}
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                required
+                                                value={fees.electricityFee}
+                                                disabled={!isSelected}
+                                                onChange={(event) => {
+                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                    setCreateDetailFees({
+                                                        ...createDetailFees,
+                                                        [premiseId]: {
+                                                            ...fees,
+                                                            electricityFee: event.target.value,
+                                                        },
+                                                    })
+                                                }}
+                                                placeholder="Bắt buộc"
+                                            />
+                                            <input
+                                                className={`${inputCls} text-right`}
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                required
+                                                value={fees.waterFee}
+                                                disabled={!isSelected}
+                                                onChange={(event) => {
+                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                    setCreateDetailFees({
+                                                        ...createDetailFees,
+                                                        [premiseId]: {
+                                                            ...fees,
+                                                            waterFee: event.target.value,
+                                                        },
+                                                    })
+                                                }}
+                                                placeholder="Bắt buộc"
+                                            />
+                                            <input
+                                                className={`${inputCls} text-right`}
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                required
+                                                value={fees.garbageFee}
+                                                disabled={!isSelected}
+                                                onChange={(event) => {
+                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                    setCreateDetailFees({
+                                                        ...createDetailFees,
+                                                        [premiseId]: {
+                                                            ...fees,
+                                                            garbageFee: event.target.value,
+                                                        },
+                                                    })
+                                                }}
+                                                placeholder="Bắt buộc"
+                                            />
+                                        </div>
+                                    )
+                                })}
                             </div>
                         </div>
                     </div>
@@ -1074,68 +1080,69 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 {invoiceDetails.length} chi tiết
               </span>
                         </div>
-                        <div className="max-h-50 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
-                        <BaseTable
-                            rows={invoiceDetails}
-                            getRowKey={(detail) => String(detail.invoiceDetailId)}
-                            emptyMessage="Hóa đơn chưa có chi tiết."
-                            tableClassName="w-full min-w-5xl text-sm"
-                            rowClassName={() => "hover:bg-blue-50/40 transition-colors"}
-                            columns={[
-                                {
-                                    key: "id",
-                                    header: "ID",
-                                    cellClassName: "px-3 py-3 font-mono text-xs text-gray-500",
-                                    render: (detail) => `#${detail.invoiceDetailId}`
-                                },
-                                {
-                                    key: "premise",
-                                    header: "Mặt bằng",
-                                    cellClassName: "max-w-48 truncate px-3 py-3 text-xs text-gray-700",
-                                    render: (detail) => {
-                                        const premiseName = premises.find(
-                                            (premise) => premise.premiseId === detail.invoiceDetailPremiseId,
-                                        )?.premiseName ?? "Không rõ mặt bằng"
-                                        return <span title={premiseName}>{premiseName}</span>
-                                    }
-                                },
-                                {
-                                    key: "rental",
-                                    header: "Tiền thuê",
-                                    headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                    cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                    render: (detail) => fmt(detail.invoiceDetailRentalPrice)
-                                },
-                                {
-                                    key: "electricity",
-                                    header: "Tiền điện",
-                                    headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                    cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                    render: (detail) => fmt(detail.invoiceDetailElectricityFee)
-                                },
-                                {
-                                    key: "water",
-                                    header: "Tiền nước",
-                                    headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                    cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                    render: (detail) => fmt(detail.invoiceDetailWaterFee)
-                                },
-                                {
-                                    key: "garbage",
-                                    header: "Phí rác",
-                                    headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                    cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                    render: (detail) => fmt(detail.invoiceDetailGarbageFee)
-                                },
-                                {
-                                    key: "total",
-                                    header: "Tổng cộng",
-                                    headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                    cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs font-bold text-blue-700",
-                                    render: (detail) => fmt(detail.invoiceDetailTotalAmount)
-                                },
-                            ]}
-                        />
+                        <div
+                            className="max-h-50 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+                            <BaseTable
+                                rows={invoiceDetails}
+                                getRowKey={(detail) => String(detail.invoiceDetailId)}
+                                emptyMessage="Hóa đơn chưa có chi tiết."
+                                tableClassName="w-full min-w-5xl text-sm"
+                                rowClassName={() => "hover:bg-blue-50/40 transition-colors"}
+                                columns={[
+                                    {
+                                        key: "id",
+                                        header: "ID",
+                                        cellClassName: "px-3 py-3 font-mono text-xs text-gray-500",
+                                        render: (detail) => `#${detail.invoiceDetailId}`
+                                    },
+                                    {
+                                        key: "premise",
+                                        header: "Mặt bằng",
+                                        cellClassName: "max-w-48 truncate px-3 py-3 text-xs text-gray-700",
+                                        render: (detail) => {
+                                            const premiseName = premises.find(
+                                                (premise) => premise.premiseId === detail.invoiceDetailPremiseId,
+                                            )?.premiseName ?? "Không rõ mặt bằng"
+                                            return <span title={premiseName}>{premiseName}</span>
+                                        }
+                                    },
+                                    {
+                                        key: "rental",
+                                        header: "Tiền thuê",
+                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                        render: (detail) => fmt(detail.invoiceDetailRentalPrice)
+                                    },
+                                    {
+                                        key: "electricity",
+                                        header: "Tiền điện",
+                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                        render: (detail) => fmt(detail.invoiceDetailElectricityFee)
+                                    },
+                                    {
+                                        key: "water",
+                                        header: "Tiền nước",
+                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                        render: (detail) => fmt(detail.invoiceDetailWaterFee)
+                                    },
+                                    {
+                                        key: "garbage",
+                                        header: "Phí rác",
+                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                        render: (detail) => fmt(detail.invoiceDetailGarbageFee)
+                                    },
+                                    {
+                                        key: "total",
+                                        header: "Tổng cộng",
+                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs font-bold text-blue-700",
+                                        render: (detail) => fmt(detail.invoiceDetailTotalAmount)
+                                    },
+                                ]}
+                            />
                         </div>
                         <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
                             <div className="flex items-center justify-between mb-4">

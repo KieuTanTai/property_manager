@@ -31,7 +31,6 @@ namespace Identity.Infrastructure.Credentials
                     .Concat(account.AdditionalPermissionCodes)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Select(permission => new Claim("permissions", permission))
-
             ];
 
             var token = new JwtSecurityToken(

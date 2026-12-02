@@ -5,13 +5,12 @@ Implements JWT-based authentication with access/refresh tokens.
 from __future__ import annotations
 
 import hashlib
+import json
+import jwt
 import os
 import time
-import json
-from functools import wraps
-
-import jwt
 from django.conf import settings
+from functools import wraps
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,7 +19,7 @@ from rest_framework.views import APIView
 
 _JWT_SECRET = os.getenv("JWT_SECRET", settings.SECRET_KEY)
 _JWT_ALGORITHM = "HS256"
-_ACCESS_TOKEN_TTL_SECONDS = 60 * 60       # 1 hour
+_ACCESS_TOKEN_TTL_SECONDS = 60 * 60  # 1 hour
 _REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 _USERS_FILE = os.path.join(os.path.dirname(__file__), ".users.json")
@@ -110,6 +109,7 @@ def require_auth(view_func):
         request.auth_email = payload.get("sub")
         request.auth_name = payload.get("name")
         return view_func(self, request, *args, **kwargs)
+
     return wrapper
 
 
