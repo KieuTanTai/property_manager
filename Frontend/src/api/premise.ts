@@ -13,8 +13,9 @@ const apiBase = (import.meta.env.VITE_IDENTITY_API_BASE_URL || "/api").replace(/
 
 export type PremiseRequest = {
     premiseName: string
+    premiseBasePrice: number
     premiseLocationId: string
-    premiseStatus: "Available" | "Reserved" | "Rented" | "Maintenance"
+    premiseStatus: "Available" | "Reserved" | "Pending" | "Rented" | "Maintenance"
     premisePosition: number
     premiseFloor: number
     premiseArea: string
@@ -45,7 +46,7 @@ export type PublicPremise = {
     floor: number
     position: number
     area: string
-    status: "available" | "reserved" | "rented" | "maintenance"
+    status: "available" | "reserved" | "pending" | "rented" | "maintenance"
     locationId: string
     location: string
     description: string
@@ -86,8 +87,9 @@ export const premiseApi = {
             request<Array<{
                 premiseId: string
                 premiseName: string
+                premiseBasePrice: number
                 premiseLocationId: string
-                premiseStatus: "Available" | "Reserved" | "Rented" | "Maintenance"
+                premiseStatus: "Available" | "Reserved" | "Pending" | "Rented" | "Maintenance"
                 premisePosition: number
                 premiseFloor: number
                 premiseArea: string
@@ -111,6 +113,7 @@ export const premiseApi = {
         return premises.map((premise) => ({
             id: premise.premiseId,
             name: premise.premiseName,
+            basePrice: premise.premiseBasePrice,
             floor: premise.premiseFloor,
             position: premise.premisePosition,
             area: premise.premiseArea,
@@ -120,6 +123,9 @@ export const premiseApi = {
             description: premise.premiseDescription ?? "",
             media: mediaMap.get(premise.premiseId) ?? [],
         }))
+    },
+    premisesByContract(contractId: string, signal?: AbortSignal) {
+        return request<Array<{premiseId: string; premiseName: string; premiseBasePrice: number; premiseStatus: string; premiseArea: string; premiseFloor: number; premisePosition: number}>>(`/Premise/by-contract/${encodeURIComponent(contractId)}`, {signal})
     },
     getPremise(signal?: AbortSignal) {
         return request<PremiseModel[]>("/Premise", {signal})

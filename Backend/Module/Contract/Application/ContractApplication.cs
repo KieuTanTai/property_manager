@@ -42,6 +42,7 @@ namespace Contract.Application
 
         public async Task<ContractModel> AddContractAsync(ContractModel contract,
             IReadOnlyCollection<Guid>? regulationIds = null,
+            IReadOnlyCollection<Guid>? premiseIds = null,
             CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Creating contract.");
@@ -58,6 +59,11 @@ namespace Contract.Application
             }
 
             await SaveChangesOrThrowAsync("create", cancellationToken);
+            if (premiseIds is null || premiseIds.Count == 0) throw new ArgumentException("At least one premise must be selected.", nameof(premiseIds));
+            var rentalPrice = await _premiseSyncClient.AssignPremisesAsync(contract.ContractId, premiseIds, cancellationToken);
+            contract.SetContractRentalPrice(rentalPrice);
+            await _contractRepository.UpdateAsync(contract, cancellationToken);
+            await SaveChangesOrThrowAsync("set premise rental price", cancellationToken);
             contract.SetContractRegulations(regulations);
             _logger.LogLayerInformation(_logPool, Module, Layer, "Contract created.");
             return contract;
@@ -90,6 +96,16 @@ namespace Contract.Application
             }
 
             await SaveChangesOrThrowAsync("update", cancellationToken);
+            var premiseStatus = contract.ContractStatus switch
+            {
+                EContractStatus.PendingApproval or EContractStatus.PendingSignature => "Pending",
+                EContractStatus.Signed => "Rented",
+                EContractStatus.Canceled or EContractStatus.Expired => "Available",
+                EContractStatus.Terminated => "Available",
+                _ => null,
+            };
+            if (premiseStatus is not null)
+                await _premiseSyncClient.SetPremisesStatusAsync(contract.ContractId, premiseStatus, cancellationToken);
 
             if (regulations is not null)
             {

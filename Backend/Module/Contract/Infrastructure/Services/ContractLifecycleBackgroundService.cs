@@ -1,5 +1,6 @@
 using Contract.Interfaces.IRepository;
 using Contract.Interfaces.Services;
+using Contract.Utils.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 
@@ -48,7 +49,7 @@ namespace Contract.Infrastructure.Services
             }
 
             var endedContractIds = await contractRepository.GetEndedContractIdsAsync(cancellationToken);
-            foreach (var contractId in endedContractIds)
+            foreach (var (contractId, status) in endedContractIds)
             {
                 if (_synchronizedContracts.Contains(contractId))
                 {
@@ -57,7 +58,8 @@ namespace Contract.Infrastructure.Services
 
                 try
                 {
-                    await premiseSyncClient.ReleasePremisesAsync(contractId, cancellationToken);
+                    const string premiseStatus = "Available";
+                    await premiseSyncClient.SetPremisesStatusAsync(contractId, premiseStatus, cancellationToken);
                     _synchronizedContracts.Add(contractId);
                 }
                 catch (HttpRequestException exception)

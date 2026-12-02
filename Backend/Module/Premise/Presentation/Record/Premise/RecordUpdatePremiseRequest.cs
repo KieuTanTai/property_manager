@@ -16,6 +16,7 @@ namespace Premise.Presentation.Record.Premise
         [StringLength(10)]
         string PremiseArea,
         [StringLength(100)]
-        string? PremiseDescription
+        string? PremiseDescription,
+        [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal PremiseBasePrice = 0
     );
 }

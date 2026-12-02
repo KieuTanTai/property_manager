@@ -4,6 +4,8 @@ namespace Shared.Enum
     {
         Reserved,
 
+        Pending,
+
         Rented,
 
         Available,

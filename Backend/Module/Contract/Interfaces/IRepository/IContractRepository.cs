@@ -33,7 +33,7 @@ namespace Contract.Interfaces.IRepository
             DateTime utcNow,
             CancellationToken cancellationToken = default);
 
-        Task<IReadOnlyList<Guid>> GetEndedContractIdsAsync(
+        Task<IReadOnlyList<(Guid ContractId, EContractStatus Status)>> GetEndedContractIdsAsync(
             CancellationToken cancellationToken = default);
     }
 }

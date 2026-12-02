@@ -20,7 +20,8 @@ namespace Premise.Models.Premise
             int premisePosition,
             int premiseFloor,
             string premiseArea,
-            string? premiseDescription)
+            string? premiseDescription,
+            decimal premiseBasePrice = 0)
         {
             PremiseName = ModelFieldGuard.Required(premiseName, 50, nameof(premiseName));
             PremiseLocationId = premiseLocationId;
@@ -29,6 +30,7 @@ namespace Premise.Models.Premise
             PremiseFloor = premiseFloor;
             PremiseArea = premiseArea;
             PremiseDescription = premiseDescription;
+            PremiseBasePrice = premiseBasePrice;
         }
 
         public PremiseModel(
@@ -39,7 +41,8 @@ namespace Premise.Models.Premise
             int premisePosition,
             int premiseFloor,
             string premiseArea,
-            string? premiseDescription)
+            string? premiseDescription,
+            decimal premiseBasePrice = 0)
         {
             PremiseId = premiseId;
             PremiseName = ModelFieldGuard.Required(premiseName, 50, nameof(premiseName));
@@ -49,6 +52,7 @@ namespace Premise.Models.Premise
             PremiseFloor = premiseFloor;
             PremiseArea = premiseArea;
             PremiseDescription = premiseDescription;
+            PremiseBasePrice = premiseBasePrice;
         }
 
         public PremiseModel() {}
@@ -56,6 +60,8 @@ namespace Premise.Models.Premise
         public Guid PremiseId { get; init; }
 
         [MaxLength(50)] public string PremiseName { get; private set; } = string.Empty;
+
+        public decimal PremiseBasePrice { get; private set; }
 
         public Guid PremiseLocationId { get; private set; }
 
@@ -85,6 +91,12 @@ namespace Premise.Models.Premise
         public void SetPremiseName(string name)
         {
             PremiseName = ModelFieldGuard.Required(name, 50, nameof(name));
+        }
+
+        public void SetPremiseBasePrice(decimal price)
+        {
+            if (price < 0) throw new ArgumentOutOfRangeException(nameof(price));
+            PremiseBasePrice = price;
         }
 
         public void SetPremiseLocationId(Guid locationId)

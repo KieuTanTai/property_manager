@@ -19,6 +19,7 @@ namespace Contract.Interfaces.IApplication
 
         Task<ContractModel> AddContractAsync(ContractModel contract,
             IReadOnlyCollection<Guid>? regulationIds = null,
+            IReadOnlyCollection<Guid>? premiseIds = null,
             CancellationToken cancellationToken = default);
 
         Task<ContractModel> UpdateContractAsync(ContractModel contract,

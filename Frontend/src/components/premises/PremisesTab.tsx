@@ -11,6 +11,7 @@ function StatusBadge({status}: { status: PremiseStatus }) {
             label: "Đang thuê",
             cls: "bg-blue-100 text-blue-700 border border-blue-200",
         },
+        pending: {label: "Chờ ký hợp đồng", cls: "bg-violet-100 text-violet-700 border border-violet-200"},
         reserved: {
             label: "Đã đặt cọc",
             cls: "bg-amber-100 text-amber-700 border border-amber-200",
@@ -45,6 +46,7 @@ export function PremisesTab({
                     "available",
                     "rented",
                     "reserved",
+                    "pending",
                     "maintenance",
                 ] as const).map((status) => (
                     <button
@@ -64,7 +66,9 @@ export function PremisesTab({
                                     ? "Đang thuê"
                                     : status === "reserved"
                                         ? "Đã đặt cọc"
-                                        : "Bảo trì"}
+                                        : status === "pending"
+                                            ? "Chờ ký hợp đồng"
+                                            : "Bảo trì"}
                         <span className="ml-1.5 text-gray-400">
               {status === "all"
                   ? premises.length

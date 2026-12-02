@@ -73,15 +73,15 @@ export function Dashboard() {
         .filter((invoice) => invoice.invoiceStatus === "Paid")
         .reduce((sum, invoice) => sum + (invoice.invoiceTotalAmount ?? 0), 0)
 
-    const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "maintenance"]
+    const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "pending", "maintenance"]
     const statusValues: Record<PremiseStatus, PremiseModel["premiseStatus"]> = {
-        available: "Available", rented: "Rented", reserved: "Reserved", maintenance: "Maintenance",
+        available: "Available", rented: "Rented", reserved: "Reserved", pending: "Pending", maintenance: "Maintenance",
     }
     const statusLabels: Record<PremiseStatus, string> = {
-        available: "Còn trống", rented: "Đang thuê", reserved: "Đã đặt cọc", maintenance: "Bảo trì",
+        available: "Còn trống", rented: "Đang thuê", reserved: "Đã đặt cọc", pending: "Chờ ký", maintenance: "Bảo trì",
     }
     const statusColors: Record<PremiseStatus, string> = {
-        available: "bg-emerald-500", rented: "bg-blue-500", reserved: "bg-amber-500", maintenance: "bg-red-400",
+        available: "bg-emerald-500", rented: "bg-blue-500", reserved: "bg-amber-500", pending: "bg-violet-500", maintenance: "bg-red-400",
     }
 
     const recentActivity = [

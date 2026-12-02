@@ -352,6 +352,7 @@ namespace Premise.Application
             try
             {
                 existingPremise.SetPremiseName(premise.PremiseName);
+                existingPremise.SetPremiseBasePrice(premise.PremiseBasePrice);
                 existingPremise.SetPremiseLocationId(premise.PremiseLocationId);
                 existingPremise.SetPremiseStatus(premise.PremiseStatus);
                 existingPremise.SetPremisePosition(premise.PremisePosition);
@@ -683,6 +684,41 @@ namespace Premise.Application
             _logger.LogLayerInformation(_logPool, Module, Layer, "Business type removed from premise.");
         }
 
+        public async Task<decimal> AssignContractPremisesAsync(Guid contractId, IReadOnlyCollection<Guid> premiseIds, CancellationToken cancellationToken = default)
+        {
+            if (contractId == Guid.Empty || premiseIds.Count == 0 || premiseIds.Any(id => id == Guid.Empty))
+                throw new ArgumentException("Contract and premise ids are required.");
+            var ids = premiseIds.Distinct().ToList();
+            var premises = await _premiseRepository.GetTrackedByIdsAsync(ids, cancellationToken);
+            if (premises.Count != ids.Count) throw new KeyNotFoundException("One or more premises were not found.");
+            if (premises.Any(p => p.PremiseStatus != EPremiseStatus.Available))
+                throw new InvalidOperationException("Only available premises can be attached to a new contract.");
+            var totalBasePrice = premises.Sum(p => p.PremiseBasePrice);
+            if (totalBasePrice <= 0) throw new InvalidOperationException("Selected premises must have a base price greater than zero.");
+            foreach (var premise in premises) premise.SetPremiseStatus(EPremiseStatus.Pending);
+            await _rentedPremiseRepository.AddRangeAsync(ids.Select(id => new RentedPremiseModel(contractId, id)).ToList(), cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return totalBasePrice;
+        }
+
+        public async Task<IReadOnlyList<PremiseModel>> GetPremisesByContractIdAsync(Guid contractId, CancellationToken cancellationToken = default)
+        {
+            var links = await _rentedPremiseRepository.GetByContractIdAsync(contractId, cancellationToken);
+            return await _premiseRepository.GetByIdsAsync(links.Select(x => x.PremiseId), cancellationToken);
+        }
+
+        public async Task SetContractPremisesStatusAsync(Guid contractId, EPremiseStatus status, CancellationToken cancellationToken = default)
+        {
+            var links = await _rentedPremiseRepository.GetByContractIdAsync(contractId, cancellationToken);
+            if (links.Count == 0) return;
+            var premises = await _premiseRepository.GetTrackedByIdsAsync(links.Select(x => x.PremiseId), cancellationToken);
+            foreach (var premise in premises.Where(premise => premise.PremiseStatus is not (EPremiseStatus.Maintenance or EPremiseStatus.Deleted)))
+            {
+                premise.SetPremiseStatus(status);
+            }
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
         public async Task ReleaseContractPremisesAsync(
             Guid contractId,
             CancellationToken cancellationToken = default)
@@ -705,12 +741,7 @@ namespace Premise.Application
                 _logger.LogLayerWarning(_logPool, Module, Layer, $"No premises found to release for contract {contractId}.");
                 throw new InvalidOperationException($"No premises found to release for contract {contractId}.");
             }
-            premises =
-            [
-                .. premises.Where(premise => premise.PremiseStatus != EPremiseStatus.Maintenance
-                                             && premise.PremiseStatus != EPremiseStatus.Available
-                                             && premise.PremiseStatus != EPremiseStatus.Deleted)
-            ];
+            premises = [.. premises.Where(premise => premise.PremiseStatus != EPremiseStatus.Deleted)];
             foreach (var premise in premises)
                 premise.SetPremiseStatus(EPremiseStatus.Available);
         }

@@ -14,6 +14,7 @@ const PREMISE_STATUS_TABS = [
     {key: "available", label: "Còn trống"},
     {key: "rented", label: "Đang thuê"},
     {key: "reserved", label: "Đã đặt cọc"},
+    {key: "pending", label: "Chờ ký"},
 ] as const
 
 type PremiseStatusTab = (typeof PREMISE_STATUS_TABS)[number]["key"]
@@ -617,7 +618,7 @@ export function PublicHome({
                                             <div
                                                 className="mt-5 flex min-h-19 gap-5 border-y border-slate-100 py-4 text-sm">
                                                 <div><p className="text-xs text-slate-400">Diện tích</p><p
-                                                    className="mt-1 font-semibold text-slate-800">{formatArea(premise.area)}</p>
+                                                    className="mt-1 font-semibold text-slate-800">{formatArea(premise.area)}</p><p className="mt-1 text-xs font-semibold text-blue-700">Từ {Number(premise.basePrice).toLocaleString("vi-VN")} ₫/tháng</p>
                                                 </div>
                                                 <div><p className="text-xs text-slate-400">Vị trí</p><p
                                                     className="mt-1 font-semibold text-slate-800">Tầng {premise.floor} ·

@@ -11,6 +11,7 @@ namespace Premise.Presentation.Record.Premise
         int PremiseFloor,
         string PremiseArea,
         string? PremiseDescription,
+        decimal PremiseBasePrice,
         DateTime PremiseCreatedAt,
         DateTime PremiseUpdatedAt
     );

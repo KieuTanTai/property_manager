@@ -85,6 +85,7 @@ export const premiseStatusSurface: Record<PremiseStatus, string> = {
     available: "bg-emerald-50",
     rented: "bg-blue-50",
     reserved: "bg-amber-50",
+    pending: "bg-violet-50",
     maintenance: "bg-red-50",
 }
 
@@ -98,6 +99,7 @@ export function PremiseStatusBadge({status}: { status: PremiseStatus }) {
             label: "Đang thuê",
             cls: "bg-blue-100 text-blue-700 border border-blue-200",
         },
+        pending: {label: "Chờ ký hợp đồng", cls: "bg-violet-100 text-violet-700 border border-violet-200"},
         reserved: {
             label: "Đã đặt cọc",
             cls: "bg-amber-100 text-amber-700 border border-amber-200",

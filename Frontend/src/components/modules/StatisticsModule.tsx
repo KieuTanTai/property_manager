@@ -119,6 +119,8 @@ function toPremiseStatus(status: PremiseModel["premiseStatus"]): PremiseStatus {
             return "rented"
         case "Reserved":
             return "reserved"
+        case "Pending":
+            return "pending"
         case "Maintenance":
             return "maintenance"
     }
@@ -418,6 +420,7 @@ export function StatisticsModule() {
     const premiseStatusCounts: Record<PremiseStatus, number> = {
         rented: premises.filter((premise) => premise.premiseStatus === "Rented").length,
         available: premises.filter((premise) => premise.premiseStatus === "Available").length,
+        pending: premises.filter((premise) => premise.premiseStatus === "Pending").length,
         reserved: premises.filter((premise) => premise.premiseStatus === "Reserved").length,
         maintenance: premises.filter((premise) => premise.premiseStatus === "Maintenance").length,
     }
@@ -428,6 +431,7 @@ export function StatisticsModule() {
         {name: "Đang thuê", value: premiseStatusCounts.rented, color: "bg-blue-500"},
         {name: "Còn trống", value: premiseStatusCounts.available, color: "bg-emerald-500"},
         {name: "Đặt cọc", value: premiseStatusCounts.reserved, color: "bg-amber-500"},
+        {name: "Chờ ký", value: premiseStatusCounts.pending, color: "bg-violet-500"},
         {name: "Bảo trì", value: premiseStatusCounts.maintenance, color: "bg-red-500"},
     ]
     const premisesByLocation = [...premises.reduce((groups, premise) => {

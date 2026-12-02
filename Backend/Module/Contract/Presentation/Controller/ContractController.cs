@@ -64,7 +64,7 @@ namespace Contract.Presentation.Controller
                 var contract = new ContractModel(request.AccountId, request.Deposit,
                     request.RentalPrice, request.PremiseReturnDate);
                 var result = await _contractApplication.AddContractAsync(
-                    contract, request.RegulationIds, cancellationToken);
+                    contract, request.RegulationIds, request.PremiseIds, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Contract created: {result.ContractId}.");
                 return Ok(result);
