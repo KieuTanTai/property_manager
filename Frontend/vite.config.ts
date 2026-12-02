@@ -14,7 +14,7 @@ const keyPath = process.env.HTTPS_KEY_FILE
     : path.join(frontendDirectory, ".cert", "localhost-key.pem")
 
 const apiProxyTarget = process.env.GATEWAY_API_PROXY_TARGET || "https://localhost:7002"
-const chatbotApiProxyTarget = process.env.CHATBOT_API_PROXY_TARGET || "http://localhost:8000"
+const chatbotApiProxyTarget = process.env.CHATBOT_API_PROXY_TARGET || "http://localhost:8001"
 
 export default defineConfig(({mode, command}) => {
     const emitSourcemaps = mode === "development"

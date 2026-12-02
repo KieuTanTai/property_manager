@@ -1,0 +1,16 @@
+**
+!chatbot/
+!chatbot/**
+
+chatbot/.git
+chatbot/.venv
+chatbot/**/__pycache__
+chatbot/**/*.pyc
+chatbot/.pytest_cache
+chatbot/.mypy_cache
+chatbot/.ruff_cache
+chatbot/.env
+chatbot/storage
+chatbot/backend/metadata
+chatbot/docs/logs
+chatbot/db.sqlite3

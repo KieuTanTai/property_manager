@@ -9,13 +9,13 @@ namespace Identity.Infrastructure.Credentials
         IOptions<JwtOptions> options,
         ILogger<RsaSigningKeyRotationService> logger,
         ILogPool logPool)
-        : BackgroundService, IRsaSigningKeyProvider, IDisposable
+        : BackgroundService, IRsaSigningKeyProvider
     {
         private const string Module = "Identity";
 
         private const string Layer = "Infrastructure/Credentials";
 
-        private readonly List<RsaSigningKey> _keys = [];
+        private readonly HashSet<RsaSigningKey> _keys = [];
 
         private readonly ILogPool _logPool = logPool;
 
@@ -42,7 +42,7 @@ namespace Identity.Infrastructure.Credentials
             lock (_sync)
             {
                 RotateIfRequired(DateTimeOffset.UtcNow);
-                return _keys[^1];
+                return _keys.ElementAt(_keys.Count - 1);
             }
         }
 
@@ -75,7 +75,7 @@ namespace Identity.Infrastructure.Credentials
 
         private void RotateIfRequired(DateTimeOffset now)
         {
-            if (_keys.Count > 0 && now < _keys[^1].SigningEndsAt)
+            if (_keys.Count > 0 && now < _keys.ElementAt(_keys.Count - 1).SigningEndsAt)
             {
                 return;
             }

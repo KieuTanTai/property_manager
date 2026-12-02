@@ -6,6 +6,7 @@ import type {ContactInfoModel} from "@/types/contracts"
 import {Modal, PremiseStatusBadge, premiseStatusSurface, ProcessingForm} from "../modules/shared"
 import {PublicHomeProps} from "@/components/public/types.ts";
 import debounce from "lodash.debounce"
+import {MyAccountDialog} from "./MyAccountDialog"
 
 const PREMISE_STATUS_TABS = [
     {key: "all", label: "Tất cả"},
@@ -16,64 +17,68 @@ const PREMISE_STATUS_TABS = [
 
 type PremiseStatusTab = (typeof PREMISE_STATUS_TABS)[number]["key"]
 
-const GOOGLE_LOGIN_SESSION_KEY = "contact-google-login"
-const GOOGLE_LOGIN_SESSION_MS = 5 * 60 * 1000
-
-let googleIdentityScriptPromise: Promise<any> | null = null
-let googleIdentityInitialized = false
-let googleCredentialHandler: ((response: { credential?: string }) => void) | null = null
-
-function loadGoogleIdentity() {
-    const google = (window as any).google
-    if (google?.accounts?.id) return Promise.resolve(google)
-    if (!googleIdentityScriptPromise) {
-        googleIdentityScriptPromise = new Promise((resolve, reject) => {
-            const script = document.createElement("script")
-            script.src = "https://accounts.google.com/gsi/client"
-            script.async = true
-            script.defer = true
-            script.onload = () => resolve((window as any).google)
-            script.onerror = () => reject(new Error("Không tải được Google Identity Services."))
-            document.head.appendChild(script)
-        })
-    }
-    return googleIdentityScriptPromise
+const formatArea = (value: string) => value.replace(/m²?$/i, " m²")
+const parseArea = (value: string) => {
+    const match = value.replace(",", ".").match(/[0-9]+(?:\.[0-9]+)?/)
+    return match ? Number(match[0]) : null
 }
 
-const formatArea = (value: string) => value.replace(/m²?$/i, " m²")
-
-export function PublicHome({onManager}: PublicHomeProps) {
+export function PublicHome({onManager, onCustomerLogin, onCustomerRegister, onPremisesLoaded, session, onLogout, onPasswordChanged}: PublicHomeProps) {
     const [query, setQuery] = useState("")
+    const [areaRange, setAreaRange] = useState<[number, number] | null>(null)
+    const [isAreaFilterOpen, setIsAreaFilterOpen] = useState(false)
+    const areaFilterRef = useRef<HTMLDivElement>(null)
+    const [activeAreaThumb, setActiveAreaThumb] = useState<"min" | "max">("max")
     const [allPremises, setAllPremises] = useState<PublicPremise[]>([])
     const [premisesLoading, setPremisesLoading] = useState(true)
     const [premisesError, setPremisesError] = useState<string | null>(null)
     const [debouncedQuery, setDebouncedQuery] = useState("")
     const updateDebouncedQuery = useMemo(() => debounce(setDebouncedQuery, APP_SETTINGS.debounceDelayMs), [])
     useEffect(() => () => updateDebouncedQuery.cancel(), [updateDebouncedQuery])
+    useEffect(() => {
+        if (!isAreaFilterOpen) return
+        const closeOnOutside = (event: PointerEvent) => {
+            if (!areaFilterRef.current?.contains(event.target as Node)) setIsAreaFilterOpen(false)
+        }
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setIsAreaFilterOpen(false)
+        }
+        document.addEventListener("pointerdown", closeOnOutside)
+        document.addEventListener("keydown", closeOnEscape)
+        return () => {
+            document.removeEventListener("pointerdown", closeOnOutside)
+            document.removeEventListener("keydown", closeOnEscape)
+        }
+    }, [isAreaFilterOpen])
+    useEffect(() => {
+        const elements = [["about", aboutRef.current], ["spaces", spacesRef.current], ["contact", footerRef.current]] as const
+        if (typeof IntersectionObserver === "undefined") {
+            setRevealed({about: true, spaces: true, contact: true})
+            return
+        }
+        const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+            if (!entry.isIntersecting) return
+            const key = (entry.target as HTMLElement).dataset.reveal
+            if (key) setRevealed((current) => ({...current, [key]: true}))
+            observer.unobserve(entry.target)
+        }), {threshold: 0.08})
+        elements.forEach(([key, element]) => {
+            if (!element) return
+            element.dataset.reveal = key
+            observer.observe(element)
+        })
+        return () => observer.disconnect()
+    }, [])
     const [statusTab, setStatusTab] = useState<PremiseStatusTab>("all")
     const [page, setPage] = useState(1)
+    const [pageInput, setPageInput] = useState("1")
+    const [isEditingPage, setIsEditingPage] = useState(false)
+    const aboutRef = useRef<HTMLElement>(null)
+    const spacesRef = useRef<HTMLElement>(null)
+    const footerRef = useRef<HTMLElement>(null)
+    const [revealed, setRevealed] = useState<Record<string, boolean>>({})
     const [contactName, setContactName] = useState("")
     const [contactPhoneNumber, setContactPhoneNumber] = useState("")
-    const [contactSenderEmail, setContactSenderEmail] = useState(() => {
-        try {
-            const session = JSON.parse(sessionStorage.getItem(GOOGLE_LOGIN_SESSION_KEY) ?? "null")
-            return session?.expiresAt > Date.now() ? session.email as string : ""
-        } catch {
-            return ""
-        }
-    })
-    const [googleLoginExpiresAt, setGoogleLoginExpiresAt] = useState<number | null>(() => {
-        try {
-            const session = JSON.parse(sessionStorage.getItem(GOOGLE_LOGIN_SESSION_KEY) ?? "null")
-            return session?.expiresAt > Date.now() ? session.expiresAt as number : null
-        } catch {
-            return null
-        }
-    })
-
-    const [logout, setLogout] = useState(false)
-    const [googleIdentityReady, setGoogleIdentityReady] = useState(false)
-    const googleButtonRef = useRef<HTMLDivElement>(null)
     const [contactPremiseId, setContactPremiseId] = useState("")
     const [contactMessage, setContactMessage] = useState("")
     const [contactError, setContactError] = useState<string | null>(null)
@@ -83,14 +88,19 @@ export function PublicHome({onManager}: PublicHomeProps) {
     const [ownerContact, setOwnerContact] = useState<ContactInfoModel | null>(null)
     const [activeMediaIndex, setActiveMediaIndex] = useState(0)
     const [isImageFullscreen, setIsImageFullscreen] = useState(false)
+    const [isAccountOpen, setIsAccountOpen] = useState(false)
 
     useEffect(() => {
         let active = true
         const controller = new AbortController()
         void premiseApi.getPublicPremises(controller.signal).then((premises) => {
-            if (active) setAllPremises(premises)
+            if (active) {
+                setAllPremises(premises)
+                onPremisesLoaded(premises)
+            }
         }).catch((cause) => {
             if (active && !controller.signal.aborted) {
+                onPremisesLoaded(null)
                 setPremisesError(cause instanceof Error ? cause.message : "Không tải được danh sách mặt bằng.")
             }
         }).finally(() => {
@@ -100,77 +110,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
             active = false
             controller.abort()
         }
-    }, [])
-    useEffect(() => {
-        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
-        if (!clientId) return
-        let isCurrent = true
-        const handleGoogleCredential = (response: { credential?: string }) => {
-            try {
-                const payload = response.credential?.split(".")[1]
-                if (!payload) throw new Error("Google không trả về email.")
-                const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))
-                if (!claims.email || !claims.email_verified || !claims.email.toLowerCase().endsWith("@gmail.com")) {
-                    throw new Error("Vui lòng đăng nhập bằng tài khoản Gmail đã xác minh.")
-                }
-                setContactSenderEmail(claims.email)
-                const expiresAt = Date.now() + GOOGLE_LOGIN_SESSION_MS
-                sessionStorage.setItem(GOOGLE_LOGIN_SESSION_KEY, JSON.stringify({email: claims.email, expiresAt}))
-                setGoogleLoginExpiresAt(expiresAt)
-                setContactError(null)
-            } catch (cause) {
-                setContactError(cause instanceof Error ? cause.message : "Không đọc được email Google.")
-            }
-        }
-        googleCredentialHandler = handleGoogleCredential
-        void loadGoogleIdentity().then((google) => {
-            if (!isCurrent || !google?.accounts?.id) return
-            if (!googleIdentityInitialized) {
-                google.accounts.id.initialize({
-                    client_id: clientId,
-                    callback: (response: { credential?: string }) => googleCredentialHandler?.(response),
-                })
-                googleIdentityInitialized = true
-            }
-            if (googleButtonRef.current) {
-                googleButtonRef.current.replaceChildren()
-                google.accounts.id.renderButton(googleButtonRef.current, {
-                    type: "standard",
-                    theme: "outline",
-                    size: "large",
-                    text: "signin_with",
-                    shape: "rectangular",
-                    width: 360,
-                })
-            }
-            setGoogleIdentityReady(true)
-        }).catch((cause) => {
-            if (isCurrent) setContactError(cause instanceof Error ? cause.message : "Không tải được đăng nhập Google.")
-        })
-        return () => {
-            isCurrent = false
-            if (googleCredentialHandler === handleGoogleCredential) googleCredentialHandler = null
-        }
-    }, [])
-
-    useEffect(() => {
-        if (!contactSenderEmail || !googleLoginExpiresAt) return
-        const remaining = googleLoginExpiresAt - Date.now()
-        if (remaining <= 0) {
-            sessionStorage.removeItem(GOOGLE_LOGIN_SESSION_KEY)
-            setContactSenderEmail("")
-            setGoogleLoginExpiresAt(null)
-            return
-        }
-        const timeout = window.setTimeout(() => {
-            sessionStorage.removeItem(GOOGLE_LOGIN_SESSION_KEY)
-            setContactSenderEmail("")
-            setGoogleLoginExpiresAt(null)
-            setContactError("Phiên đăng nhập Google đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.")
-        }, remaining)
-        return () => window.clearTimeout(timeout)
-    }, [contactSenderEmail, googleLoginExpiresAt])
-
+    }, [onPremisesLoaded])
     useEffect(() => {
         let isCurrent = true
         void contractApi.contactInfos().then((contacts) => {
@@ -210,6 +150,18 @@ export function PublicHome({onManager}: PublicHomeProps) {
         () => allPremises.filter((premise) => premise.status === "available"),
         [allPremises],
     )
+    const areaBounds = useMemo(() => {
+        const areas = allPremises.map((premise) => parseArea(premise.area)).filter((area): area is number => area !== null)
+        if (areas.length === 0) return {min: 0, max: 1}
+        const min = Math.floor(Math.min(...areas))
+        const max = Math.ceil(Math.max(...areas))
+        return {min, max: max > min ? max : min + 1}
+    }, [allPremises])
+    const selectedMinArea = areaRange?.[0] ?? areaBounds.min
+    const selectedMaxArea = areaRange?.[1] ?? areaBounds.max
+    const areaSpan = areaBounds.max - areaBounds.min
+    const selectedMinPercent = areaSpan > 0 ? ((selectedMinArea - areaBounds.min) / areaSpan) * 100 : 0
+    const selectedMaxPercent = areaSpan > 0 ? ((selectedMaxArea - areaBounds.min) / areaSpan) * 100 : 100
     const heroPremise = availablePremises[0] ?? allPremises[0] ?? null
     const heroMedia = heroPremise?.media ?? []
     const selectedPremiseMedia = selectedPremise
@@ -217,13 +169,23 @@ export function PublicHome({onManager}: PublicHomeProps) {
         : []
     const searchedPremises = allPremises.filter((premise) => {
         const searchText = `${premise.name} ${premise.location} ${premise.description}`.toLowerCase()
+        const area = parseArea(premise.area)
         return searchText.includes(debouncedQuery.trim().toLowerCase())
+            && (areaRange === null || (area !== null && area >= selectedMinArea && area <= selectedMaxArea))
     })
     const visiblePremises = statusTab === "all"
         ? searchedPremises
         : searchedPremises.filter((premise) => premise.status === statusTab)
     const pageCount = Math.max(1, Math.ceil(visiblePremises.length / APP_SETTINGS.pagination.defaultPageSize))
     const currentPage = Math.min(page, pageCount)
+    useEffect(() => setPageInput(String(currentPage)), [currentPage])
+    const commitPageInput = () => {
+        const parsed = Number.parseInt(pageInput, 10)
+        const next = Number.isFinite(parsed) ? Math.max(1, Math.min(pageCount, parsed)) : currentPage
+        setPage(next)
+        setPageInput(String(next))
+        setIsEditingPage(false)
+    }
     const pagedPremises = visiblePremises.slice(
         (currentPage - 1) * APP_SETTINGS.pagination.defaultPageSize,
         currentPage * APP_SETTINGS.pagination.defaultPageSize,
@@ -239,11 +201,8 @@ export function PublicHome({onManager}: PublicHomeProps) {
 
     const sendInquiry = async (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
-        if (!contactSenderEmail || !googleLoginExpiresAt || googleLoginExpiresAt <= Date.now()) {
-            sessionStorage.removeItem(GOOGLE_LOGIN_SESSION_KEY)
-            setContactSenderEmail("")
-            setGoogleLoginExpiresAt(null)
-            setContactError("Phiên đăng nhập Google đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.")
+        if (!session) {
+            setContactError("Vui lòng đăng nhập tài khoản khách hàng để gửi yêu cầu tư vấn.")
             return
         }
         setContactError(null)
@@ -254,7 +213,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
             const result = await contractApi.sendConsultationRequest({
                 name: contactName,
                 phone: contactPhoneNumber,
-                senderEmail: contactSenderEmail,
+                senderEmail: session.email,
                 premiseName: premise?.name ?? null,
                 message: contactMessage,
             })
@@ -279,13 +238,6 @@ export function PublicHome({onManager}: PublicHomeProps) {
         }, 0)
     }
 
-    const logoutGoogle = () => {
-        setLogout(true)
-        sessionStorage.removeItem(GOOGLE_LOGIN_SESSION_KEY)
-        setContactSenderEmail("")
-        setGoogleLoginExpiresAt(null)
-    }
-
     return (
         <div className="min-h-screen bg-[#f7f8fa] text-slate-900">
             <header className="sticky top-0 z-40 border-b border-white/10 bg-[#111b2e]/95 text-white backdrop-blur">
@@ -299,14 +251,21 @@ export function PublicHome({onManager}: PublicHomeProps) {
             </span>
                     </a>
                     <nav className="hidden items-center gap-8 text-sm text-slate-300 md:flex">
-                        <a href="#spaces" className="transition hover:text-white">Mặt bằng</a>
                         <a href="#about" className="transition hover:text-white">Giới thiệu</a>
+                        <a href="#spaces" className="transition hover:text-white">Mặt bằng</a>
                         <a href="#contact" className="transition hover:text-white">Liên hệ</a>
                     </nav>
                     <div className="flex items-center gap-2">
-                        <button onClick={onManager}
-                                className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace
-                        </button>
+                        {session && <>
+                            <button type="button" onClick={() => setIsAccountOpen(true)} aria-label="Tài khoản của tôi" title="Tài khoản của tôi" className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-sm font-bold text-white ring-offset-2 hover:ring-2 hover:ring-blue-300">{session.email.charAt(0).toUpperCase()}</button>
+                            <button type="button" onClick={onLogout} className="rounded-lg border border-white/20 px-3 py-2 text-xs text-white hover:bg-white/10">Thoát</button>
+                        </>}
+                        {!session && <>
+                            <button type="button" onClick={onCustomerLogin} className="rounded-xl border border-white/20 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">Đăng nhập</button>
+                            <button type="button" onClick={onCustomerRegister} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">Đăng ký</button>
+                        </>}
+                        {session?.roleCodes.some((role) => role !== "Customer") && <button type="button" onClick={onManager} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace</button>}
+                        <a href="/manager/" onClick={(event) => {event.preventDefault(); onManager()}} className="hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:inline-flex">Quản lý</a>
                     </div>
                 </div>
             </header>
@@ -370,8 +329,23 @@ export function PublicHome({onManager}: PublicHomeProps) {
                     </div>
                 </section>
 
-                <section id="spaces" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-24">
-                    <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+                <section ref={aboutRef} id="about" className={`scroll-mt-24 border-y border-slate-100 bg-white scroll-reveal ${revealed.about ? "is-visible" : ""}`}>
+                    <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 md:items-center lg:px-8 lg:py-20">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">ManagerSpace</p>
+                            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Tìm nơi kinh doanh phù hợp, bắt đầu thuận lợi.</h2>
+                            <p className="mt-5 text-sm leading-7 text-slate-600">Ban quản lý hỗ trợ khách thuê tìm hiểu mặt bằng, sắp xếp lịch tham quan và trao đổi các điều khoản hợp đồng. Tài khoản khách thuê sẽ được cấp trực tiếp sau khi hợp đồng được ký.</p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {["Thông tin mặt bằng rõ ràng", "Hỗ trợ sắp xếp lịch xem", "Trao đổi trực tiếp với quản lý", "Hợp đồng và tài khoản minh bạch"].map((item, index) => (
+                                <div key={item} className="rounded-2xl border border-slate-100 bg-[#f8fafc] p-5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-sm font-semibold text-blue-700">0{index + 1}</span><p className="mt-4 text-sm font-semibold text-slate-800">{item}</p></div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                <section ref={spacesRef} id="spaces" className={`mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-24 scroll-reveal ${revealed.spaces ? "is-visible" : ""}`}>
+                    <div className="flex flex-col gap-6">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Danh sách mặt
                                 bằng</p>
@@ -380,88 +354,61 @@ export function PublicHome({onManager}: PublicHomeProps) {
                             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">Thông tin cơ bản để bạn chọn
                                 nơi phù hợp. Gọi hoặc gửi yêu cầu để xác nhận tình trạng và lịch xem thực tế.</p>
                         </div>
-                        <label className="block w-full sm:max-w-xs">
-                            <span className="sr-only">Tìm mặt bằng</span>
-                            <span className="relative block">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><span
-                    className="material-symbols-outlined" aria-hidden="true">search</span></span>
-                <input value={query} onChange={(event) => {
-                    const value = event.target.value
-                    setQuery(value)
-                    updateDebouncedQuery(value)
-                    setPage(1)
-                }}
-                       placeholder="Tìm theo tên, địa chỉ..."
-                       className="w-full rounded-xl border bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"/>
-              </span>
-                        </label>
+
                     </div>
 
-                    <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-                        <div className="mt-8 flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
-                            {PREMISE_STATUS_TABS.map((tab) => {
-                                const count = tab.key === "all"
-                                    ? searchedPremises.length
-                                    : searchedPremises.filter((premise) => premise.status === tab.key).length
-                                return (
-                                    <button
-                                        type="button"
-                                        key={tab.key}
-                                        onClick={() => {
-                                            setStatusTab(tab.key)
-                                            setPage(1)
-                                        }}
-                                        className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                                            statusTab === tab.key
-                                                ? "bg-white text-slate-950 shadow-sm"
-                                                : "text-slate-500 hover:text-slate-800"
-                                        }`}
-                                    >
-                                        {tab.label}
-                                        <span className="ml-1.5 text-slate-400">{count}</span>
+                    <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                            <label className="relative min-w-52 flex-1 sm:max-w-xs">
+                                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><span className="material-symbols-outlined text-[20px]" aria-hidden="true">search</span></span>
+                                <input value={query} onChange={(event) => {
+                                    const value = event.target.value
+                                    setQuery(value)
+                                    updateDebouncedQuery(value)
+                                    setPage(1)
+                                }} placeholder="Tìm tên hoặc địa chỉ..." aria-label="Tìm mặt bằng theo tên hoặc địa chỉ"
+                                       className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none transition duration-300 placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"/>
+                            </label>
+                            <div ref={areaFilterRef} className="relative">
+                                <button type="button" aria-expanded={isAreaFilterOpen} aria-haspopup="dialog" onClick={() => setIsAreaFilterOpen((open) => !open)}
+                                        className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${areaRange ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
+                                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+                                    Diện tích
+                                    {areaRange && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs">{selectedMinArea}–{selectedMaxArea} m²</span>}
+                                    <span className="material-symbols-outlined text-base" aria-hidden="true">{isAreaFilterOpen ? "keyboard_arrow_up" : "keyboard_arrow_down"}</span>
+                                </button>
+                                {isAreaFilterOpen && <div role="dialog" aria-label="Lọc theo diện tích" className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/10 ui-switch-enter">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div><p className="text-sm font-semibold text-slate-900">Khoảng diện tích</p><p className="mt-1 text-xs text-slate-500">Kéo hai đầu để chọn khoảng phù hợp.</p></div>
+                                        <button type="button" aria-label="Đóng bộ lọc diện tích" onClick={() => setIsAreaFilterOpen(false)} className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
+                                    </div>
+                                    <p className="mt-4 text-sm font-semibold text-blue-700">{premisesLoading ? "Đang tải..." : `${selectedMinArea}–${selectedMaxArea} m²`}</p>
+                                    <div className={`relative mt-2 flex h-11 items-center px-2 ${premisesLoading || allPremises.length === 0 ? "opacity-50" : ""}`}>
+                                        <div className="absolute left-2 right-2 h-1.5 rounded-full bg-slate-200"><div className="absolute inset-y-0 rounded-full bg-blue-600" style={{left: `${selectedMinPercent}%`, right: `${100 - selectedMaxPercent}%`}}/></div>
+                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1" value={selectedMinArea} aria-label="Diện tích tối thiểu" aria-valuetext={`${selectedMinArea} mét vuông`} disabled={premisesLoading || allPremises.length === 0} onPointerDown={() => setActiveAreaThumb("min")} onFocus={() => setActiveAreaThumb("min")} onChange={(event) => {const value = Math.min(Number(event.target.value), selectedMaxArea); setAreaRange([value, selectedMaxArea]); setPage(1)}} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2" style={{zIndex: activeAreaThumb === "min" ? 30 : 20}}/>
+                                        <input type="range" min={areaBounds.min} max={areaBounds.max} step="0.1" value={selectedMaxArea} aria-label="Diện tích tối đa" aria-valuetext={`${selectedMaxArea} mét vuông`} disabled={premisesLoading || allPremises.length === 0} onPointerDown={() => setActiveAreaThumb("max")} onFocus={() => setActiveAreaThumb("max")} onChange={(event) => {const value = Math.max(Number(event.target.value), selectedMinArea); setAreaRange([selectedMinArea, value]); setPage(1)}} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2" style={{zIndex: activeAreaThumb === "max" ? 30 : 20}}/>
+                                    </div>
+                                    <div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => {setAreaRange(null); setPage(1)}} className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Đặt lại</button><button type="button" onClick={() => setIsAreaFilterOpen(false)} className="rounded-lg bg-[#111b2e] px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Áp dụng</button></div>
+                                </div>}
+                            </div>
+                            <div className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Lọc mặt bằng theo trạng thái">
+                                {PREMISE_STATUS_TABS.map((tab) => {
+                                    const count = tab.key === "all" ? searchedPremises.length : searchedPremises.filter((premise) => premise.status === tab.key).length
+                                    return <button type="button" key={tab.key} aria-pressed={statusTab === tab.key} onClick={() => {setStatusTab(tab.key); setPage(1)}} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${statusTab === tab.key ? "bg-[#111b2e] text-white shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>
+                                        {tab.label}<span className={`min-w-5 rounded-full px-1 text-center text-[10px] ${statusTab === tab.key ? "bg-white/15 text-white" : "bg-white text-slate-500"}`}>{count}</span>
                                     </button>
-                                )
-                            })}
+                                })}
+                            </div>
                         </div>
 
-                        {pageCount > 1 && (
-                            <nav className="mt-8 flex items-center justify-center gap-1.5"
-                                 aria-label="Phân trang mặt bằng">
-                                <button
-                                    type="button"
-                                    onClick={() => setPage(currentPage - 1)}
-                                    disabled={currentPage === 1}
-                                    aria-label="Trang trước"
-                                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                    ‹
-                                </button>
-                                {Array.from({length: pageCount}, (_, index) => index + 1).map((pageNumber) => (
-                                    <button
-                                        type="button"
-                                        key={pageNumber}
-                                        onClick={() => setPage(pageNumber)}
-                                        aria-current={pageNumber === currentPage ? "page" : undefined}
-                                        className={`h-9 min-w-9 rounded-lg px-3 text-sm font-medium transition ${
-                                            pageNumber === currentPage
-                                                ? "bg-blue-600 text-white"
-                                                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                                        }`}
-                                    >
-                                        {pageNumber}
-                                    </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    onClick={() => setPage(currentPage + 1)}
-                                    disabled={currentPage === pageCount}
-                                    aria-label="Trang sau"
-                                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                    ›
-                                </button>
-                            </nav>
-                        )}
+                        {pageCount > 1 && <nav className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-slate-50 p-1" aria-label="Phân trang mặt bằng">
+                            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"><span className="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                            <span className="flex min-w-16 items-center justify-center gap-1 text-sm text-slate-500" aria-live="polite">
+                                {isEditingPage ? <input type="number" min={1} max={pageCount} step={1} autoFocus aria-label="Chuyển đến trang" value={pageInput} onChange={(event) => setPageInput(event.target.value)} onBlur={commitPageInput} onKeyDown={(event) => {if (event.key === "Enter") commitPageInput(); if (event.key === "Escape") {setPageInput(String(currentPage)); setIsEditingPage(false)}}} className="w-12 rounded-lg border border-blue-300 px-1 py-1 text-center font-semibold text-blue-700 outline-none focus:ring-2 focus:ring-blue-200"/> : <button type="button" aria-label={`Trang hiện tại ${currentPage}, bấm để nhập số trang`} onClick={() => {setPageInput(String(currentPage)); setIsEditingPage(true)}} className="rounded-lg px-2 py-1 font-semibold text-blue-700 transition duration-300 hover:bg-blue-50">{currentPage}</button>}
+                                <span>/</span>{pageCount}
+                            </span>
+                            <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Trang sau" className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition duration-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"><span className="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                        </nav>}
                     </div>
 
                     {premisesLoading ? (
@@ -476,7 +423,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
                             </button>
                         </div>
                     ) : visiblePremises.length ? (
-                        <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                        <div key={`${statusTab}-${currentPage}`} className="ui-switch-enter mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                             {pagedPremises.map((premise) => {
                                 const media = premise.media
                                 const canRequestConsultation = premise.status === "available"
@@ -485,7 +432,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                         type="button"
                                         key={premise.id}
                                         onClick={() => openPremise(premise)}
-                                        className={`group flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 ${premiseStatusSurface[premise.status]} text-left shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20`}
+                                        className={`group flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 ${premiseStatusSurface[premise.status]} text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-2xl hover:shadow-slate-900/10 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25`}
                                     >
                                         <div
                                             className="relative aspect-16/10 w-full shrink-0 overflow-hidden bg-slate-100">
@@ -525,11 +472,11 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                             </div>
                                             <p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">{premise.description}</p>
                                             <span
-                                                className={`mt-auto flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold bg-white text-slate-800 transition ${
-                                                    canRequestConsultation ? "group-hover:bg-blue-50 group-hover:text-blue-700" : ""
+                                                className={`mt-auto flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition duration-200 ${
+                                                    canRequestConsultation ? "bg-linear-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 group-hover:shadow-md group-hover:shadow-blue-600/25" : "bg-white text-slate-700 ring-1 ring-slate-200 group-hover:bg-slate-50"
                                                 }`}>
                                                 {canRequestConsultation ? "Xem chi tiết và liên hệ" : "Xem chi tiết mặt bằng"}
-                                                <span className="material-symbols-outlined text-base"
+                                                <span className="material-symbols-outlined text-base transition-transform duration-200 group-hover:translate-x-0.5"
                                                       aria-hidden="true">
                                                     open_in_new
                                                 </span>
@@ -548,35 +495,16 @@ export function PublicHome({onManager}: PublicHomeProps) {
                         liên hệ ban quản lý để xác nhận.</p>
                 </section>
 
-                <section id="about" className="border-y border-slate-100 bg-white scroll-mt-24">
-                    <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-2 md:items-center lg:px-8">
-                        <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">ManagerSpace</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Tìm nơi kinh doanh
-                                phù hợp, bắt đầu thuận lợi.</h2>
-                            <p className="mt-5 text-sm leading-7 text-slate-600">Ban quản lý hỗ trợ khách thuê tìm hiểu
-                                mặt bằng, sắp xếp lịch tham quan và trao đổi các điều khoản hợp đồng. Tài khoản khách
-                                thuê sẽ được cấp trực tiếp sau khi hợp đồng được ký.</p>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {["Thông tin mặt bằng rõ ràng", "Hỗ trợ sắp xếp lịch xem", "Trao đổi trực tiếp với quản lý", "Hợp đồng và tài khoản minh bạch"].map((item, index) => (
-                                <div key={item} className="rounded-2xl border border-slate-100 bg-[#f8fafc] p-5"><span
-                                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-sm font-semibold text-blue-700">0{index + 1}</span>
-                                    <p className="mt-4 text-sm font-semibold text-slate-800">{item}</p></div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
+            </main>
 
-                <section id="contact" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-24">
-                    <div
-                        className="grid gap-10 rounded-4xl bg-[#111b2e] p-6 text-white sm:p-10 lg:grid-cols-[0.9fr_1.1fr] lg:p-14">
+            <footer ref={footerRef} id="contact" className={`relative isolate scroll-mt-24 overflow-hidden bg-[#0b1220] text-white scroll-reveal ${revealed.contact ? "is-visible" : ""}`}>
+                <div className="pointer-events-none absolute -right-40 -top-40 -z-10 size-96 rounded-full bg-blue-500/10 blur-3xl"/>
+                <div className="mx-auto max-w-7xl px-5 py-16 sm:py-20 lg:px-8 lg:py-24">
+                    <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Liên hệ</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-tight">Cùng tìm mặt bằng cho kế hoạch
-                                của bạn.</h2>
-                            <p className="mt-4 text-sm leading-7 text-slate-300">Để lại thông tin quan tâm, hoặc liên hệ
-                                trực tiếp với ban quản lý để được tư vấn.</p>
+                            <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/15 bg-blue-300/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-blue-200"><span className="material-symbols-outlined text-base" aria-hidden="true">support_agent</span>Liên hệ</p>
+                            <h2 className="mt-5 max-w-lg text-3xl font-semibold tracking-tight sm:text-4xl">Cùng tìm mặt bằng cho kế hoạch của bạn.</h2>
+                            <p className="mt-4 max-w-lg text-sm leading-7 text-slate-300">Gửi nhu cầu cho ban quản lý hoặc liên hệ trực tiếp để được tư vấn và sắp xếp lịch tham quan.</p>
                             <div className="mt-8 space-y-3 text-sm">
                                 {contactPhone && zaloContactUrl &&
                                     <a className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 text-slate-200 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
@@ -620,45 +548,43 @@ export function PublicHome({onManager}: PublicHomeProps) {
                             </div>
                         </div>
                         <ProcessingForm processing={contactSending} onSubmit={sendInquiry}
-                                        className="rounded-2xl bg-white p-5 text-slate-900 sm:p-7">
-                            <h3 className="text-lg font-semibold">Yêu cầu tư vấn</h3>
-                            <p className="mt-1 text-sm text-slate-500">Thông tin sẽ được gửi đến ban quản lý qua
-                                email.</p>
-                            <div ref={googleButtonRef}
-                                 className={contactSenderEmail ? "hidden" : "flex mt-4 justify-center"}/>
-                            {contactSenderEmail && <div className="flex justify-between">
-                                <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium border-2 border-gradient-success text-emerald-800">Đăng
-                                    nhập thành công! Phiên kết thúc sau 5 phút.</p>
-                                <button onClick={logoutGoogle}
-                                        className="mt-4 rounded-xl border-gradient-error bg-red-500 px-4 py-3 text-sm font-medium text-white">Đăng
-                                    xuất
+                                        className="min-w-0 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl shadow-black/20 sm:p-8">
+                            <div>
+                                <h3 className="text-xl font-semibold">Gửi yêu cầu tư vấn</h3>
+                                <p className="mt-2 text-sm text-slate-500">Thông tin sẽ được gửi trực tiếp đến ban quản lý.</p>
+                            </div>
+                            {!session ? <div className="flex flex-col gap-3 rounded-2xl my-2 border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-start gap-3 text-sm text-blue-950">
+                                    <span className="material-symbols-outlined mt-0.5 text-blue-600" aria-hidden="true">lock</span>
+                                    <p><strong className="font-semibold">Cần đăng nhập để gửi yêu cầu.</strong><br/><span className="text-blue-800">Đăng nhập tài khoản khách hàng để điền và gửi form này.</span></p>
+                                </div>
+                                <button type="button" onClick={() => {setContactError(null); onCustomerLogin()}}
+                                        className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20">
+                                    Đăng nhập <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                                 </button>
-                            </div>}
-                            {contactSenderEmail &&
-                                <p className="mt-2 text-xs font-bold italic text-yellow-500">Email này chỉ được dùng để
-                                    gửi yêu cầu và trả lời thư.</p>}
-                            {!googleIdentityReady &&
-                                <p className="mt-2 text-xs text-slate-400">Đăng nhập Google chưa khả dụng. Kiểm tra
-                                    google id và kết nối mạng.</p>}
-                            <fieldset disabled={!contactSenderEmail || contactSending}
-                                      className="mt-5 grid gap-4 disabled:opacity-50 sm:grid-cols-2">
+                            </div> : <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                                <span className="material-symbols-outlined text-base" aria-hidden="true">verified_user</span>
+                                Đang gửi yêu cầu với tài khoản <strong className="font-semibold">{session.email}</strong>
+                            </p>}
+                            <fieldset disabled={!session || contactSending}
+                                      className="grid gap-4 disabled:opacity-55 sm:grid-cols-2">
                                 <label className="block"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Họ tên</span><input
                                     required value={contactName}
                                     onChange={(event) => setContactName(event.target.value)}
-                                    className="w-full rounded-xl border px-3.5 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                                     placeholder="Tên của bạn"/></label>
                                 <label className="block"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Số điện thoại</span><input
                                     required type="tel" value={contactPhoneNumber}
                                     onChange={(event) => setContactPhoneNumber(event.target.value)}
-                                    className="w-full rounded-xl border px-3.5 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                                     placeholder="09xx xxx xxx"/></label>
                                 <label className="block sm:col-span-2"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Mặt bằng quan tâm</span><select
                                     value={contactPremiseId}
                                     onChange={(event) => setContactPremiseId(event.target.value)}
-                                    className="w-full rounded-xl border bg-white px-3.5 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
                                     <option value="">Chưa chọn</option>
                                     {availablePremises.map((premise) => <option key={premise.id}
                                                                                 value={premise.id}>{premise.name} · {premise.area} ·
@@ -667,30 +593,24 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Nội dung cần tư vấn</span><textarea
                                     rows={3} value={contactMessage}
                                     onChange={(event) => setContactMessage(event.target.value)}
-                                    className="w-full resize-y rounded-xl border px-3.5 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                                     placeholder="Thời gian muốn tham quan, mô hình kinh doanh..."/></label>
                             </fieldset>
                             {contactError && <p role="alert"
-                                                className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 border-2 border-gradient-error text-amber-800">{contactError}</p>}
+                                                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">{contactError}</p>}
                             {contactSuccess && <p role="status"
-                                                  className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-xs leading-5 border-2 border-gradient-success text-emerald-800">{contactSuccess}</p>}
-                            <button type="submit" disabled={!contactSenderEmail || contactSending}
-                                    className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-                                {contactSending ? "Đang gửi yêu cầu..." : "Gửi yêu cầu tư vấn"}
+                                                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{contactSuccess}</p>}
+                            <button type="submit" disabled={!session || contactSending}
+                                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:from-blue-500 hover:to-indigo-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-45">
+                                {contactSending ? "Đang gửi yêu cầu..." : <>Gửi yêu cầu tư vấn <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></>}
                             </button>
                         </ProcessingForm>
                     </div>
-                </section>
-            </main>
-
-            <footer className="border-t border-slate-200 bg-white">
-                <div
-                    className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-                    <span>© {new Date().getFullYear()} ManagerSpace · Thông tin mặt bằng</span>
-                    <button onClick={onManager}
-                            className="inline-flex items-center gap-1 text-left font-medium text-slate-600 hover:text-blue-700">Dành
-                        cho ban quản lý <span className="material-symbols-outlined text-base"
-                                              aria-hidden="true">arrow_forward</span></button>
+                    <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+                        <span>© {new Date().getFullYear()} ManagerSpace · Thông tin mặt bằng</span>
+                        <a href="/manager/" onClick={(event) => {event.preventDefault(); onManager()}}
+                           className="inline-flex items-center gap-2 font-medium text-slate-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"><span>Dành cho ban quản lý</span><span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>
+                    </div>
                 </div>
             </footer>
 
@@ -733,17 +653,17 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                             type="button"
                                             aria-label="Ảnh trước"
                                             onClick={() => setActiveMediaIndex((index) => (index - 1 + selectedPremiseMedia.length) % selectedPremiseMedia.length)}
-                                            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/70 text-2xl leading-none text-white hover:bg-slate-950"
+                                            className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300/30"
                                         >
-                                            ‹
+                                            <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                                         </button>
                                         <button
                                             type="button"
                                             aria-label="Ảnh tiếp theo"
                                             onClick={() => setActiveMediaIndex((index) => (index + 1) % selectedPremiseMedia.length)}
-                                            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/70 text-2xl leading-none text-white hover:bg-slate-950"
+                                            className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300/30"
                                         >
-                                            ›
+                                            <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                                         </button>
                                         <span
                                             className="absolute bottom-3 right-3 rounded-full bg-slate-950/70 px-2.5 py-1 text-xs font-semibold text-white">
@@ -760,8 +680,9 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                             type="button"
                                             onClick={() => setActiveMediaIndex(index)}
                                             aria-label={`Xem ảnh ${index + 1}`}
-                                            className={`h-1.5 rounded-full transition-all ${index === activeMediaIndex ? "w-6 bg-blue-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}
-                                        />
+                                            aria-current={index === activeMediaIndex ? "true" : undefined}
+                                            className="grid h-8 w-8 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                        ><span className={`h-1.5 rounded-full transition-all ${index === activeMediaIndex ? "w-6 bg-blue-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}/></button>
                                     ))}
                                 </div>
                             )}
@@ -829,8 +750,8 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                 <p className="text-sm leading-6 text-slate-700">Mặt bằng đang còn trống và có thể tiếp
                                     nhận yêu cầu tư vấn.</p>
                                 <button type="button" onClick={requestPremiseConsultation}
-                                        className="mt-4 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700">
-                                    Yêu cầu tư vấn
+                                        className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25">
+                                    Yêu cầu tư vấn <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                                 </button>
                             </div> : <div className="rounded-2xl border border-slate-100 bg-slate-50 p-6 lg:col-span-2">
                                 <h3 className="text-lg font-semibold text-slate-900">Mặt bằng hiện không nhận tư
@@ -843,7 +764,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                 </p>
                                 <div className="flex justify-end">
                                     <button type="button" onClick={() => setSelectedPremise(null)}
-                                            className="mt-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100">
+                                            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20">
                                         Đóng
                                     </button>
                                 </div>
@@ -856,14 +777,14 @@ export function PublicHome({onManager}: PublicHomeProps) {
                     role="dialog"
                     aria-modal="true"
                     aria-label={`Ảnh ${activeMediaIndex + 1} của mặt bằng ${selectedPremise.name}`}
-                    className="fixed inset-0 z-[60] flex items-center justify-center bg-black/95 p-4"
+                    className="fixed inset-0 z-60 flex items-center justify-center bg-black/95 p-4"
                     onClick={() => setIsImageFullscreen(false)}
                 >
                     <button
                         type="button"
                         aria-label="Đóng ảnh toàn màn hình"
                         onClick={() => setIsImageFullscreen(false)}
-                        className="absolute right-5 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-3xl leading-none text-white hover:bg-white/20"
+                        className="absolute right-5 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-2xl leading-none text-white shadow-lg backdrop-blur-md transition hover:rotate-90 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25"
                     >
                         &times;
                     </button>
@@ -882,9 +803,9 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                     event.stopPropagation()
                                     setActiveMediaIndex((index) => (index - 1 + selectedPremiseMedia.length) % selectedPremiseMedia.length)
                                 }}
-                                className="absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-3xl text-white hover:bg-white/20"
+                                className="absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25"
                             >
-                                ‹
+                                <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                             </button>
                             <button
                                 type="button"
@@ -893,9 +814,9 @@ export function PublicHome({onManager}: PublicHomeProps) {
                                     event.stopPropagation()
                                     setActiveMediaIndex((index) => (index + 1) % selectedPremiseMedia.length)
                                 }}
-                                className="absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-3xl text-white hover:bg-white/20"
+                                className="absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25"
                             >
-                                ›
+                                <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                             </button>
                             <span
                                 className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-sm text-white">
@@ -905,6 +826,7 @@ export function PublicHome({onManager}: PublicHomeProps) {
                     )}
                 </div>
             )}
+            {isAccountOpen && session && <MyAccountDialog session={session} onClose={() => setIsAccountOpen(false)} onPasswordChanged={onPasswordChanged}/>}
         </div>
     )
 }

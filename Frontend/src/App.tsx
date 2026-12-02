@@ -1,8 +1,10 @@
-import {lazy, Suspense, useEffect, useRef, useState} from "react"
+import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react"
 import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
 import {PublicHome} from "./components/public/PublicHome"
 import {ConsultationChatWidget} from "./components/public/ConsultationChatWidget"
+import type {PublicPremise} from "@/api/premise"
+import type {UserSession} from "@/types/session"
 
 const ManagerWorkspace = lazy(() => import("./components/modules/ManagerWorkspace").then(({ManagerWorkspace}) => ({default: ManagerWorkspace})))
 
@@ -11,15 +13,18 @@ const SESSION_KEY = "managerspace.session"
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const SESSION_CHECK_INTERVAL_MS = 15 * 1000
 
-type ManagerSession = {
-    accountId: string
-    email: string
-    accessToken: string
-    hasPassword: boolean
-    roleCodes: string[]
-    permissionCodes: string[]
-    sessionInstanceId: string
-    lastActivityAt: number
+type ManagerSession = UserSession
+const hasManagerRole = (roleCodes: string[]) => roleCodes.some((role) => role !== "Customer")
+
+function ManagerLoginLanding({onHome}: {onHome: () => void}) {
+    return <main className="grid min-h-screen place-items-center bg-[#111b2e] px-5 text-white">
+        <div className="text-center">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500 text-xl font-bold">M</span>
+            <h1 className="mt-5 text-3xl font-semibold">Khu vực quản lý</h1>
+            <p className="mt-2 text-sm text-slate-300">Đăng nhập bằng tài khoản được cấp quyền quản lý.</p>
+            <button type="button" onClick={onHome} className="mt-6 text-sm font-medium text-blue-200 underline underline-offset-4">Quay về trang mặt bằng</button>
+        </div>
+    </main>
 }
 
 function loadSession(): ManagerSession | null {
@@ -29,7 +34,7 @@ function loadSession(): ManagerSession | null {
         const session = JSON.parse(stored) as ManagerSession
         // Sessions created before hasPassword was added should remain usable.
         if (typeof session.hasPassword !== "boolean") session.hasPassword = true
-        if (!session.email || !session.accountId || !session.accessToken || !session.sessionInstanceId || !session.lastActivityAt || !Array.isArray(session.permissionCodes)) {
+        if (!session.email || !session.accountId || !session.accessToken || !session.sessionInstanceId || !session.lastActivityAt || !Array.isArray(session.roleCodes) || !Array.isArray(session.permissionCodes)) {
             sessionStorage.removeItem(SESSION_KEY)
             return null
         }
@@ -46,7 +51,17 @@ function loadSession(): ManagerSession | null {
 export default function App() {
     const [path, setPath] = useState(() => window.location.pathname.replace(/\/$/, "") || "/")
     const [session, setSession] = useState<ManagerSession | null>(loadSession)
+    const [consultationPremises, setConsultationPremises] = useState<PublicPremise[] | null>(null)
     const [isLoginOpen, setIsLoginOpen] = useState(false)
+    const [authMode, setAuthMode] = useState<"login" | "register">("login")
+
+    const handlePremisesLoaded = useCallback((premises: PublicPremise[] | null) => {
+        if (!premises) {
+            setConsultationPremises(null)
+            return
+        }
+        setConsultationPremises(premises.filter((premise) => premise.status === "available"))
+    }, [])
     const lastActivityAt = useRef(session?.lastActivityAt ?? 0)
 
     const navigate = (nextPath: string) => {
@@ -63,10 +78,15 @@ export default function App() {
     useEffect(() => {
         if (session) {
             setIsLoginOpen(false)
+            if (!hasManagerRole(session.roleCodes) && path === MANAGER_PATH) {
+                sessionStorage.removeItem(SESSION_KEY)
+                setSession(null)
+            }
             return
         }
 
         setIsLoginOpen(path === MANAGER_PATH || path === "/login")
+        if (path === MANAGER_PATH || path === "/login") setAuthMode("login")
     }, [path, session])
 
     useEffect(() => {
@@ -131,6 +151,11 @@ export default function App() {
         if (!session) setIsLoginOpen(true)
     }
 
+    const openCustomerAuth = (mode: "login" | "register") => {
+        setAuthMode(mode)
+        setIsLoginOpen(true)
+    }
+
     const closeLogin = () => {
         setIsLoginOpen(false)
         if (path === MANAGER_PATH || path === "/login") {
@@ -145,7 +170,7 @@ export default function App() {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(account))
         setSession(account)
         setIsLoginOpen(false)
-        navigate(MANAGER_PATH)
+        navigate(hasManagerRole(account.roleCodes) ? MANAGER_PATH : "/")
     }
 
     const handleLogout = () => {
@@ -159,20 +184,27 @@ export default function App() {
 
     return (
         <>
-            {isManagerRoute && session ? (
+            {isManagerRoute && session && hasManagerRole(session.roleCodes) ? (
                 <Suspense fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải không gian làm việc…</div>}>
                     <ManagerWorkspace accountId={session.accountId} email={session.email} roleCodes={session.roleCodes}
                                       permissionCodes={session.permissionCodes}
                                       hasPassword={session.hasPassword}
                                       onPasswordChanged={() => setSession((current) => current ? {...current, hasPassword: true} : current)}
-                                      onLogout={handleLogout}/>
+                                      onLogout={handleLogout} onHome={() => navigate("/")}/>
                 </Suspense>
+            ) : isManagerRoute ? (
+                <ManagerLoginLanding onHome={() => navigate("/")}/>
             ) : (
-                <PublicHome onManager={openManager}/>
+                <PublicHome onManager={openManager} onCustomerLogin={() => openCustomerAuth("login")}
+                            onCustomerRegister={() => openCustomerAuth("register")}
+                            onPremisesLoaded={handlePremisesLoaded} session={session}
+                            onLogout={handleLogout}
+                            onPasswordChanged={() => setSession((current) => current ? {...current, hasPassword: true} : current)}/>
             )}
 
             {isLoginOpen && (
-                <LoginModal onClose={closeLogin} onLogin={handleLogin}/>
+                <LoginModal audience={path === MANAGER_PATH ? "manager" : "customer"} initialMode={authMode}
+                            onClose={closeLogin} onLogin={handleLogin}/>
             )}
 
             {!isKnownPublicRoute && !isManagerRoute && (
@@ -182,7 +214,7 @@ export default function App() {
                                                      className="ml-1 font-semibold underline">Về trang chủ</button>
                 </div>
             )}
-            <ConsultationChatWidget/>
+            {path !== MANAGER_PATH && <ConsultationChatWidget premises={consultationPremises} session={session} onLoginRequired={() => openCustomerAuth("login")}/>}
         </>
     )
 }

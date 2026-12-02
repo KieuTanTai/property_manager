@@ -24,7 +24,7 @@ export function ProcessingForm({processing = false, onSubmit, children, ...formP
     }
 
     return <form {...formProps} onSubmit={(event) => void handleSubmit(event)}>
-        <fieldset disabled={processing || submitting} className="m-0 min-w-0 border-0 p-0">
+        <fieldset disabled={processing || submitting} className="m-0 min-w-0 space-y-4 border-0 p-0">
             {children}
         </fieldset>
     </form>

@@ -19,4 +19,5 @@ export interface ManagerWorkspaceProps {
     hasPassword: boolean
     onPasswordChanged: () => void
     onLogout: () => void
+    onHome: () => void
 }

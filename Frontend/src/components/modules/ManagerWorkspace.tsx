@@ -96,7 +96,7 @@ type OwnProfileDraft = {
     avatarUrl: string
 }
 
-export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, hasPassword, onPasswordChanged, onLogout}: Props) {
+export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, hasPassword, onPasswordChanged, onLogout, onHome}: Props) {
     const [active, setActive] = useState<Module>("dashboard")
     const [isAccountDetailsOpen, setIsAccountDetailsOpen] = useState(false)
     const [profile, setProfile] = useState<UserProfileModel | null>(null)
@@ -327,6 +327,7 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
                     className="flex shrink-0 items-center justify-between border-b border-gray-100 bg-white px-8 py-3">
                     <div className="text-xs text-gray-400">{nav.find((item) => item.id === currentActive)?.label}</div>
                     <div className="flex items-center gap-4">
+                        <button type="button" onClick={onHome} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Về trang chủ</button>
                         <div className="text-xs text-gray-400"
                              style={{fontFamily: "Open Sans, sans-serif"}}>{new Intl.DateTimeFormat("vi-VN").format(new Date())}</div>
                         <div className="h-2 w-2 rounded-full bg-emerald-400" title="Hệ thống hoạt động bình thường"/>

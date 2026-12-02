@@ -1,0 +1,100 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/chatbot/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../chatbot/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: app.settings.local
+      DEBUG: "1"
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend,frontend,host.docker.internal
+      REDIS_ENDPOINT: redis://redis:6379
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      OLLAMA_BASE_URL: http://ollama:11434
+      DB_HOST: host.docker.internal
+      IDENTITY_INTERNAL_AUTHORIZATION_URL: https://host.docker.internal:7048/internal/auth/authorize
+      IDENTITY_TLS_SKIP_VERIFY: "1"
+      # Forward the host/Fish environment value; Compose env_file alone does not read shell exports.
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Export INTERNAL_GATEWAY_API_KEY before starting Compose}
+      TMPDIR: /shared-tmp
+      TMP: /shared-tmp
+      TEMP: /shared-tmp
+    depends_on:
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../../chatbot/storage:/app/storage
+      - ../../chatbot/backend/metadata:/app/backend/metadata
+      - ../../chatbot/docs/logs:/app/docs/logs
+      - shared_tmp:/shared-tmp
+
+  celery:
+    build:
+      context: ../..
+      dockerfile: deploy/chatbot/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../chatbot/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: app.settings.local
+      REDIS_ENDPOINT: redis://redis:6379
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      OLLAMA_BASE_URL: http://ollama:11434
+      TMPDIR: /shared-tmp
+      TMP: /shared-tmp
+      TEMP: /shared-tmp
+    depends_on:
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../../chatbot/storage:/app/storage
+      - ../../chatbot/backend/metadata:/app/backend/metadata
+      - ../../chatbot/docs/logs:/app/docs/logs
+      - shared_tmp:/shared-tmp
+    command: celery -A app.settings.local:_celery_app worker --loglevel=info
+
+volumes:
+  redis_data:
+  ollama_data:
+  shared_tmp:

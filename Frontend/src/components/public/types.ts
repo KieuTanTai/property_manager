@@ -1,9 +1,17 @@
 export interface PublicHomeProps {
     onManager: () => void
+    onCustomerLogin: () => void
+    onCustomerRegister: () => void
+    onPremisesLoaded: (premises: import("@/api/premise").PublicPremise[] | null) => void
+    session: import("@/types/session").UserSession | null
+    onLogout: () => void
+    onPasswordChanged: () => void
 }
 
 export interface LoginModalProps {
     onClose: () => void
+    audience: "customer" | "manager"
+    initialMode: "login" | "register"
     onLogin: (account: {
         accountId: string;
         email: string;
