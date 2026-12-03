@@ -16,9 +16,8 @@ import type {
     PremiseMedia,
     PremiseMediaModel,
     PremiseModel,
-    PremiseRecordStatus,
-    PremisesSubTab,
     PremiseStatus,
+    PremisesSubTab,
     ProductResponse,
 } from "../premises/types"
 
@@ -38,12 +37,14 @@ import {ImageAttachments} from "./ImageAttachments"
 import {type BusinessTypeRequest, premiseApi, type PremiseRequest, type ProductRequest,} from "@/api/premise"
 import {hasPermission, PERMISSIONS} from "@/utils/authorization"
 
-function toPremiseStatus(status: string): PremiseRecordStatus {
+function toPremiseStatus(status: string): PremiseStatus {
     switch (status.toLowerCase()) {
         case "available":
             return "available"
         case "reserved":
             return "reserved"
+        case "pending":
+            return "pending"
         case "rented":
             return "rented"
         case "maintenance":
@@ -57,6 +58,8 @@ function toPremiseStatus(status: string): PremiseRecordStatus {
 
 function toApiStatus(status: PremiseStatus): PremiseRequest["premiseStatus"] {
     switch (status) {
+        case "pending":
+            return "Pending"
         case "available":
             return "Available"
         case "reserved":
@@ -65,6 +68,8 @@ function toApiStatus(status: PremiseStatus): PremiseRequest["premiseStatus"] {
             return "Rented"
         case "maintenance":
             return "Maintenance"
+        case "deleted":
+            return "Deleted"
     }
 }
 
@@ -76,6 +81,7 @@ function toPremise(model: PremiseModel, locations: Location[]): Premise {
         position: model.premisePosition,
         area: model.premiseArea,
         status: toPremiseStatus(model.premiseStatus),
+        basePrice: model.premiseBasePrice,
         locationId: model.premiseLocationId,
         location:
             locations.find((location) => location.locationId === model.premiseLocationId)?.address ??
@@ -141,12 +147,14 @@ function toPremiseRequest(form: {
     floor: string
     position: string
     area: string
+    basePrice: string
     status: PremiseStatus
     locationId: string
     description: string
 }): PremiseRequest {
     const floor = Number(form.floor)
     const position = Number(form.position)
+    const basePrice = Number(form.basePrice)
     if (!form.name.trim()) throw new Error("Tên mặt bằng là bắt buộc.")
     const area = normalizePremiseArea(form.area)
     if (!area) throw new Error("Diện tích là bắt buộc.")
@@ -157,10 +165,13 @@ function toPremiseRequest(form: {
         throw new Error("Diện tích chỉ được chứa chữ số và tối đa một dấu thập phân.")
     }
     if (area.length > 10) throw new Error("Diện tích không được vượt quá 10 ký tự.")
+    if (form.area.length > 10) throw new Error("Diện tích không được vượt quá 10 ký tự.")
+    if (!Number.isFinite(basePrice) || basePrice < 0) throw new Error("Giá mặt bằng không hợp lệ.")
     if (form.name.trim().length > 50) throw new Error("Tên mặt bằng không được vượt quá 50 ký tự.")
     if (form.description.length > 100) throw new Error("Mô tả không được vượt quá 100 ký tự.")
     return {
         premiseName: form.name.trim(),
+        premiseBasePrice: basePrice,
         premiseLocationId: form.locationId,
         premiseStatus: toApiStatus(form.status),
         premisePosition: position,
@@ -230,7 +241,7 @@ export function PremisesModule({
             : activeSubTab === "products"
                 ? canManageProducts
                 : canCreatePremise
-    const [filter, setFilter] = useState<PremiseRecordStatus | "all">("all")
+    const [filter, setFilter] = useState<PremiseStatus | "all">("all")
     const [modal, setModal] = useState<"add" | "view" | null>(null)
     const [premiseIsEditing, setPremiseIsEditing] = useState(false)
     const [locationModal, setLocationModal] = useState<"add" | "edit" | null>(
@@ -261,6 +272,7 @@ export function PremisesModule({
         floor: "1",
         position: "1",
         area: "",
+        basePrice: "0",
         status: "available" as PremiseStatus,
         locationId: "",
         description: "",
@@ -435,6 +447,7 @@ export function PremisesModule({
             floor: "1",
             position: "1",
             area: "",
+            basePrice: "0",
             status: "available",
             locationId: locations[0].locationId,
             description: "",
@@ -487,6 +500,7 @@ export function PremisesModule({
             floor: String(selectedPremise.floor),
             position: String(selectedPremise.position),
             area: normalizePremiseArea(selectedPremise.area),
+            basePrice: String(selectedPremise.basePrice),
             status: selectedPremise.status,
             locationId: selectedPremise.locationId,
             description: selectedPremise.description,
@@ -525,6 +539,16 @@ export function PremisesModule({
             setModal(null)
         } catch (error) {
             if (createdPremise) {
+                setForm({
+                    name: createdPremise.name,
+                    floor: String(createdPremise.floor),
+                    position: String(createdPremise.position),
+                    area: createdPremise.area,
+                    basePrice: String(createdPremise.basePrice),
+                    status: createdPremise.status,
+                    locationId: createdPremise.locationId,
+                    description: createdPremise.description,
+                })
                 setModal("view")
                 if (createdPremise.status !== "deleted") {
                     setForm({
@@ -532,6 +556,7 @@ export function PremisesModule({
                         floor: String(createdPremise.floor),
                         position: String(createdPremise.position),
                         area: createdPremise.area,
+                        basePrice: String(createdPremise.basePrice),
                         status: createdPremise.status,
                         locationId: createdPremise.locationId,
                         description: createdPremise.description,
@@ -1227,7 +1252,7 @@ export function PremisesModule({
                     <div
                         className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 px-3 py-3 mb-5">
                         <div>
-                            <p className="text-sm font-semibold text-gray-800">
+                            <p className="text-xs font-semibold text-gray-800">
                                 Trạng thái hoạt động
                             </p>
                             <p className="text-xs text-gray-400 mt-0.5">
@@ -1316,7 +1341,7 @@ export function PremisesModule({
                                     <div
                                         className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 px-3 py-3 mb-5">
                                         <div>
-                                            <p className="text-sm font-semibold text-gray-800">
+                                            <p className="text-xs font-semibold text-gray-800">
                                                 Trạng thái hoạt động
                                             </p>
                                             <p className="text-xs text-gray-400 mt-0.5">
@@ -1685,6 +1710,9 @@ export function PremisesModule({
                             ))}
                         </select>
                     </FormField>
+                    <FormField label="Giá thuê cơ bản (VND/tháng)">
+                        <input className={inputCls} type="number" min="0" step="1000" required value={form.basePrice} onChange={(event) => setForm({...form, basePrice: event.target.value})}/>
+                    </FormField>
                     <FormField label="Trạng thái">
                         <select
                             className={selectCls}
@@ -1695,6 +1723,7 @@ export function PremisesModule({
                         >
                             <option value="available">Còn trống</option>
                             <option value="reserved">Đã đặt cọc</option>
+                            <option value="pending">Chờ ký hợp đồng</option>
                             <option value="rented">Đang thuê</option>
                             <option value="maintenance">Bảo trì</option>
                         </select>
@@ -1916,6 +1945,10 @@ export function PremisesModule({
                                     <p className="text-sm font-mono font-medium">{selectedPremise.id}</p>
                                 </div>
                                 <div className="bg-white/70 rounded-lg p-3">
+                                    <p className="text-xs text-gray-400 mb-1">Giá thuê cơ bản / tháng</p>
+                                    <p className="text-sm font-semibold">{Number(selectedPremise.basePrice).toLocaleString("vi-VN")} ₫</p>
+                                </div>
+                                <div className="bg-white/70 rounded-lg p-3">
                                     <p className="text-xs text-gray-400 mb-1">Diện tích</p>
                                     <p className="text-sm font-mono font-medium">{formatPremiseArea(selectedPremise.area)}</p>
                                 </div>
@@ -1939,9 +1972,9 @@ export function PremisesModule({
                                 <p className="text-sm text-gray-600">{selectedPremise.description}</p>
                             </div>
                         </div>
-                        <section className="min-w-0 rounded-xl border border-white/70 bg-white/70 p-4">
+                        <section className="min-w-0 max-h-[calc(100vh-12rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/70 bg-white/70 p-4">
                             <div className="mb-3">
-                                <h4 className="text-sm font-semibold text-gray-800">Ngành hàng và sản phẩm được
+                                <h4 className="text-xs font-semibold text-gray-800">Ngành hàng và sản phẩm được
                                     phép</h4>
                                 <p className="mt-1 text-xs text-gray-500">Danh sách ngành hàng đã cấu hình cho mặt bằng
                                     và các sản phẩm được phép kinh doanh.</p>
@@ -1962,7 +1995,7 @@ export function PremisesModule({
                                         <div key={businessType.businessTypeId}
                                              className="rounded-lg border border-gray-100 bg-white p-3">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <p className="text-sm font-semibold text-gray-800">{businessType.businessTypeName}</p>
+                                                <p className="text-xs font-semibold text-gray-800">{businessType.businessTypeName}</p>
                                                 <span
                                                     className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
                                                     {businessType.products.length} sản phẩm

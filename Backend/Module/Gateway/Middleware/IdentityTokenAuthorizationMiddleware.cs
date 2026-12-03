@@ -39,7 +39,9 @@ namespace Gateway.Middleware
             }
 
             var authorizationHeader = context.Request.Headers.Authorization.ToString();
-            var accessToken = authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? authorizationHeader["Bearer ".Length..].Trim() : context.Request.Query["access_token"].ToString().Trim();
+            var accessToken = authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                ? authorizationHeader["Bearer ".Length..].Trim()
+                : context.Request.Query["access_token"].ToString().Trim();
 
             if (string.IsNullOrWhiteSpace(accessToken))
             {
@@ -104,7 +106,9 @@ namespace Gateway.Middleware
                 return sub.GetString();
             }
             return root.TryGetProperty("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier",
-                out var nameIdentifier) ? nameIdentifier.GetString() : null;
+                out var nameIdentifier)
+                ? nameIdentifier.GetString()
+                : null;
         }
 
         private static string PadBase64Url(string value)
@@ -121,6 +125,7 @@ namespace Gateway.Middleware
         private static bool IsPublicEndpoint(string method, PathString path)
         {
             if (path.Equals("/api/account/login", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/account/login/google", StringComparison.OrdinalIgnoreCase)
                 || path.Equals("/api/account/register", StringComparison.OrdinalIgnoreCase)
                 || path.Equals("/api/account/session-instance", StringComparison.OrdinalIgnoreCase))
             {

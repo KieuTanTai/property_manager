@@ -1,0 +1,685 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-env
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_URLS: https://+:8443
+  SSL_CERT_FILE: /https/ca.crt
+  Jwt__Issuer: https://identity:8443
+  Jwt__Audience: frontend
+  ModuleUrls__Identity: https://identity:8443
+  ModuleUrls__Contract: https://contract:8443
+  ModuleUrls__Premise: https://premise:8443
+  ModuleUrls__TicketAndNotification: https://ticket-and-notification:8443
+  #   RabbitMq__HostName: REPLACE_WITH_RABBITMQ_HOST  # RabbitMQ integration archived in docs/archive/rabbitmq/
+  #   RabbitMq__Port: "5672"  # RabbitMQ integration archived in docs/archive/rabbitmq/
+  #   RabbitMq__VirtualHost: /  # RabbitMQ integration archived in docs/archive/rabbitmq/
+  EmailSettings__SmtpServer: REPLACE_WITH_SMTP_HOST
+  EmailSettings__SmtpPort: "587"
+  Cors__AllowedOrigins__0: https://REPLACE_WITH_FRONTEND_HOST
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  # JWT signing keys currently live in process memory; keep one replica to avoid split key rings.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity
+  template:
+    metadata:
+      labels:
+        app: identity
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: identity
+          image: property-manager/identity:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: IdentityTest
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: IdentityTest
+            - name: REDIS_CACHE
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: REDIS_CACHE
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            #             - name: RABBITMQ_USERNAME
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_USERNAME
+            #             - name: RABBITMQ_PASSWORD
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_PASSWORD
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector:
+    app: identity
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contract
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: contract
+  template:
+    metadata:
+      labels:
+        app: contract
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: contract
+          image: property-manager/contract:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: IdentityTest
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: IdentityTest
+            - name: REDIS_CACHE
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: REDIS_CACHE
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            #             - name: RABBITMQ_USERNAME
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_USERNAME
+            #             - name: RABBITMQ_PASSWORD
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_PASSWORD
+            - name: EmailSettings__SmtpUsername
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: EmailSettings__SmtpUsername
+            - name: EmailSettings__SmtpPassword
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: EmailSettings__SmtpPassword
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: contract
+spec:
+  selector:
+    app: contract
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: premise
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: premise
+  template:
+    metadata:
+      labels:
+        app: premise
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: premise
+          image: property-manager/premise:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: IdentityTest
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: IdentityTest
+            - name: REDIS_CACHE
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: REDIS_CACHE
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            #             - name: RABBITMQ_USERNAME
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_USERNAME
+            #             - name: RABBITMQ_PASSWORD
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_PASSWORD
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: premise
+spec:
+  selector:
+    app: premise
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticket-and-notification
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ticket-and-notification
+  template:
+    metadata:
+      labels:
+        app: ticket-and-notification
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ticket-and-notification
+          image: property-manager/ticket-and-notification:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: IdentityTest
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: IdentityTest
+            - name: REDIS_CACHE
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: REDIS_CACHE
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            #             - name: RABBITMQ_USERNAME
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_USERNAME
+            #             - name: RABBITMQ_PASSWORD
+            #               valueFrom:
+            #                 secretKeyRef:
+            #                   name: backend-runtime
+            #                   key: RABBITMQ_PASSWORD
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticket-and-notification
+spec:
+  selector:
+    app: ticket-and-notification
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: property-manager/gateway:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: REDIS_CACHE
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: REDIS_CACHE
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: gateway
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment
+  template:
+    metadata:
+      labels:
+        app: payment
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payment
+          image: property-manager/payment:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: ASPNETCORE_URLS
+              value: http://+:8080
+            - name: ConnectionStrings__IdentityTest
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: ConnectionStrings__IdentityTest
+            - name: VNPAY__TmnCode
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: VNPAY__TmnCode
+            - name: VNPAY__HashSecret
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: VNPAY__HashSecret
+            - name: VNPAY__CallbackUrl
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: VNPAY__CallbackUrl
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: docs
+              mountPath: /docs
+          startupProbe:
+            tcpSocket:
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: tmp
+          emptyDir: { }
+        - name: docs
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+spec:
+  type: ClusterIP
+  selector:
+    app: payment
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

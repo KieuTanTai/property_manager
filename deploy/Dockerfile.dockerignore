@@ -1,0 +1,16 @@
+**/bin
+**/obj
+**/.vs
+**/.idea
+**/.git
+**/logs
+**/.env
+**/.env.*
+!**/.env.example
+**/appsettings.Development.json
+**/appsettings.*.local.json
+**/*.pfx
+**/*.key
+**/*-key.pem
+**/node_modules
+k8s

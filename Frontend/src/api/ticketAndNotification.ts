@@ -1,4 +1,5 @@
 import {createApiHeaders} from "@/api/authHeaders"
+import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
 
 export type TicketType = "Review" | "Complaint" | "Violation" | "Feedback"
 export type NotificationType = "Violation" | "Ticket" | "Other"
@@ -47,9 +48,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         })
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") throw error
-        throw new Error(`Không thể kết nối Gateway API tại ${base}; kiểm tra Gateway và HTTPS.`)
+        throw new Error(networkErrorMessage("Ticket and notification API"))
     }
-    if (!response.ok) throw new Error((await response.text()) || `Gateway API trả về HTTP ${response.status}.`)
+    if (!response.ok) throw new Error(apiErrorMessage(response.status, await response.text(), "Ticket request failed."))
     if (response.status === 204) return undefined as T
     return await response.json() as Promise<T>
 }

@@ -112,6 +112,7 @@ export type CreateContractRequest = {
     rentalPrice: number
     premiseReturnDate: string
     regulationIds: string[]
+    premiseIds: string[]
 }
 
 export type UpdateContractRequest = CreateContractRequest & {
@@ -127,6 +128,7 @@ export type ContractForm = {
     status: ContractStatus
     terminationDate: string
     regulationIds: string[]
+    premiseIds: string[]
 }
 
 export interface ContractsModuleProps {

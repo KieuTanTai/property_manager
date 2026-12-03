@@ -55,6 +55,73 @@ namespace Premise.Presentation.Controller
             }
         }
 
+        [HttpPost("rental-sync")]
+        public async Task<IActionResult> AssignContractPremisesAsync([FromBody] RecordContractPremiseSyncRequest request, [FromHeader(Name = "X-Internal-Api-Key")] string? apiKey,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal)) return Unauthorized();
+            try
+            {
+                var price = await _premiseApplication.AssignContractPremisesAsync(request.ContractId, request.PremiseIds, cancellationToken);
+                return Ok(new { totalBasePrice = price });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new ProblemDetails { Title = exception.Message });
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return NotFound(new ProblemDetails { Title = exception.Message });
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(new ProblemDetails { Title = exception.Message });
+            }
+        }
+
+        [HttpPut("rental-sync/{contractId:guid}/{status}")]
+        public async Task<IActionResult> SetContractPremisesStatusAsync([FromRoute] Guid contractId, [FromRoute] EPremiseStatus status, [FromHeader(Name = "X-Internal-Api-Key")] string? apiKey,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal)) return Unauthorized();
+            if (status is not (EPremiseStatus.Pending or EPremiseStatus.Rented or EPremiseStatus.Reserved or EPremiseStatus.Available)) return BadRequest();
+            try
+            {
+                await _premiseApplication.SetContractPremisesStatusAsync(contractId, status, cancellationToken);
+                return NoContent();
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new ProblemDetails { Title = exception.Message });
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return NotFound(new ProblemDetails { Title = exception.Message });
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(new ProblemDetails { Title = exception.Message });
+            }
+        }
+
+        [HttpGet("by-contract/{contractId:guid}")]
+        public async Task<IActionResult> GetByContractAsync([FromRoute] Guid contractId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var premises = await _premiseApplication.GetPremisesByContractIdAsync(contractId, cancellationToken);
+                return Ok(premises.Select(ToResponse).ToList());
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new ProblemDetails { Title = exception.Message });
+            }
+            catch (OperationCanceledException exception)
+            {
+                return BadRequest(new ProblemDetails { Title = $"Request canceled. {exception.Message}" });
+            }
+        }
+
         [HttpGet]
         [ProducesResponseType(typeof(IReadOnlyList<RecordPremiseResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -315,7 +382,8 @@ namespace Premise.Presentation.Controller
                     request.PremisePosition,
                     request.PremiseFloor,
                     request.PremiseArea,
-                    request.PremiseDescription);
+                    request.PremiseDescription,
+                    request.PremiseBasePrice);
 
                 var created = await _premiseApplication.AddAsync(premise, cancellationToken);
                 return CreatedAtRoute(
@@ -361,7 +429,8 @@ namespace Premise.Presentation.Controller
                     request.PremisePosition,
                     request.PremiseFloor,
                     request.PremiseArea,
-                    request.PremiseDescription);
+                    request.PremiseDescription,
+                    request.PremiseBasePrice);
 
                 var result = await _premiseApplication.UpdateAsync(updated, cancellationToken);
                 return Ok(ToResponse(result));
@@ -645,6 +714,7 @@ namespace Premise.Presentation.Controller
                 premise.PremiseFloor,
                 premise.PremiseArea,
                 premise.PremiseDescription,
+                premise.PremiseBasePrice,
                 premise.PremiseCreatedAt,
                 premise.PremiseUpdatedAt);
         }

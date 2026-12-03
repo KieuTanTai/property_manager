@@ -31,7 +31,16 @@ namespace Identity.Infrastructure.Persistence.Configurations
             entity.Property(account => account.AccountPassword)
                 .HasColumnName("account_password")
                 .HasMaxLength(255)
-                .IsRequired();
+                .IsRequired(false);
+
+            entity.Property(account => account.AccountGoogleId)
+                .HasColumnName("account_google_id")
+                .HasMaxLength(255)
+                .IsRequired(false);
+
+            entity.HasIndex(account => account.AccountGoogleId)
+                .IsUnique()
+                .HasDatabaseName("idx_account_google_id");
 
             entity.Property(account => account.AccountIsActive)
                 .HasColumnName("account_is_active")

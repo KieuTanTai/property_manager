@@ -81,5 +81,8 @@ namespace Premise.Interfaces.IApplication
         Task ReleaseContractPremisesAsync(
             Guid contractId,
             CancellationToken cancellationToken = default);
+        Task<decimal> AssignContractPremisesAsync(Guid contractId, IReadOnlyCollection<Guid> premiseIds, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<PremiseModel>> GetPremisesByContractIdAsync(Guid contractId, CancellationToken cancellationToken = default);
+        Task SetContractPremisesStatusAsync(Guid contractId, EPremiseStatus status, CancellationToken cancellationToken = default);
     }
 }

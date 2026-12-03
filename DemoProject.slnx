@@ -76,6 +76,7 @@
         <File Path="Frontend/src/components/public/PublicHome.tsx" />
         <File Path="Frontend/src/components/public/types.ts" />
     </Folder>
+<<<<<<< HEAD
     <Folder Name="/Frontend/src/mocks/">
         <File Path="Frontend/src/mocks/contracts.ts" />
         <File Path="Frontend/src/mocks/invoices.ts" />
@@ -85,6 +86,8 @@
         <File Path="Frontend/src/mocks/tickets.ts" />
         <File Path="Frontend/src/mocks/violations.ts" />
     </Folder>
+=======
+>>>>>>> demo_rabbitmq
     <Folder Name="/Frontend/src/scripts/">
         <File Path="Frontend/src/scripts/contracts.ts" />
         <File Path="Frontend/src/scripts/format.ts" />

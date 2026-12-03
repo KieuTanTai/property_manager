@@ -1,15 +1,15 @@
-export type PremiseStatus = "available" | "reserved" | "rented" | "maintenance"
-export type PremiseRecordStatus = PremiseStatus | "deleted"
+export type PremiseStatus = "available" | "reserved" | "pending" | "rented" | "maintenance" | "deleted"
 export type PremisesSubTab = "locations" | "business-types" | "products" | "premises"
 
 // Backend Premise models are returned with ASP.NET's camel-cased property names.
 // Keep these wire types separate from the presentation types below until this
 // module exposes its own API controllers/response DTOs.
-export type EPremiseStatus = "Available" | "Reserved" | "Rented" | "Maintenance" | "Deleted"
+export type EPremiseStatus = "Available" | "Reserved" | "Pending" | "Rented" | "Maintenance" | "Deleted"
 
 export interface PremiseModel {
     premiseId: string
     premiseName: string
+    premiseBasePrice: number
     premiseLocationId: string
     premiseStatus: EPremiseStatus
     premisePosition: number
@@ -89,7 +89,8 @@ export interface Premise {
     floor: number
     position: number
     area: string
-    status: PremiseRecordStatus
+    status: PremiseStatus
+    basePrice: number
     locationId: string
     location: string
     description: string
@@ -168,8 +169,8 @@ export interface PremisesTabProps {
     premises: Premise[]
     premiseMedia: PremiseMedia[]
     filteredPremises: Premise[]
-    filter: PremiseRecordStatus | "all"
-    onFilterChange: (filter: PremiseRecordStatus | "all") => void
+    filter: PremiseStatus | "all"
+    onFilterChange: (filter: PremiseStatus | "all") => void
     onView: (premise: Premise) => void
 }
 

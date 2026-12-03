@@ -42,13 +42,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt creation request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt creation request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -78,19 +78,19 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt update request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (ArgumentException ex)
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Receipt update request was rejected.");
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt update request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -132,13 +132,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt list request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt list request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -167,13 +167,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt lookup request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -194,19 +194,19 @@ namespace Contract.Presentation.Controller
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt existence request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt existence request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -227,19 +227,19 @@ namespace Contract.Presentation.Controller
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt lookup by ids request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt lookup by ids request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -266,13 +266,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt by invoice request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt by invoice request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -295,13 +295,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt by account request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt by account request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -329,13 +329,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt payment method request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt payment method request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -365,13 +365,13 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer,
                     "Receipt payment date request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Receipt payment date request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

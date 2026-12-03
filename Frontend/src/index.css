@@ -40,6 +40,54 @@ body {
     color: #111827;
 }
 
+.dual-area-range {
+    height: 24px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    pointer-events: none;
+}
+
+.dual-area-range::-webkit-slider-runnable-track {
+    height: 6px;
+    background: transparent;
+}
+
+.dual-area-range::-moz-range-track {
+    height: 6px;
+    background: transparent;
+}
+
+.dual-area-range::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    appearance: none;
+    border: 2px solid #2563eb;
+    border-radius: 9999px;
+    background: white;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 25%);
+    cursor: grab;
+    pointer-events: auto;
+}
+
+.dual-area-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid #2563eb;
+    border-radius: 9999px;
+    background: white;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 25%);
+    cursor: grab;
+    pointer-events: auto;
+}
+
+.dual-area-range:focus-visible::-webkit-slider-thumb,
+.dual-area-range:focus-visible::-moz-range-thumb {
+    outline: 3px solid rgb(37 99 235 / 25%);
+    outline-offset: 2px;
+}
+
 ::-webkit-scrollbar {
     width: 4px;
     height: 4px;
@@ -56,4 +104,113 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
+}
+
+.scroll-reveal {
+    opacity: 0;
+    transform: translateY(1.25rem);
+    transition: opacity 1200ms cubic-bezier(0.22, 1, 0.36, 1), transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scroll-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.ui-switch-enter {
+    animation: ui-switch-enter 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ui-switch-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-reveal,
+    .ui-switch-enter {
+        animation-duration: 1ms !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+.popup-backdrop-enter {
+    animation: popup-backdrop-in 220ms ease-out both;
+}
+
+.popup-backdrop-exit {
+    animation: popup-backdrop-out 220ms ease-in both;
+}
+
+.popup-panel-enter {
+    animation: popup-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.popup-panel-exit {
+    animation: popup-panel-out 220ms ease-in both;
+}
+
+@keyframes popup-backdrop-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes popup-backdrop-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes popup-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.75rem) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes popup-panel-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.98);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .popup-backdrop-enter,
+    .popup-backdrop-exit,
+    .popup-panel-enter,
+    .popup-panel-exit {
+        animation-duration: 1ms !important;
+    }
 }

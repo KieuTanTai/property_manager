@@ -1,7 +1,8 @@
-import {useEffect, useState} from "react"
+import {type FormEvent, useEffect, useState} from "react"
 import {identityApi} from "@/api/identity"
 import type {PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
 import {dateLabel} from "@/scripts/identity"
+import {compressImageToDataUrl} from "@/utils/compressImage"
 import type {ManagerModule as Module, ManagerWorkspaceProps as Props} from "../../types/manager"
 import {AccountsModule} from "./AccountsModule"
 import {ContractsModule} from "./ContractsModule"
@@ -85,7 +86,26 @@ const NAV: {
     },
 ]
 
-export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, onLogout}: Props) {
+type OwnProfileDraft = {
+    firstName: string
+    lastName: string
+    dateOfBirth: string
+    gender: NonNullable<UserProfileModel["userProfileGender"]>
+    phoneNumber: string
+    address: string
+    avatarUrl: string
+}
+
+export function ManagerWorkspace({
+                                     accountId,
+                                     email,
+                                     roleCodes,
+                                     permissionCodes,
+                                     hasPassword,
+                                     onPasswordChanged,
+                                     onLogout,
+                                     onHome
+                                 }: Props) {
     const [active, setActive] = useState<Module>("dashboard")
     const [isAccountDetailsOpen, setIsAccountDetailsOpen] = useState(false)
     const [profile, setProfile] = useState<UserProfileModel | null>(null)
@@ -93,6 +113,24 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
     const [permissions, setPermissions] = useState<PermissionModel[]>([])
     const [profileLoading, setProfileLoading] = useState(false)
     const [profileError, setProfileError] = useState<string | null>(null)
+    const [isEditingOwnProfile, setIsEditingOwnProfile] = useState(false)
+    const [ownProfileDraft, setOwnProfileDraft] = useState<OwnProfileDraft>({
+        firstName: "",
+        lastName: "",
+        dateOfBirth: "",
+        gender: "Unspecified",
+        phoneNumber: "",
+        address: "",
+        avatarUrl: ""
+    })
+    const [ownProfileImage, setOwnProfileImage] = useState<File | null>(null)
+    const [ownProfileSaving, setOwnProfileSaving] = useState(false)
+    const [ownProfileNotice, setOwnProfileNotice] = useState<string | null>(null)
+    const [identityCodeDraft, setIdentityCodeDraft] = useState("")
+    const [passwordDraft, setPasswordDraft] = useState({oldPassword: "", newPassword: "", confirmPassword: ""})
+    const [passwordSaving, setPasswordSaving] = useState(false)
+    const [passwordNotice, setPasswordNotice] = useState<string | null>(null)
+    const [passwordError, setPasswordError] = useState<string | null>(null)
     const isManagementRole = hasRole(roleCodes, "ADMIN", "MANAGER")
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
@@ -105,14 +143,25 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
     const accountInitial = email.charAt(0).toUpperCase()
 
     useEffect(() => {
+        let active = true
+        void identityApi.getProfileByAccountId(accountId).then((value) => {
+            if (active) setProfile(value)
+        }).catch(() => {
+        })
+        return () => {
+            active = false
+        }
+    }, [accountId])
+
+    useEffect(() => {
         if (!isAccountDetailsOpen) return
 
         let isCurrent = true
         setProfileLoading(true)
-        setProfile(null)
         setRoles([])
         setPermissions([])
         setProfileError(null)
+        setOwnProfileNotice(null)
         void Promise.allSettled([
             identityApi.getProfileByAccountId(accountId),
             identityApi.getAllRolesWithPermissions(),
@@ -149,6 +198,97 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
             isCurrent = false
         }
     }, [accountId, isAccountDetailsOpen])
+
+    const beginOwnProfileEdit = () => {
+        if (!profile) return
+        setOwnProfileDraft({
+            firstName: profile.userProfileFirstName ?? "",
+            lastName: profile.userProfileLastName ?? "",
+            dateOfBirth: profile.userProfileDateOfBirth?.slice(0, 10) ?? "",
+            gender: profile.userProfileGender ?? "Unspecified",
+            phoneNumber: profile.userProfilePhoneNumber ?? "",
+            address: profile.userProfileAddress ?? "",
+            avatarUrl: profile.userProfileAvatarUrl ?? "",
+        })
+        setOwnProfileImage(null)
+        setOwnProfileNotice(null)
+        setIsEditingOwnProfile(true)
+    }
+
+    const saveOwnProfile = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        if (!profile) return
+        setOwnProfileSaving(true)
+        setOwnProfileNotice(null)
+        setProfileError(null)
+        try {
+            const avatarUrl = ownProfileImage
+                ? await compressImageToDataUrl(ownProfileImage, "avatar")
+                : ownProfileDraft.avatarUrl.trim() || null
+            const updated = await identityApi.updateProfile({
+                ...profile,
+                userProfileFirstName: ownProfileDraft.firstName.trim() || null,
+                userProfileLastName: ownProfileDraft.lastName.trim() || null,
+                userProfileDateOfBirth: ownProfileDraft.dateOfBirth
+                    ? new Date(`${ownProfileDraft.dateOfBirth}T00:00:00`).toISOString()
+                    : null,
+                userProfileGender: ownProfileDraft.gender,
+                userProfilePhoneNumber: ownProfileDraft.phoneNumber.trim() || null,
+                userProfileAddress: ownProfileDraft.address.trim() || null,
+                userProfileAvatarUrl: avatarUrl,
+            })
+            setProfile(updated)
+            setIsEditingOwnProfile(false)
+            setOwnProfileNotice("Đã cập nhật hồ sơ.")
+        } catch (cause) {
+            setProfileError(cause instanceof Error ? cause.message : "Không cập nhật được hồ sơ.")
+        } finally {
+            setOwnProfileSaving(false)
+        }
+    }
+
+    const createOwnProfile = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        if (!/^\d{12}$/.test(identityCodeDraft)) return
+        setOwnProfileSaving(true)
+        setProfileError(null)
+        setOwnProfileNotice(null)
+        try {
+            const created = await identityApi.createProfile(accountId, identityCodeDraft)
+            setProfile(created)
+            setIdentityCodeDraft("")
+            setOwnProfileNotice("Đã tạo hồ sơ. Bạn có thể bổ sung thông tin hồ sơ ngay bây giờ.")
+        } catch (cause) {
+            setProfileError(cause instanceof Error ? cause.message : "Không tạo được hồ sơ.")
+        } finally {
+            setOwnProfileSaving(false)
+        }
+    }
+
+    const changeOwnPassword = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        setPasswordError(null)
+        setPasswordNotice(null)
+        if (passwordDraft.newPassword !== passwordDraft.confirmPassword) {
+            setPasswordError("Mật khẩu mới và xác nhận không khớp.")
+            return
+        }
+        if (hasPassword && !passwordDraft.oldPassword.trim()) {
+            setPasswordError("Vui lòng nhập mật khẩu hiện tại.")
+            return
+        }
+        setPasswordSaving(true)
+        try {
+            await identityApi.changePassword(email, passwordDraft.oldPassword || null, passwordDraft.newPassword)
+            setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
+            onPasswordChanged()
+            setPasswordNotice("Đã cập nhật mật khẩu.")
+        } catch (cause) {
+            setPasswordError(cause instanceof Error ? cause.message : "Không cập nhật được mật khẩu.")
+        } finally {
+            setPasswordSaving(false)
+        }
+    }
 
     const effectiveRoles = roles.filter((role) =>
         roleCodes.some((code) => code.toUpperCase() === role.roleCode.toUpperCase()))
@@ -195,7 +335,11 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
                         <button type="button" onClick={() => setIsAccountDetailsOpen(true)}
                                 aria-label="Xem tài khoản của tôi"
                                 title="Tài khoản của tôi"
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-xs font-bold text-white ring-offset-2 transition hover:ring-2 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400">{accountInitial}</button>
+                                className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-xs font-bold text-white ring-offset-2 transition hover:ring-2 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400">{profile?.userProfileAvatarUrl ?
+                            <img src={profile.userProfileAvatarUrl} alt="" onError={(event) => {
+                                event.currentTarget.onerror = null;
+                                event.currentTarget.src = "/assets/avatar-placeholder.svg"
+                            }} className="h-full w-full rounded-full object-cover"/> : accountInitial}</button>
                         <div className="min-w-0 flex-1">
                             <div className="truncate text-xs font-medium text-white">{email}</div>
                             <div className="truncate text-xs"
@@ -214,6 +358,10 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
                     className="flex shrink-0 items-center justify-between border-b border-gray-100 bg-white px-8 py-3">
                     <div className="text-xs text-gray-400">{nav.find((item) => item.id === currentActive)?.label}</div>
                     <div className="flex items-center gap-4">
+                        <button type="button" onClick={onHome}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Về
+                            trang chủ
+                        </button>
                         <div className="text-xs text-gray-400"
                              style={{fontFamily: "Open Sans, sans-serif"}}>{new Intl.DateTimeFormat("vi-VN").format(new Date())}</div>
                         <div className="h-2 w-2 rounded-full bg-emerald-400" title="Hệ thống hoạt động bình thường"/>
@@ -268,34 +416,117 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
                             </dl>
                         </section>
                         <section className="rounded-lg border border-slate-100 p-4">
-                            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Hồ sơ
-                                người dùng</h2>
+                            <div className="mb-3 flex items-center justify-between gap-3">
+                                <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Hồ sơ người
+                                    dùng</h2>
+                                {profile && !isEditingOwnProfile && <button type="button" onClick={beginOwnProfileEdit}
+                                                                            className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Chỉnh
+                                    sửa</button>}
+                            </div>
+                            {profileError && <p role="alert"
+                                                className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{profileError}</p>}
+                            {ownProfileNotice && <p role="status"
+                                                    className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{ownProfileNotice}</p>}
                             {profileLoading ? <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>
-                                : profileError ? <p role="alert" className="text-sm text-red-700">{profileError}</p>
-                                    : profile ? <div className="grid gap-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
-                                            <img src={profile.userProfileAvatarUrl || "/assets/avatar-placeholder.svg"}
-                                                 onError={(event) => {
-                                                     event.currentTarget.onerror = null
-                                                     event.currentTarget.src = "/assets/avatar-placeholder.svg"
-                                                 }}
-                                                 alt="Ảnh đại diện"
-                                                 className="h-24 w-24 rounded-full border border-slate-200 object-cover"/>
-                                            <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-2 text-sm">
-                                                <dt className="text-slate-500">Mã hồ sơ</dt>
-                                                <dd className="break-all">{profile.userProfileId}</dd>
-                                                <dt className="text-slate-500">Họ tên</dt>
-                                                <dd>{[profile.userProfileLastName, profile.userProfileFirstName].filter(Boolean).join(" ") || "—"}</dd>
-                                                <dt className="text-slate-500">Ngày sinh</dt>
-                                                <dd>{profile.userProfileDateOfBirth ? dateLabel(profile.userProfileDateOfBirth) : "—"}</dd>
-                                                <dt className="text-slate-500">Giới tính</dt>
-                                                <dd>{profile.userProfileGender === "Male" ? "Nam" : profile.userProfileGender === "Female" ? "Nữ" : "Chưa xác định"}</dd>
-                                                <dt className="text-slate-500">Điện thoại</dt>
-                                                <dd>{profile.userProfilePhoneNumber || "—"}</dd>
-                                                <dt className="text-slate-500">Địa chỉ</dt>
-                                                <dd className="wrap-break-word">{profile.userProfileAddress || "—"}</dd>
-                                            </dl>
-                                        </div> :
-                                        <p className="text-sm text-slate-500">Tài khoản chưa có hồ sơ người dùng.</p>}
+                                : profile ? isEditingOwnProfile ? <form onSubmit={saveOwnProfile} className="space-y-3">
+                                    <p className="text-xs text-slate-500">Mã hồ sơ không thể thay đổi. Các thông tin
+                                        khác là của tài khoản hiện tại.</p>
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        <label className="text-xs text-slate-600">Mã hồ sơ<input
+                                            value={profile.userProfileId} readOnly
+                                            className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600">Giới tính<select
+                                            value={ownProfileDraft.gender}
+                                            onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                ...draft,
+                                                gender: event.target.value as OwnProfileDraft["gender"]
+                                            }))}
+                                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                            <option value="Unspecified">Chưa xác định</option>
+                                            <option value="Male">Nam</option>
+                                            <option value="Female">Nữ</option>
+                                        </select></label>
+                                        <label className="text-xs text-slate-600">Họ<input maxLength={30}
+                                                                                           value={ownProfileDraft.lastName}
+                                                                                           onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                                                               ...draft,
+                                                                                               lastName: event.target.value
+                                                                                           }))}
+                                                                                           className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600">Tên<input maxLength={30}
+                                                                                            value={ownProfileDraft.firstName}
+                                                                                            onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                                                                ...draft,
+                                                                                                firstName: event.target.value
+                                                                                            }))}
+                                                                                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600">Ngày sinh<input type="date"
+                                                                                                  value={ownProfileDraft.dateOfBirth}
+                                                                                                  onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                                                                      ...draft,
+                                                                                                      dateOfBirth: event.target.value
+                                                                                                  }))}
+                                                                                                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600">Điện thoại<input maxLength={10}
+                                                                                                   value={ownProfileDraft.phoneNumber}
+                                                                                                   onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                                                                       ...draft,
+                                                                                                       phoneNumber: event.target.value
+                                                                                                   }))}
+                                                                                                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600 sm:col-span-2">Địa chỉ<input
+                                            maxLength={255} value={ownProfileDraft.address}
+                                            onChange={(event) => setOwnProfileDraft((draft) => ({
+                                                ...draft,
+                                                address: event.target.value
+                                            }))}
+                                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600 sm:col-span-2">Ảnh đại diện<input
+                                            type="file" accept="image/*"
+                                            onChange={(event) => setOwnProfileImage(event.target.files?.[0] ?? null)}
+                                            className="mt-1 block w-full text-sm"/></label>
+                                    </div>
+                                    <div className="flex justify-end gap-2">
+                                        <button type="button" disabled={ownProfileSaving}
+                                                onClick={() => setIsEditingOwnProfile(false)}
+                                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm">Hủy
+                                        </button>
+                                        <button disabled={ownProfileSaving}
+                                                className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{ownProfileSaving ? "Đang lưu..." : "Lưu hồ sơ"}</button>
+                                    </div>
+                                </form> : <div className="grid gap-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                                    <img src={profile.userProfileAvatarUrl || "/assets/avatar-placeholder.svg"}
+                                         onError={(event) => {
+                                             event.currentTarget.onerror = null
+                                             event.currentTarget.src = "/assets/avatar-placeholder.svg"
+                                         }}
+                                         alt="Ảnh đại diện"
+                                         className="h-24 w-24 rounded-full border border-slate-200 object-cover"/>
+                                    <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-2 text-sm">
+                                        <dt className="text-slate-500">Mã hồ sơ</dt>
+                                        <dd className="break-all">{profile.userProfileId}</dd>
+                                        <dt className="text-slate-500">Họ tên</dt>
+                                        <dd>{[profile.userProfileLastName, profile.userProfileFirstName].filter(Boolean).join(" ") || "—"}</dd>
+                                        <dt className="text-slate-500">Ngày sinh</dt>
+                                        <dd>{profile.userProfileDateOfBirth ? dateLabel(profile.userProfileDateOfBirth) : "—"}</dd>
+                                        <dt className="text-slate-500">Giới tính</dt>
+                                        <dd>{profile.userProfileGender === "Male" ? "Nam" : profile.userProfileGender === "Female" ? "Nữ" : "Chưa xác định"}</dd>
+                                        <dt className="text-slate-500">Điện thoại</dt>
+                                        <dd>{profile.userProfilePhoneNumber || "—"}</dd>
+                                        <dt className="text-slate-500">Địa chỉ</dt>
+                                        <dd className="wrap-break-word">{profile.userProfileAddress || "—"}</dd>
+                                    </dl>
+                                </div> : <form onSubmit={createOwnProfile} className="space-y-3">
+                                    <p className="text-sm text-slate-500">Tài khoản chưa có hồ sơ. Nhập mã định danh để
+                                        tạo hồ sơ cá nhân.</p>
+                                    <label className="block text-xs text-slate-600">Mã định danh 12 chữ số<input
+                                        required inputMode="numeric" pattern="[0-9]{12}" maxLength={12} minLength={12}
+                                        value={identityCodeDraft}
+                                        onChange={(event) => setIdentityCodeDraft(event.target.value.replace(/\D/g, "").slice(0, 12))}
+                                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                    <button disabled={ownProfileSaving || !/^\d{12}$/.test(identityCodeDraft)}
+                                            className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{ownProfileSaving ? "Đang tạo..." : "Tạo hồ sơ"}</button>
+                                </form>}
                         </section>
                         <section className="rounded-lg border border-slate-100 p-4">
                             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Vai
@@ -328,6 +559,47 @@ export function ManagerWorkspace({accountId, email, roleCodes, permissionCodes, 
                             </div>
                         </section>
                     </div>
+                    <section className="mt-4 rounded-lg border border-slate-100 p-4">
+                        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Mật khẩu</h2>
+                        <p className="mb-3 text-xs text-slate-500">{hasPassword ? "Nhập mật khẩu hiện tại để xác nhận thay đổi." : "Tài khoản chưa có mật khẩu. Hãy tạo mật khẩu để có thể đăng nhập bằng email."}</p>
+                        {passwordError && <p role="alert"
+                                             className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{passwordError}</p>}
+                        {passwordNotice && <p role="status"
+                                              className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{passwordNotice}</p>}
+                        <form onSubmit={changeOwnPassword} className="grid gap-3 sm:grid-cols-3">
+                            {hasPassword && <label className="text-xs text-slate-600">Mật khẩu hiện tại<input required
+                                                                                                              type="password"
+                                                                                                              autoComplete="current-password"
+                                                                                                              value={passwordDraft.oldPassword}
+                                                                                                              onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                                                  ...draft,
+                                                                                                                  oldPassword: event.target.value
+                                                                                                              }))}
+                                                                                                              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>}
+                            <label className="text-xs text-slate-600">Mật khẩu mới<input required minLength={8}
+                                                                                         type="password"
+                                                                                         autoComplete="new-password"
+                                                                                         value={passwordDraft.newPassword}
+                                                                                         onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                             ...draft,
+                                                                                             newPassword: event.target.value
+                                                                                         }))}
+                                                                                         className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                            <label className="text-xs text-slate-600">Xác nhận mật khẩu mới<input required minLength={8}
+                                                                                                  type="password"
+                                                                                                  autoComplete="new-password"
+                                                                                                  value={passwordDraft.confirmPassword}
+                                                                                                  onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                                      ...draft,
+                                                                                                      confirmPassword: event.target.value
+                                                                                                  }))}
+                                                                                                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                            <div className="sm:col-span-3">
+                                <button disabled={passwordSaving}
+                                        className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{passwordSaving ? "Đang lưu..." : "Cập nhật mật khẩu"}</button>
+                            </div>
+                        </form>
+                    </section>
                     <div className="mt-4 flex justify-end">
                         <button type="button" onClick={() => setIsAccountDetailsOpen(false)}
                                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Đóng

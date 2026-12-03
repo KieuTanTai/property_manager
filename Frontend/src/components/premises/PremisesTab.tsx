@@ -1,9 +1,9 @@
-import type {PremiseRecordStatus, PremisesTabProps as Props} from "./types"
+import type {PremiseStatus, PremisesTabProps as Props} from "./types"
 import {BaseTable} from "../modules/shared"
 import {formatPremiseArea, normalizePremiseArea} from "@/scripts/format"
 
-function StatusBadge({status}: { status: PremiseRecordStatus }) {
-    const map: Record<PremiseRecordStatus, { label: string; cls: string }> = {
+function StatusBadge({status}: { status: PremiseStatus }) {
+    const map: Record<PremiseStatus, { label: string; cls: string }> = {
         available: {
             label: "Còn trống",
             cls: "bg-emerald-100 text-emerald-700 border border-emerald-200",
@@ -12,6 +12,7 @@ function StatusBadge({status}: { status: PremiseRecordStatus }) {
             label: "Đang thuê",
             cls: "bg-blue-100 text-blue-700 border border-blue-200",
         },
+        pending: {label: "Chờ ký hợp đồng", cls: "bg-violet-100 text-violet-700 border border-violet-200"},
         reserved: {
             label: "Đã đặt cọc",
             cls: "bg-amber-100 text-amber-700 border border-amber-200",
@@ -50,6 +51,7 @@ export function PremisesTab({
                     "available",
                     "rented",
                     "reserved",
+                    "pending",
                     "maintenance",
                     "deleted",
                 ] as const).map((status) => (
@@ -70,9 +72,11 @@ export function PremisesTab({
                                     ? "Đang thuê"
                                     : status === "reserved"
                                         ? "Đã đặt cọc"
-                                        : status === "maintenance"
-                                            ? "Bảo trì"
-                                            : "Đã xóa"}
+                                        : status === "pending"
+                                            ? "Chờ ký hợp đồng"
+                                            : status === "maintenance"
+                                                ? "Bảo trì"
+                                                : "Đã xóa"}
                         <span className="ml-1.5 text-gray-400">
               {status === "all"
                   ? premises.length

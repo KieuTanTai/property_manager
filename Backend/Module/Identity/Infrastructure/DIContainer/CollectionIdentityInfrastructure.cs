@@ -61,6 +61,7 @@ namespace Identity.Infrastructure.DIContainer
             services.AddHostedService(provider =>
                 provider.GetRequiredService<RsaSigningKeyRotationService>());
             services.AddSingleton<IJwtAccessTokenValidator, JwtAccessTokenValidator>();
+            services.AddHttpClient<IGoogleIdentityTokenValidator, GoogleIdentityTokenValidator>();
 
             #endregion
 

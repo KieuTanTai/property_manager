@@ -9,8 +9,8 @@ namespace Identity.Interfaces.IApplication
     {
         Task<AccountModel> RegisterAsync(string email, string password, CancellationToken cancellationToken = default);
         Task<RecordLoginResponse> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
-        Task<bool> LogoutAsync(string email, CancellationToken cancellationToken = default);
-        Task<int> ChangePasswordAsync(string email, string oldPassword, string newPassword, CancellationToken cancellationToken = default);
+        Task<RecordLoginResponse> LoginWithGoogleAsync(string credential, CancellationToken cancellationToken = default);
+        Task<int> ChangePasswordAsync(string email, string? oldPassword, string newPassword, CancellationToken cancellationToken = default);
         Task<int> InactiveAccountAsync(string email, string password, CancellationToken cancellationToken = default);
 
         // Methods for admins

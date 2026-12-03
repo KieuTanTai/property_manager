@@ -8,7 +8,8 @@ namespace Contract.Presentation.Record.Contract
         [Range(typeof(decimal), "0.01", "79228162514264337593543950335")] decimal Deposit,
         [Range(typeof(decimal), "0.01", "79228162514264337593543950335")] decimal RentalPrice,
         [Required] DateTime PremiseReturnDate,
-        IReadOnlyCollection<Guid>? RegulationIds = null);
+        IReadOnlyCollection<Guid>? RegulationIds = null,
+        [Required, MinLength(1)] IReadOnlyCollection<Guid>? PremiseIds = null);
 
     public sealed record RecordContractUpdateRequest(
         [Required] Guid AccountId,

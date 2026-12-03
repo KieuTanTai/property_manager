@@ -73,13 +73,14 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             return dueContracts.Count;
         }
 
-        public async Task<IReadOnlyList<Guid>> GetEndedContractIdsAsync(
+        public async Task<IReadOnlyList<(Guid ContractId, EContractStatus Status)>> GetEndedContractIdsAsync(
             CancellationToken cancellationToken = default)
         {
-            return await _db.Contracts.AsNoTracking()
+            var endedContracts = await _db.Contracts.AsNoTracking()
                 .Where(contract => contract.ContractStatus == EContractStatus.Expired || contract.ContractStatus == EContractStatus.Terminated)
-                .Select(contract => contract.ContractId)
+                .Select(contract => new { contract.ContractId, contract.ContractStatus })
                 .ToListAsync(cancellationToken);
+            return [.. endedContracts.Select(contract => (contract.ContractId, contract.ContractStatus))];
         }
 
         #endregion

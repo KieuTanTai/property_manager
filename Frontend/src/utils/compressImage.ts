@@ -1,4 +1,3 @@
-import imageCompression from "browser-image-compression"
 import compressionWorkerUrl from "browser-image-compression/dist/browser-image-compression.js?url"
 
 export type ImageCompressionPurpose = "avatar" | "standard"
@@ -13,6 +12,7 @@ export async function compressImageToDataUrl(file: File, purpose: ImageCompressi
     if (!file.type.startsWith("image/")) throw new Error("Vui lòng chọn một tệp hình ảnh.")
 
     const {maxBytes, maxDimension} = IMAGE_LIMITS[purpose]
+    const {default: imageCompression} = await import("browser-image-compression")
     const compressed = await imageCompression(file, {
         maxSizeMB: maxBytes / (1024 * 1024),
         maxWidthOrHeight: maxDimension,

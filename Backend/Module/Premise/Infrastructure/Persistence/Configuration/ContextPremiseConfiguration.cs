@@ -24,6 +24,12 @@ namespace Premise.Infrastructure.Persistence.Configuration
                 .HasMaxLength(50)
                 .IsRequired();
 
+            entity.Property(premise => premise.PremiseBasePrice)
+                .HasColumnName("premise_base_price")
+                .HasPrecision(18, 2)
+                .HasDefaultValue(0m)
+                .IsRequired();
+
             entity.Property(premise => premise.PremiseLocationId)
                 .HasColumnName("premise_location_id");
 

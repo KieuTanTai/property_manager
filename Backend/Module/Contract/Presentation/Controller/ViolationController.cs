@@ -57,7 +57,7 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Violation creation request conflicted with the current application state.");
-                return Conflict(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
@@ -105,7 +105,7 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Violation update request could not be applied to the current application state.");
-                return NotFound(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
@@ -144,7 +144,7 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Violation deletion request conflicted with the current application state.");
-                return Conflict(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {

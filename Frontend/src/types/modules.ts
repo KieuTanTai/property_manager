@@ -7,7 +7,7 @@ import type {ContractStatus} from "./contracts"
 export type {ContractStatus} from "./contracts"
 export type InvoiceStatus = "unpaid" | "paid" | "overdue"
 export type TicketType = "review" | "complaint" | "violation" | "feedback"
-export type PremiseStatus = "reserved" | "rented" | "available" | "maintenance"
+export type PremiseStatus = "reserved" | "pending" | "rented" | "available" | "maintenance"
 
 export interface Contract {
     id: string
@@ -66,6 +66,7 @@ export interface Premise {
     premiseName: string,
     premiseLocation: string,
     premiseStatus: PremiseStatus,
+    premiseBasePrice: number,
     premisePosition: number,
     premiseFloor: number,
     premiseArea: string,

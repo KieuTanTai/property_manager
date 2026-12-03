@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.SignalR;
 using Shared.Logging;
 
@@ -56,10 +58,10 @@ namespace TicketAndNotification.Infrastructure.SignalR
 
         private static bool FixedTimeEquals(string expected, string provided)
         {
-            var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
-            var providedBytes = System.Text.Encoding.UTF8.GetBytes(provided);
+            var expectedBytes = Encoding.UTF8.GetBytes(expected);
+            var providedBytes = Encoding.UTF8.GetBytes(provided);
             return expectedBytes.Length == providedBytes.Length
-                   && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
+                   && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
         }
     }
 }

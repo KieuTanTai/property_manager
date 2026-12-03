@@ -37,7 +37,8 @@ const emptyForm: ContractForm = {
     premiseReturnDate: "",
     status: "PendingApproval",
     terminationDate: "",
-    regulationIds: []
+    regulationIds: [],
+    premiseIds: []
 }
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
 const editableContractStatuses: ContractStatus[] = ["PendingApproval", "PendingSignature", "Signed"]
@@ -64,8 +65,9 @@ export function ContractsModule({
                                 }: ContractsModuleProps) {
     const [contracts, setContracts] = useState<ContractModel[]>([])
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
-    const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
     const [premises, setPremises] = useState<PremiseModel[]>([])
+    const [contractPremises, setContractPremises] = useState<Array<Pick<PremiseModel, "premiseId" | "premiseName" | "premiseBasePrice" | "premiseArea" | "premiseFloor" | "premisePosition" | "premiseStatus">>>([])
+    const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
     const [invoiceModels, setInvoiceModels] = useState<MonthlyInvoiceModel[]>([])
     const [filter, setFilter] = useState<ContractStatus | "all">("all")
     const [selected, setSelected] = useState<ContractModel | null>(null)
@@ -131,6 +133,12 @@ export function ContractsModule({
             active = false
         }
     }, [accountId, ownOnly])
+
+    useEffect(() => {
+        let active = true
+        void premiseApi.getPremise().then((items) => { if (active) setPremises(items) }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng.") })
+        return () => { active = false }
+    }, [])
 
     useEffect(() => {
         let active = true
@@ -215,7 +223,8 @@ export function ContractsModule({
     const openCreate = () => {
         setForm({
             ...emptyForm,
-            regulationIds: regulations.filter((item) => item.regulationIsActive).map((item) => item.regulationId)
+            regulationIds: regulations.filter((item) => item.regulationIsActive).map((item) => item.regulationId),
+            premiseIds: []
         });
         setCustomerIdentityInput("")
         setCustomerPickerOpen(false)
@@ -224,6 +233,8 @@ export function ContractsModule({
     }
     const openDetail = (item: ContractModel) => {
         setSelected(item);
+        setContractPremises([])
+        void premiseApi.premisesByContract(item.contractId).then((items) => setContractPremises(items)).catch(() => setContractPremises([]))
         setEditing(false);
         setModal("detail")
     }
@@ -238,7 +249,8 @@ export function ContractsModule({
             premiseReturnDate: toDateInput(selected.contractPremiseReturnDate),
             status: selected.contractStatus,
             terminationDate: toDateInput(selected.contractTerminationDate ?? ""),
-            regulationIds: selected.contractRegulations.map((regulation) => regulation.regulationId)
+            regulationIds: selected.contractRegulations.map((regulation) => regulation.regulationId),
+            premiseIds: []
         })
         setEditing(true)
     }
@@ -269,7 +281,8 @@ export function ContractsModule({
                 deposit: Number(form.deposit),
                 rentalPrice: Number(form.rentalPrice),
                 premiseReturnDate: new Date(`${form.premiseReturnDate}T00:00:00`).toISOString(),
-                regulationIds: form.regulationIds
+                regulationIds: form.regulationIds,
+                premiseIds: modal === "add" ? form.premiseIds : []
             }
             const saved = modal === "add"
                 ? await contractApi.createContract(base)
@@ -291,7 +304,7 @@ export function ContractsModule({
         }
     }
 
-    const valid = form.accountId.trim().length > 0 && Number(form.deposit) > 0 && Number(form.rentalPrice) > 0 && Boolean(form.premiseReturnDate)
+    const valid = form.accountId.trim().length > 0 && Number(form.deposit) > 0 && Number(form.rentalPrice) > 0 && Boolean(form.premiseReturnDate) && (modal !== "add" || form.premiseIds.length > 0)
     const renderForm = (edit: boolean) => <div
         className={!edit ? "grid gap-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : ""}>
         {!edit && <aside className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -368,6 +381,22 @@ export function ContractsModule({
                             {selectedAccount ? `Hợp đồng sẽ lưu Account ID: ${selectedAccount.accountId}` : "Bấm vào ô hoặc mũi tên để chọn từ danh sách khách hàng; cũng có thể nhập CCCD."}
                         </p>
                     </>}</FormField>
+                {!edit && <FormField label="Mặt bằng còn trống">
+                    <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-2">
+                        {premises.filter((premise) => premise.premiseStatus.toLowerCase() === "available").map((premise) => {
+                            const checked = form.premiseIds.includes(premise.premiseId)
+                            return <label key={premise.premiseId} className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-slate-50">
+                                <input type="checkbox" checked={checked} onChange={() => setForm((current) => {
+                                    const premiseIds = checked ? current.premiseIds.filter((id) => id !== premise.premiseId) : [...current.premiseIds, premise.premiseId]
+                                    const total = premises.filter((item) => premiseIds.includes(item.premiseId)).reduce((sum, item) => sum + item.premiseBasePrice, 0)
+                                    return {...current, premiseIds, rentalPrice: String(total)}
+                                })}/>
+                                <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{premise.premiseName} · Tầng {premise.premiseFloor} · {premise.premiseArea} m²</span><span className="text-xs text-slate-500">{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</span></span>
+                            </label>
+                        })}
+                        {!premises.some((premise) => premise.premiseStatus.toLowerCase() === "available") && <p className="p-2 text-sm text-slate-500">Không còn mặt bằng trống.</p>}
+                    </div>
+                </FormField>}
                 <FormField label="Ngày hoàn trả mặt bằng"><input className={inputCls} required type="date"
                                                                  value={form.premiseReturnDate}
                                                                  onChange={(event) => setForm({
@@ -383,7 +412,7 @@ export function ContractsModule({
                         deposit: event.target.value
                     })
                 }}/></FormField>
-                <FormField label="Giá thuê (VND)"><input className={inputCls} required type="number" min="1" step="1"
+                <FormField label="Giá thuê tổng (VND/tháng)"><input className={inputCls} required type="number" min="1" step="1" readOnly={!edit}
                                                          value={form.rentalPrice} onChange={(event) => {
                     if (!isIntegerAmountInput(event.target.value)) return
                     setForm({
@@ -539,10 +568,9 @@ export function ContractsModule({
                         className="break-all font-mono text-sm">{selected.contractId}</p></div>
                     <ContractStatusBadge status={selected.contractStatus}/></div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Khách thuê</p><p
-                        className="mt-1 text-sm">{getTenantName(selected)}</p></div>
-                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Mặt bằng</p><p
-                        className="mt-1 text-sm">{getContractPremiseNames(selected.contractId)}</p></div>
+                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Account ID</p><p
+                        className="mt-1 break-all font-mono text-xs">{selected.contractAccountId}</p></div>
+                    <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3"><div className="pr-3"><p className="text-xs text-slate-500">Tiền đặt cọc</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractDeposit).toLocaleString("vi-VN")} ₫</p></div><div className="pl-3"><p className="text-xs text-slate-500">Giá thuê hợp đồng / tháng</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractRentalPrice).toLocaleString("vi-VN")} ₫</p></div></div>
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3">
                         <div className="pr-3"><p className="text-xs text-slate-500">Ngày hoàn trả</p>
                             <p className="mt-1 text-sm">{new Date(selected.contractPremiseReturnDate).toLocaleDateString("vi-VN")}</p>
@@ -558,6 +586,9 @@ export function ContractsModule({
                         <p className="mt-1 text-sm">{new Date(selected.contractUpdatedAt).toLocaleString("vi-VN")}</p>
                     </div>
                 </div>
+                <section className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="mb-2 text-sm font-semibold">Mặt bằng trong hợp đồng</h3>
+                    {contractPremises.length ? <ul className="space-y-2">{contractPremises.map((premise) => <li key={premise.premiseId} className="flex justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"><span>{premise.premiseName} · Tầng {premise.premiseFloor} · Vị trí {premise.premisePosition} · {premise.premiseArea} m² <small className="ml-2 text-slate-500">({premise.premiseStatus})</small></span><strong>{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</strong></li>)}</ul> : <p className="text-xs text-slate-500">Chưa gắn mặt bằng hoặc đang tải dữ liệu.</p>}
+                </section>
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
                     <section><h3 className="mb-2 text-sm font-semibold">Regulations</h3>
                         <ul className="max-h-52 space-y-2 overflow-y-auto pr-1 text-sm text-slate-600">{selected.contractRegulations.map((item) =>

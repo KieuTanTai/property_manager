@@ -18,6 +18,7 @@ namespace Premise.Presentation.Record.Premise
         [RegularExpression(ModelFieldGuard.PremiseAreaPattern, ErrorMessage = "Diện tích chỉ được chứa chữ số và tối đa một dấu thập phân.")]
         string PremiseArea,
         [StringLength(100)]
-        string? PremiseDescription
+        string? PremiseDescription,
+        [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal PremiseBasePrice = 0
     );
 }

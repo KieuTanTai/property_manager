@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Identity.Interfaces;
 using Identity.Interfaces.IApplication;
 using Identity.Models.Account;
@@ -17,6 +19,7 @@ namespace Identity.Presentation.Controller
         IAccountApplication accountApplication,
         IIdentityHelper<AccountModel> helper,
         IMappingHelper apiHelper,
+        IConfiguration configuration,
         ILogger<AccountController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
@@ -25,6 +28,8 @@ namespace Identity.Presentation.Controller
         private readonly IAccountApplication _accountApplication = accountApplication;
 
         private readonly IMappingHelper _apiHelper = apiHelper;
+
+        private readonly IConfiguration _configuration = configuration;
 
         private readonly IIdentityHelper<AccountModel> _helper = helper;
 
@@ -41,12 +46,34 @@ namespace Identity.Presentation.Controller
 
         private bool IsValidPasswordChange(RecordUpdateAccountPasswordRequest request)
         {
-            return IsValidCredentials(request.Email, request.OldPassword) && _helper.IsPasswordValid(request.NewPassword) && !string.Equals(request.OldPassword, request.NewPassword, StringComparison.Ordinal);
+            return _helper.IsEmailValid(request.Email)
+                   && (string.IsNullOrWhiteSpace(request.OldPassword) || _helper.IsPasswordValid(request.OldPassword))
+                   && _helper.IsPasswordValid(request.NewPassword)
+                   && !string.Equals(request.OldPassword, request.NewPassword, StringComparison.Ordinal);
+        }
+
+        private bool TryGetAuthenticatedAccountId(out Guid accountId)
+        {
+            accountId = Guid.Empty;
+            var expectedKey = _configuration["INTERNAL_GATEWAY_API_KEY"];
+            var providedKey = Request.Headers["X-Internal-Gateway-Key"].ToString();
+            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
+            {
+                return false;
+            }
+
+            var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
+            var providedBytes = Encoding.UTF8.GetBytes(providedKey);
+            return expectedBytes.Length == providedBytes.Length
+                   && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes)
+                   && Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out accountId);
         }
 
         private bool IsValidAccountModel(AccountModel account, bool requireId)
         {
-            return (!requireId || account.AccountId != Guid.Empty) && _helper.IsEmailValid(account.AccountEmail) && !string.IsNullOrWhiteSpace(account.AccountPassword) && account.AccountPassword.Length <= 255;
+            return (!requireId || account.AccountId != Guid.Empty)
+                   && _helper.IsEmailValid(account.AccountEmail)
+                   && (!string.IsNullOrWhiteSpace(account.AccountPassword) && account.AccountPassword.Length <= 255 || !string.IsNullOrWhiteSpace(account.AccountGoogleId));
         }
 
         private bool AreValidAccountsForUpdate(IReadOnlyCollection<AccountModel>? accounts)
@@ -83,12 +110,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account analytics request was canceled.");
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account analytics request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -122,12 +149,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Get all accounts by role code request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Get all accounts by role code request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -155,12 +182,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account status request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account status list request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -185,12 +212,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account lookup request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account lookup request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -218,12 +245,12 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account registration request was canceled.");
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account registration request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -246,12 +273,38 @@ namespace Identity.Presentation.Controller
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account login request was canceled.");
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account login request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        [RequireHttps]
+        [HttpPost("login/google")]
+        public async Task<IActionResult> LoginWithGoogleAsync([FromBody] RecordGoogleLoginRequest requestDto, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                _logger.LogLayerInformation(_logPool, Module, Layer, "Google account login request received.");
+
+                var response = await _accountApplication.LoginWithGoogleAsync(requestDto.Credential, cancellationToken);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return ApiExceptionResponse.FromException(ex);
+            }
+            catch (OperationCanceledException)
+            {
+                return BadRequest("Google login request was canceled.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogLayerError(_logPool, Module, Layer, ex, "Google account login request failed.");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -262,42 +315,16 @@ namespace Identity.Presentation.Controller
             return Ok(new { sessionInstanceId = SessionInstanceId });
         }
 
-        /// ! NOTE: DON'T USE THIS ENDPOINT FOR LOGOUT, IT WILL CALL A NOT IMPLEMENTED METHOD ON APPLICATION LAYER
-        [RequireHttps]
-        [HttpPost("logout")]
-        public async Task<IActionResult> LogoutAsync(
-            [FromQuery] string email,
-            CancellationToken cancellationToken = default)
-        {
-            _logger.LogLayerInformation(_logPool, Module, Layer, "Account logout request received.");
-            if (!_helper.IsEmailValid(email))
-            {
-                _logger.LogLayerWarning(_logPool, Module, Layer, "Account logout request rejected because the account identifier is invalid.");
-                return BadRequest("A valid email is required.");
-            }
-
-            try
-            {
-                var result = await _accountApplication.LogoutAsync(email, cancellationToken);
-                return result ? Ok(result) : BadRequest("Could not logout account.");
-            }
-            catch (OperationCanceledException ex)
-            {
-                _logger.LogLayerDebug(_logPool, Module, Layer, "Account logout request was canceled.");
-                return BadRequest($"Request canceled. {ex.Message}");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogLayerError(_logPool, Module, Layer, ex, "Account logout request failed.");
-                return BadRequest($"An error occurred. {ex.Message}");
-            }
-        }
-
         [RequireHttps]
         [HttpPut("password/change")]
         public async Task<IActionResult> ChangePasswordAsync([FromBody] RecordUpdateAccountPasswordRequest requestDto, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerInformation(_logPool, Module, Layer, "Account password change request received.");
+
+            if (!TryGetAuthenticatedAccountId(out var authenticatedAccountId))
+            {
+                return Unauthorized("Authenticated account identity could not be established.");
+            }
 
             if (!IsValidPasswordChange(requestDto))
             {
@@ -307,6 +334,12 @@ namespace Identity.Presentation.Controller
 
             try
             {
+                var account = await _accountApplication.GetAccountByEmailAsync(requestDto.Email, cancellationToken);
+                if (account?.AccountId != authenticatedAccountId)
+                {
+                    return Forbid();
+                }
+
                 var result = await _accountApplication.ChangePasswordAsync(requestDto.Email, requestDto.OldPassword, requestDto.NewPassword, cancellationToken);
                 if (result == 0)
                 {
@@ -316,12 +349,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Password change request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -345,12 +378,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account activation request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -375,12 +408,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account update range request failed.");
-                return BadRequest($"An error occurred \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -409,12 +442,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Account deactivation request failed.");
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 
@@ -439,12 +472,12 @@ namespace Identity.Presentation.Controller
             }
             catch (OperationCanceledException ex)
             {
-                return BadRequest($"request canceled! \n {ex.Message}");
+                return ApiExceptionResponse.FromException(ex);
             }
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Admin account deactivation request failed.");
-                return BadRequest(ex.Message);
+                return ApiExceptionResponse.FromException(ex);
             }
         }
 

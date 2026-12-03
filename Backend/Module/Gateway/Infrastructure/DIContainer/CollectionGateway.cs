@@ -1,8 +1,8 @@
+using System.Threading.RateLimiting;
 using Gateway.Interfaces.Authorization;
 using Gateway.Services;
 using Shared.DIContainer;
 using Shared.Logging;
-using System.Threading.RateLimiting;
 
 namespace Gateway.Infrastructure.DIContainer
 {
@@ -21,11 +21,9 @@ namespace Gateway.Infrastructure.DIContainer
 
             services.AddSingleton<ILogPool, LogPool>();
 
-            services.AddRateLimiter(options =>
-            {
+            services.AddRateLimiter(options => {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                {
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => {
                     // Read-only API calls are intentionally not rate limited here. They are
                     // canceled by the client when a page reloads or unmounts. Limit writes
                     // and credential endpoints together by module API group.
@@ -44,23 +42,22 @@ namespace Gateway.Infrastructure.DIContainer
 
                     return RateLimitPartition.GetFixedWindowLimiter(
                         partitionKey,
-                        factory: _ => new FixedWindowRateLimiterOptions
+                        _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = Math.Max(1, permitLimit),
                             Window = TimeSpan.FromSeconds(Math.Max(1, windowSeconds)),
                             QueueLimit = 0,
-                            AutoReplenishment = true,
+                            AutoReplenishment = true
                         });
                 });
-                options.OnRejected = async (context, cancellationToken) =>
-                {
+                options.OnRejected = async (context, cancellationToken) => {
                     context.HttpContext.Response.ContentType = "application/problem+json";
                     await context.HttpContext.Response.WriteAsJsonAsync(new
                     {
                         type = "about:blank",
                         title = "Too many requests",
                         status = StatusCodes.Status429TooManyRequests,
-                        detail = "Rate limit exceeded. Try again after the configured window resets.",
+                        detail = "Rate limit exceeded. Try again after the configured window resets."
                     }, cancellationToken);
                 };
             });
@@ -96,7 +93,7 @@ namespace Gateway.Infrastructure.DIContainer
                 "contract" or "regulation" or "invoice" or "receipt" or "contact" or "violation" => "contract",
                 "premise" or "location" or "product" or "businesstype" or "business-type" => "premise",
                 "ticket" or "ticketmedia" or "ticket-medias" or "notifications" or "notification-recipients" => "ticket-notification",
-                _ => "other-api",
+                _ => "other-api"
             };
         }
     }

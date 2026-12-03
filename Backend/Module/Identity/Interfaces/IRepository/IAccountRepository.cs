@@ -22,6 +22,8 @@ namespace Identity.Interfaces.IRepository
         Task<AccountModel?> GetAccountAndNavigationByEmailAsync(string email, bool isGetRole = true, bool isGetAdditionalPermission = true, bool isGetProfile = false,
             CancellationToken cancellationToken = default);
 
+        Task<AccountModel?> GetAccountForLoginByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default);
     }
 }

@@ -13,6 +13,7 @@ import type {
 } from "@/types/contracts"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {createApiHeaders} from "@/api/authHeaders"
+import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
 
 const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "")
 const baseReqPageItemsLoaded = String(APP_SETTINGS.pagination.defaultPageLoaded * APP_SETTINGS.pagination.defaultPageSize)
@@ -24,13 +25,13 @@ async function request<T>(path: string, init?: RequestInit, includeAccessToken =
         response = await fetch(`${base}${path}`, {
             ...init,
             headers: createApiHeaders(
-                { ...(init?.body ? {"Content-Type": "application/json"} : {}), ...init?.headers },
+                {...(init?.body ? {"Content-Type": "application/json"} : {}), ...init?.headers},
                 includeAccessToken,
             ),
         })
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") throw error
-        throw new Error(`Không thể kết nối Gateway API tại ${base}; kiểm tra Gateway và HTTPS.`)
+        throw new Error(networkErrorMessage("Contract API"))
     }
     if (!response.ok) {
         const detail = await response.text()
@@ -40,13 +41,12 @@ async function request<T>(path: string, init?: RequestInit, includeAccessToken =
             }
             return [] as T
         }
-        throw new Error(detail || `Gateway API trả về HTTP ${response.status}.`)
+        throw new Error(apiErrorMessage(response.status, detail, "Contract request failed."))
     }
     if (response.status === 204) return undefined as T
     const contentType = response.headers.get("content-type") ?? ""
     if (!contentType.toLowerCase().includes("application/json")) {
-        const detail = (await response.text()).slice(0, 200)
-        throw new Error(`Contract API trả về nội dung không phải JSON (HTTP ${response.status}). Kiểm tra route/proxy ContactInfo. ${detail}`)
+        throw new Error(apiErrorMessage(response.status, await response.text(), "Contract API returned an invalid response."))
     }
     try {
         return await response.json() as T

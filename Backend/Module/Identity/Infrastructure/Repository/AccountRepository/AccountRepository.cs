@@ -127,6 +127,18 @@ namespace Identity.Infrastructure.Repository.AccountRepository
             return await query.FirstOrDefaultAsync(cancellationToken);
         }
 
+        public async Task<AccountModel?> GetAccountForLoginByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogLayerDebug(_logPool, Module, Layer, "Loading the account for Google login.");
+            return await _db.Accounts
+                .AsSplitQuery()
+                .Include(account => account.Roles)
+                .ThenInclude(role => role.Permissions)
+                .Include(account => account.AdditionalPermissions)
+                .Include(account => account.UserProfile)
+                .FirstOrDefaultAsync(account => account.AccountGoogleId == googleId, cancellationToken);
+        }
+
         // Paging methods
         public async Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingAsync(Guid? cursor, int pageSize,
             CancellationToken cancellationToken = default)
@@ -210,7 +222,7 @@ namespace Identity.Infrastructure.Repository.AccountRepository
             _logger.LogLayerDebug(_logPool, Module, Layer, "Preparing account creation.");
             if (string.IsNullOrWhiteSpace(accountModel.AccountEmail))
             {
-                var exception = new ArgumentException("AccountModel email is required.", nameof(accountModel.AccountEmail));
+                var exception = new ArgumentException("AccountModel email is required.", nameof(accountModel));
                 _logger.LogLayerError(_logPool, Module, Layer, exception,
                     "Account creation rejected because the account identifier is missing.");
                 throw exception;

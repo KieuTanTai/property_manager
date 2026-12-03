@@ -1,6 +1,7 @@
 using Contract.Infrastructure.Services.Options;
 using Contract.Interfaces.Services;
 using Microsoft.Extensions.Options;
+using System.Net.Http.Json;
 using Shared.Logging;
 
 namespace Contract.Infrastructure.Services
@@ -16,6 +17,27 @@ namespace Contract.Infrastructure.Services
         private const string Layer = "Infrastructure/Services";
 
         private readonly PremiseSyncOptions _options = options.Value;
+
+        public async Task<decimal> AssignPremisesAsync(Guid contractId, IReadOnlyCollection<Guid> premiseIds, CancellationToken cancellationToken = default)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_options.Premise.TrimEnd('/')}/api/Premise/rental-sync");
+            request.Content = JsonContent.Create(new { contractId, premiseIds });
+            request.Headers.Add("X-Internal-Api-Key", _options.ApiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode) throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+            var result = await response.Content.ReadFromJsonAsync<PremiseSyncResult>(cancellationToken: cancellationToken);
+            return result?.TotalBasePrice ?? 0;
+        }
+
+        public async Task SetPremisesStatusAsync(Guid contractId, string status, CancellationToken cancellationToken = default)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"{_options.Premise.TrimEnd('/')}/api/Premise/rental-sync/{contractId}/{status}");
+            request.Headers.Add("X-Internal-Api-Key", _options.ApiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode) throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+        }
+
+        private sealed record PremiseSyncResult(decimal TotalBasePrice);
 
         public async Task ReleasePremisesAsync(
             Guid contractId,
