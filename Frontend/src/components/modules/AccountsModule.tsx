@@ -99,6 +99,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     roleCodes?: string[];
     permissionCodes?: string[]
 }) {
+    const [subTab, setSubTab] = useState<"accounts" | "roles" | "permissions">("accounts")
     const isAdmin = hasRole(roleCodes, "ADMIN")
     const isManager = hasRole(roleCodes, "MANAGER")
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
@@ -138,6 +139,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     const [avatarFile, setAvatarFile] = useState<File | null>(null)
     const [selectedRoleId, setSelectedRoleId] = useState("")
     const [permissionIds, setPermissionIds] = useState<string[]>([])
+    const [isEditingRolePermissions, setIsEditingRolePermissions] = useState(false)
     const [showCreate, setShowCreate] = useState(false)
     const [createForm, setCreateForm] = useState({email: "", password: "", roleId: ""})
     const [loading, setLoading] = useState(true)
@@ -295,12 +297,19 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
         }
     }
 
-    const saveRolePermissions = () => {
+    const saveRolePermissions = async () => {
         if (!selectedRole) return
-        void runAction(
+        const succeeded = await runAction(
             () => identityApi.updateRolePermissions(selectedRole, permissionIds),
             `Đã cập nhật quyền của vai trò ${selectedRole.roleName}.`,
         )
+        if (succeeded) setIsEditingRolePermissions(false)
+    }
+
+    const editRolePermissions = (role: RoleModel) => {
+        setSelectedRoleId(role.roleId)
+        setPermissionIds(role.permissions.map((permission) => permission.permissionId))
+        setIsEditingRolePermissions(true)
     }
 
     const createAccount = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -418,8 +427,8 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     return (
         <div className="-m-8 flex min-h-[calc(100vh-49px)] flex-col bg-[#f8fafc]">
             <ModulePageHeader
-                title="Quản lý Định danh & Tài khoản"
-                description="Dữ liệu trực tiếp từ Identity API · tài khoản, vai trò và quyền"
+                title="Quản lý định danh"
+                description="Quản lý tài khoản, vai trò và quyền"
                 flush={false}
             />
 
@@ -432,7 +441,15 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 {notice && <div role="status"
                                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
-                <section className="flex flex-wrap items-center gap-3">
+                <nav className="flex w-fit flex-wrap gap-1 rounded-lg bg-slate-100 p-1" aria-label="Danh mục định danh">
+                    {([ ["accounts", "Tài khoản"], ["roles", "Vai trò"], ["permissions", "Quyền"] ] as const).map(([tab, label]) =>
+                        <button key={tab} type="button" onClick={() => setSubTab(tab)}
+                                aria-current={subTab === tab ? "page" : undefined}
+                                className={`rounded-md px-4 py-2 text-sm font-medium ${subTab === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{label}</button>)
+                    }
+                </nav>
+
+                {subTab === "accounts" && <section className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2 whitespace-nowrap">
                         <label className="text-sm text-slate-600" htmlFor="account-status">Trạng thái</label>
                         <select id="account-status" className={selectCls} value={status}
@@ -467,9 +484,9 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                                     onClick={() => setShowCreate(true)}>Tạo tài khoản
                             </button>}
                     </div>
-                </section>
+                </section>}
 
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+                {subTab === "accounts" && <div>
                     <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm">
                         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                             <div className="flex"><h2 className="font-semibold text-slate-900">Danh sách tài khoản</h2>
@@ -528,51 +545,62 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                         />
                     </section>
 
-                    {canEditRoleDefinitions &&
-                        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-sm">
-                            <div className="mb-4"><h2 className="font-semibold text-slate-900">Quyền của vai trò</h2><p
-                                className="mt-1 text-xs text-slate-500">Cập nhật qua AuthorizationController</p></div>
-                            <FormField label="Vai trò">
-                                <select className={selectCls} value={selectedRoleId} disabled={saving}
-                                        onChange={(event) => setSelectedRoleId(event.target.value)}>
-                                    {roles.map((role) => <option key={role.roleId}
-                                                                 value={role.roleId}>{role.roleName} ({role.roleCode})</option>)}
-                                </select>
-                            </FormField>
-                            {selectedRole ? <>
-                                <div className="mb-3 flex items-center justify-between gap-2"><p
-                                    className="text-xs font-semibold uppercase tracking-wide text-slate-500">Permission</p>
-                                    <div className="flex items-center gap-3"><span
-                                        className="text-xs text-slate-500">{permissionIds.length} đã chọn</span>
-                                        <button type="button"
-                                                className="text-xs font-medium text-blue-700 hover:text-blue-800"
-                                                disabled={saving || permissions.length === 0}
-                                                onClick={() => setPermissionIds(permissionIds.length === permissions.length ? [] : permissions.map((permission) => permission.permissionId))}>
-                                            {permissionIds.length === permissions.length && permissions.length > 0 ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-                                        </button>
-                                    </div>
-                                </div>
-                                <div
-                                    className="max-h-97.5 space-y-1 overflow-y-auto rounded-lg border border-slate-100 p-2">
-                                    {permissions.map((permission) => <label key={permission.permissionId}
-                                                                            className="flex cursor-pointer items-start gap-2 rounded-md p-2 hover:bg-slate-50"><input
-                                        type="checkbox" className="mt-0.5 accent-blue-600" disabled={saving}
-                                        checked={permissionIds.includes(permission.permissionId)}
-                                        onChange={(event) => setPermissionIds((ids) => event.target.checked ? [...ids, permission.permissionId] : ids.filter((id) => id !== permission.permissionId))}/><span><span
-                                        className="block text-xs font-medium text-slate-800">{permission.permissionName}</span><span
-                                        className="text-[11px] text-slate-500">{permission.permissionCode}</span></span></label>)}
-                                    {permissions.length === 0 &&
-                                        <p className="p-3 text-xs text-slate-500">Backend chưa trả về permission.</p>}
-                                </div>
-                                <button
-                                    className={`${buttonCls} mt-4 w-full bg-[#0f52ff] text-white hover:bg-[#0a42dd]`}
-                                    disabled={saving || permissionIds.length === 0} onClick={saveRolePermissions}>Lưu
-                                    quyền vai trò
-                                </button>
-                            </> : <p className="text-sm text-slate-500">Chưa có vai trò từ Backend.</p>}
-                        </section>}
                 </div>
+                }
+
+                {subTab === "roles" && <BaseTable
+                    rows={roles}
+                    getRowKey={(role) => role.roleId}
+                    loading={loading}
+                    emptyMessage="Chưa có vai trò."
+                    tableClassName="w-full min-w-180 text-sm"
+                    columns={[
+                        {key: "name", header: "Vai trò", render: (role) => <><span className="block font-medium">{role.roleName}</span><span className="text-xs text-slate-500">{role.roleCode}</span></>},
+                        {key: "description", header: "Mô tả", render: (role) => role.roleDescription || "—"},
+                        {key: "permissions", header: "Số quyền", render: (role) => role.permissions.length},
+                        {key: "status", header: "Trạng thái", render: (role) => role.roleIsActive ? "Hoạt động" : "Ngừng hoạt động"},
+                        {key: "actions", header: "Thao tác", render: (role) => canEditRoleDefinitions
+                            ? <button type="button" className={`${buttonCls} border border-blue-200 text-blue-700 hover:bg-blue-50`} onClick={() => editRolePermissions(role)}>Chỉnh sửa</button>
+                            : <span className="text-slate-400">Chỉ xem</span>},
+                    ]}
+                />}
+
+                {subTab === "permissions" && <BaseTable
+                    rows={permissions}
+                    getRowKey={(permission) => permission.permissionId}
+                    loading={loading}
+                    emptyMessage="Chưa có quyền."
+                    tableClassName="w-full min-w-180 text-sm"
+                    columns={[
+                        {key: "name", header: "Quyền", render: (permission) => permission.permissionName},
+                        {key: "code", header: "Mã quyền", render: (permission) => <span className="font-mono text-xs">{permission.permissionCode}</span>},
+                        {key: "description", header: "Mô tả", render: (permission) => permission.permissionDescription || "—"},
+                        {key: "status", header: "Trạng thái", render: (permission) => permission.permissionIsActive ? "Hoạt động" : "Ngừng hoạt động"},
+                    ]}
+                />}
             </main>
+
+            {isEditingRolePermissions && selectedRole && <Modal title={`Chỉnh sửa quyền · ${selectedRole.roleName}`} onClose={() => setIsEditingRolePermissions(false)} wide>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="text-sm text-slate-500">{permissionIds.length} quyền được gán</p>
+                    <button type="button" className="text-sm font-medium text-blue-700" disabled={saving || permissions.length === 0}
+                            onClick={() => setPermissionIds(permissionIds.length === permissions.length ? [] : permissions.map((permission) => permission.permissionId))}>
+                        {permissionIds.length === permissions.length && permissions.length > 0 ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                    </button>
+                </div>
+                <div className="max-h-[60vh] space-y-1 overflow-y-auto rounded-lg border border-slate-100 p-2">
+                    {permissions.map((permission) => <label key={permission.permissionId} className="flex cursor-pointer items-start gap-2 rounded-md p-2 hover:bg-slate-50">
+                        <input type="checkbox" className="mt-0.5 accent-blue-600" disabled={saving}
+                               checked={permissionIds.includes(permission.permissionId)}
+                               onChange={(event) => setPermissionIds((ids) => event.target.checked ? [...ids, permission.permissionId] : ids.filter((id) => id !== permission.permissionId))}/>
+                        <span><span className="block text-sm font-medium text-slate-800">{permission.permissionName}</span><span className="text-xs text-slate-500">{permission.permissionCode}</span></span>
+                    </label>)}
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                    <button type="button" className={`${buttonCls} border border-slate-200`} disabled={saving} onClick={() => setIsEditingRolePermissions(false)}>Hủy</button>
+                    <button type="button" className={`${buttonCls} bg-blue-600 text-white`} disabled={saving} onClick={() => void saveRolePermissions()}>{saving ? "Đang lưu…" : "Lưu thay đổi"}</button>
+                </div>
+            </Modal>}
 
             {selectedAccount &&
                 <Modal title="Chi tiết tài khoản" onClose={() => setSelectedAccount(null)} wide>

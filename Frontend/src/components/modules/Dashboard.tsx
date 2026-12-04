@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts"
+import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
 import type {TicketModel} from "@/api/ticketAndNotification"
 import {ticketApi} from "@/api/ticketAndNotification"
@@ -7,13 +8,14 @@ import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
 import type {PremiseModel} from "@/components/premises/types"
 import {fmt} from "@/scripts/format.ts"
 import type {PremiseStatus} from "../premises/types"
-import {ModulePageHeader} from "./shared"
+import {formatProfileFullName, ModulePageHeader} from "./shared"
 
 type DashboardData = {
     premises: PremiseModel[]
     contracts: ContractModel[]
     invoices: MonthlyInvoiceModel[]
     tickets: TicketModel[]
+    customerAccounts: Awaited<ReturnType<typeof identityApi.getAccountsByRoleCode>>
 }
 
 function StatCard({label, value, sub, color}: { label: string; value: string | number; sub?: string; color: string }) {
@@ -28,7 +30,7 @@ function StatCard({label, value, sub, color}: { label: string; value: string | n
 }
 
 export function Dashboard() {
-    const [data, setData] = useState<DashboardData>({premises: [], contracts: [], invoices: [], tickets: []})
+    const [data, setData] = useState<DashboardData>({premises: [], contracts: [], invoices: [], tickets: [], customerAccounts: []})
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
 
@@ -52,8 +54,9 @@ export function Dashboard() {
             loadPages((cursor, signal) => contractApi.contracts(cursor, signal)),
             loadPages((cursor, signal) => contractApi.invoices(cursor, signal)),
             ticketApi.tickets(controller.signal),
-        ]).then(([premises, contracts, invoices, tickets]) => {
-            if (!controller.signal.aborted) setData({premises, contracts, invoices, tickets})
+            identityApi.getAccountsByRoleCode("Customer").catch(() => []),
+        ]).then(([premises, contracts, invoices, tickets, customerAccounts]) => {
+            if (!controller.signal.aborted) setData({premises, contracts, invoices, tickets, customerAccounts})
         }).catch((cause: unknown) => {
             if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không tải được tổng quan.")
         }).finally(() => {
@@ -72,6 +75,10 @@ export function Dashboard() {
     const totalRevenue = data.invoices
         .filter((invoice) => invoice.invoiceStatus === "Paid")
         .reduce((sum, invoice) => sum + (invoice.invoiceTotalAmount ?? 0), 0)
+    const getContractCustomerName = (accountId: string) => {
+        const account = data.customerAccounts.find((item) => item.accountId.toLowerCase() === accountId.toLowerCase())
+        return formatProfileFullName(account?.userProfile) || account?.accountEmail || "khách thuê"
+    }
 
     const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "pending", "maintenance"]
     const statusValues: Record<PremiseStatus, PremiseModel["premiseStatus"]> = {
@@ -87,7 +94,7 @@ export function Dashboard() {
     const recentActivity = [
         ...data.contracts.map((contract) => ({
             id: `contract-${contract.contractId}`, date: contract.contractCreatedAt,
-            text: `Hợp đồng ${contract.contractId} · ${contract.contractStatus}`,
+            text: `Hợp đồng của ${getContractCustomerName(contract.contractAccountId)} · ${contract.contractStatus}`,
             color: "text-blue-600", icon: "edit_note",
         })),
         ...data.invoices.map((invoice) => ({

@@ -70,7 +70,7 @@ namespace Identity.Models.Account
 
         [MaxLength(255)] public string? AccountPassword { get; private set; }
 
-        [MaxLength(255)] public string? AccountGoogleId { get; }
+        [MaxLength(255)] public string? AccountGoogleId { get; private set; }
 
         public bool AccountIsActive { get; private set; } = true;
 
@@ -121,6 +121,11 @@ namespace Identity.Models.Account
         public void SetUserProfile(UserProfileModel userProfile)
         {
             UserProfile = userProfile;
+        }
+        
+        public void SetGoogleId(string googleId)
+        {
+            AccountGoogleId = ModelFieldGuard.Required(googleId, 255, nameof(googleId));
         }
 
         #endregion

@@ -1,4 +1,4 @@
-import {type FormEvent, useEffect, useState} from "react"
+import {type SubmitEvent, useEffect, useState} from "react"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {usePopupTransition} from "../modules/shared"
 import {identityApi} from "@/api/identity"
@@ -69,7 +69,7 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
         setAvatarFile(null)
         setEditing(true)
     }
-    const saveProfile = async (event: FormEvent) => {
+    const saveProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!profile) return
         setSaving(true);
@@ -96,7 +96,7 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
             setSaving(false)
         }
     }
-    const createProfile = async (event: FormEvent) => {
+    const createProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         setSaving(true);
         setError("")
@@ -112,7 +112,7 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
             setSaving(false)
         }
     }
-    const changePassword = async (event: FormEvent) => {
+    const changePassword = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         setError("");
         setNotice("")

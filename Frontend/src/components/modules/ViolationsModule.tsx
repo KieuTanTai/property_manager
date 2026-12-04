@@ -107,7 +107,7 @@ export function ViolationsModule({
 
     const openView = (item: Violation) => {
         setSelected(item)
-        setForm({...item})
+        setForm({...item, tenant: getTenant(item.contractId)})
         setIsEditing(false)
         setModal("view")
     }
@@ -274,13 +274,13 @@ export function ViolationsModule({
                 {modal === "view" && selected &&
                     <FormField label="Mã vi phạm"><input className={inputCls} value={selected.id}
                                                          disabled/></FormField>}
-                <FormField label="Mã hợp đồng"><select required className={selectCls} value={form.contractId}
-                                                       disabled={modal === "view" || readOnly} onChange={(event) => {
-                    const contractId = event.target.value;
-                    setForm({...form, contractId, tenant: getTenant(contractId)})
-                }}>{contracts.map((contract) => <option key={contract.contractId}
-                                                        value={contract.contractId}>{contract.contractId}</option>)}</select></FormField>
-                <FormField label="Khách thuê"><input className={inputCls} value={form.tenant} disabled/></FormField>
+                {modal === "view" ? <FormField label="Người vi phạm"><input className={inputCls} value={form.tenant} disabled/></FormField> :
+                    <FormField label="Hợp đồng · khách thuê"><select required className={selectCls} value={form.contractId}
+                                                                     disabled={readOnly} onChange={(event) => {
+                        const contractId = event.target.value;
+                        setForm({...form, contractId, tenant: getTenant(contractId)})
+                    }}>{contracts.map((contract) => <option key={contract.contractId}
+                                                            value={contract.contractId}>{getTenant(contract.contractId)}</option>)}</select></FormField>}
                 <FormField label="Ngày vi phạm"><input required type="date" className={inputCls} value={form.date}
                                                        disabled={disabled} onChange={(event) => setForm({
                     ...form,

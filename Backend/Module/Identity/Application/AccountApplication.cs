@@ -320,18 +320,26 @@ namespace Identity.Application
         private async Task<AccountModel> RegisterGoogleAccountAsync(GoogleIdentity google, CancellationToken cancellationToken)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Google account registration operation started.");
-            await EnsureEmailAvailableAsync(google.Email, cancellationToken);
-
-            var account = new AccountModel(google.Email, null, google.GoogleId, true, true);
-            await _accountRepository.AddAsync(account, cancellationToken);
-            var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-            if (affectedRows == 0)
+            var affectedRows = 0;
+            try
             {
-                throw new InvalidOperationException("Failed to create Google account.");
-            }
+                var existedAccount = await GetAccountByEmailAsync(google.Email, true, cancellationToken);
+                existedAccount.SetGoogleId(google.GoogleId);
+                affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
+                return affectedRows == 0 ? throw new InvalidOperationException("Failed to link Google account.") : existedAccount;
 
-            _logger.LogLayerInformation(_logPool, Module, Layer, "Google account registration completed.");
-            return account;
+            }
+            catch (Exception)
+            {
+                var account = new AccountModel(google.Email, null, google.GoogleId, true, true);
+                await _accountRepository.AddAsync(account, cancellationToken);
+                affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
+                return affectedRows == 0 ? throw new InvalidOperationException("Failed to create Google account.") : account;
+            }
+            finally
+            {
+                _logger.LogLayerInformation(_logPool, Module, Layer, "Google account registration completed.");
+            }
         }
 
         private RecordLoginResponse CreateLoginResponse(AccountModel account)

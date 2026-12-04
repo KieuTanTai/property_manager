@@ -10,7 +10,6 @@ import type {
     ContractModel,
     ContractsModuleProps,
     ContractStatus,
-    MonthlyInvoiceModel,
     RegulationModel
 } from "@/types/contracts.ts"
 import type {PremiseModel} from "@/components/premises/types"
@@ -68,7 +67,7 @@ export function ContractsModule({
     const [premises, setPremises] = useState<PremiseModel[]>([])
     const [contractPremises, setContractPremises] = useState<Array<Pick<PremiseModel, "premiseId" | "premiseName" | "premiseBasePrice" | "premiseArea" | "premiseFloor" | "premisePosition" | "premiseStatus">>>([])
     const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
-    const [invoiceModels, setInvoiceModels] = useState<MonthlyInvoiceModel[]>([])
+    const [contractPremiseCounts, setContractPremiseCounts] = useState<Record<string, number | null>>({})
     const [filter, setFilter] = useState<ContractStatus | "all">("all")
     const [selected, setSelected] = useState<ContractModel | null>(null)
     const [modal, setModal] = useState<"add" | "detail" | null>(null)
@@ -158,36 +157,18 @@ export function ContractsModule({
 
     useEffect(() => {
         let active = true
-        const loadPremiseNames = async () => {
+        void Promise.all(contracts.map(async (contract) => {
             try {
-                const [premiseItems, invoiceItems] = await Promise.all([
-                    premiseApi.getPremise(),
-                    (async () => {
-                        const items: MonthlyInvoiceModel[] = []
-                        let cursor: string | null = null
-                        do {
-                            const page = await contractApi.invoices(cursor)
-                            items.push(...page.items)
-                            cursor = page.isHasMore ? page.nextCursor : null
-                        } while (cursor)
-                        return items
-                    })(),
-                ])
-                if (active) {
-                    setPremises(premiseItems)
-                    setInvoiceModels(invoiceItems)
-                }
-            } catch (cause) {
-                if (active) {
-                    setError(cause instanceof Error ? cause.message : "Không tải được danh sách mặt bằng của hợp đồng.")
-                }
+                const items = await premiseApi.premisesByContract(contract.contractId)
+                return [contract.contractId, items.length] as const
+            } catch {
+                return [contract.contractId, null] as const
             }
-        }
-        void loadPremiseNames()
-        return () => {
-            active = false
-        }
-    }, [])
+        })).then((entries) => {
+            if (active) setContractPremiseCounts(Object.fromEntries(entries))
+        })
+        return () => { active = false }
+    }, [contracts])
 
     const visibleContracts = contracts
     const filtered = visibleContracts.filter((item) => filter === "all" || item.contractStatus === filter)
@@ -195,21 +176,15 @@ export function ContractsModule({
     const selectedAccountName = selectedAccount
         ? formatProfileFullName(selectedAccount.userProfile) || selectedAccount.accountEmail
         : ""
+    const selectedContractAccount = selected
+        ? customerAccounts.find((item) => item.accountId.toLowerCase() === selected.contractAccountId.toLowerCase())
+        : undefined
     const getTenantName = (contract: ContractModel) => {
         if (ownOnly && contract.contractAccountId.toLowerCase() === accountId?.toLowerCase()) return "Bạn"
         const account = customerAccounts.find((item) =>
             item.accountId.toLowerCase() === contract.contractAccountId.toLowerCase(),
         )
         return formatProfileFullName(account?.userProfile) || account?.accountEmail || "Không rõ khách thuê"
-    }
-    const getContractPremiseNames = (contractId: string) => {
-        const premiseIds = invoiceModels
-            .filter((invoice) => invoice.invoiceContractId === contractId)
-            .flatMap((invoice) => (invoice.invoiceDetails ?? []).map((detail) => detail.invoiceDetailPremiseId))
-        const names = premiseIds.map((premiseId) =>
-            premises.find((premise) => premise.premiseId === premiseId)?.premiseName ?? "Mặt bằng không còn hoạt động",
-        )
-        return [...new Set(names)].join(", ") || "—"
     }
     const activeRegulations = regulations.filter((item) => item.regulationIsActive)
     const allActiveRegulationsSelected = activeRegulations.length > 0 && activeRegulations.every((item) => form.regulationIds.includes(item.regulationId))
@@ -504,9 +479,9 @@ export function ContractsModule({
                 },
                 {
                     key: "premises",
-                    header: "Mặt bằng",
+                    header: "Số mặt bằng",
                     cellClassName: "max-w-56 truncate px-4 py-3 text-xs text-slate-700",
-                    render: (item) => getContractPremiseNames(item.contractId)
+                    render: (item) => contractPremiseCounts[item.contractId] === undefined ? "Đang tải…" : contractPremiseCounts[item.contractId] === null ? "—" : `${contractPremiseCounts[item.contractId]} mặt bằng`
                 },
                 {
                     key: "deposit",
@@ -568,8 +543,10 @@ export function ContractsModule({
                         className="break-all font-mono text-sm">{selected.contractId}</p></div>
                     <ContractStatusBadge status={selected.contractStatus}/></div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Account ID</p><p
-                        className="mt-1 break-all font-mono text-xs">{selected.contractAccountId}</p></div>
+                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Khách thuê</p><p
+                        className="mt-1 text-sm font-medium">{formatProfileFullName(selectedContractAccount?.userProfile) || selectedContractAccount?.accountEmail || "Không rõ khách thuê"}</p></div>
+                    <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">ID hồ sơ</p><p
+                        className="mt-1 break-all font-mono text-xs">{selectedContractAccount?.userProfile?.userProfileId || "Chưa có hồ sơ"}</p></div>
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3"><div className="pr-3"><p className="text-xs text-slate-500">Tiền đặt cọc</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractDeposit).toLocaleString("vi-VN")} ₫</p></div><div className="pl-3"><p className="text-xs text-slate-500">Giá thuê hợp đồng / tháng</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractRentalPrice).toLocaleString("vi-VN")} ₫</p></div></div>
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3">
                         <div className="pr-3"><p className="text-xs text-slate-500">Ngày hoàn trả</p>

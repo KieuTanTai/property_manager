@@ -1,4 +1,4 @@
-import {type FormEvent, useEffect, useState} from "react"
+import {type SubmitEvent, useEffect, useState} from "react"
 import {identityApi} from "@/api/identity"
 import type {PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
 import {dateLabel} from "@/scripts/identity"
@@ -215,7 +215,7 @@ export function ManagerWorkspace({
         setIsEditingOwnProfile(true)
     }
 
-    const saveOwnProfile = async (event: FormEvent<HTMLFormElement>) => {
+    const saveOwnProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!profile) return
         setOwnProfileSaving(true)
@@ -247,7 +247,7 @@ export function ManagerWorkspace({
         }
     }
 
-    const createOwnProfile = async (event: FormEvent<HTMLFormElement>) => {
+    const createOwnProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!/^\d{12}$/.test(identityCodeDraft)) return
         setOwnProfileSaving(true)
@@ -265,7 +265,7 @@ export function ManagerWorkspace({
         }
     }
 
-    const changeOwnPassword = async (event: FormEvent<HTMLFormElement>) => {
+    const changeOwnPassword = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         setPasswordError(null)
         setPasswordNotice(null)

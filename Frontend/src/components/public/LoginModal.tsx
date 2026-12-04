@@ -18,12 +18,12 @@ export function LoginModal({onClose, onLogin, audience, initialMode}: Props) {
         // Customer accounts may not have an explicit role assignment yet.
         const normalizedRoles = roleCodes.map((role) => role.trim().toUpperCase())
         const isCustomerAccount = normalizedRoles.every((role) => role === "CUSTOMER")
-        const isManagerAccount = normalizedRoles.some((role) => role !== "" && role !== "CUSTOMER")
+        const isManagerAccount = normalizedRoles.some((role) => role !== "")
         if (audience === "customer" && !isCustomerAccount) {
             throw new Error("Tài khoản không phải là tài khoản khách hàng.")
         }
         if (audience === "manager" && !isManagerAccount) {
-            throw new Error("Tài khoản không phải là tài khoản quản lý.")
+            throw new Error("Tài khoản không phải là tài khoản quản lý hay khách hàng có quyền truy cập.")
         }
     }
 

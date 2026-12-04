@@ -14,7 +14,8 @@ const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const SESSION_CHECK_INTERVAL_MS = 15 * 1000
 
 type ManagerSession = UserSession
-const hasManagerRole = (roleCodes: string[]) => roleCodes.some((role) => {
+const canAccessWorkspace = (roleCodes: string[]) => roleCodes.some((role) => role.trim() !== "")
+const hasManagementRole = (roleCodes: string[]) => roleCodes.some((role) => {
     const normalizedRole = role.trim().toUpperCase()
     return normalizedRole !== "" && normalizedRole !== "CUSTOMER"
 })
@@ -85,7 +86,7 @@ export default function App() {
     useEffect(() => {
         if (session) {
             setIsLoginOpen(false)
-            if (!hasManagerRole(session.roleCodes) && path === MANAGER_PATH) {
+            if (!canAccessWorkspace(session.roleCodes) && path === MANAGER_PATH) {
                 sessionStorage.removeItem(SESSION_KEY)
                 setSession(null)
             }
@@ -177,7 +178,7 @@ export default function App() {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(account))
         setSession(account)
         setIsLoginOpen(false)
-        navigate(hasManagerRole(account.roleCodes) ? MANAGER_PATH : "/")
+        navigate(hasManagementRole(account.roleCodes) ? MANAGER_PATH : "/")
     }
 
     const handleLogout = () => {
@@ -191,7 +192,7 @@ export default function App() {
 
     return (
         <>
-            {isManagerRoute && session && hasManagerRole(session.roleCodes) ? (
+            {isManagerRoute && session && canAccessWorkspace(session.roleCodes) ? (
                 <Suspense
                     fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải
                         không gian làm việc…</div>}>

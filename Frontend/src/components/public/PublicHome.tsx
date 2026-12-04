@@ -314,7 +314,7 @@ export function PublicHome({
                                 ký
                             </button>
                         </>}
-                        {session?.roleCodes.some((role) => role.trim().toUpperCase() !== "" && role.trim().toUpperCase() !== "CUSTOMER") &&
+                        {session &&
                             <button type="button" onClick={onManager}
                                     className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace</button>}
                         <a href="/manager/" onClick={(event) => {
