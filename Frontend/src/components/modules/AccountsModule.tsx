@@ -3,35 +3,17 @@ import {useCallback, useEffect, useMemo, useState} from "react"
 import debounce from "lodash.debounce"
 import {identityApi} from "@/api/identity.ts"
 import {compressImageToDataUrl} from "@/utils/compressImage"
-import type {AccountModel, PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
+import type {AccountModel, AccountProfileDraft, PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
 import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
 import {accountName, dateLabel} from "@/scripts/identity.ts"
 import {toDateInput} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
+import {avatarDisplayUrl, fallbackAvatarUrl, isStoredImageReference} from "@/utils/avatar"
+import type {AccountsModuleProps, AvatarUploaderProps} from "@/types/componentProps"
 
 const buttonCls = "rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-const fallbackAvatarUrl = "/assets/avatar-placeholder.svg"
-
-function avatarDisplayUrl(url: string | null | undefined): string {
-    return isStoredImageReference(url) ? url : fallbackAvatarUrl
-}
-
-function isStoredImageReference(url: string | null | undefined): url is string {
-    if (url?.startsWith("data:image/")) return true
-    try {
-        return !!url && new URL(url).protocol === "https:"
-    } catch {
-        return false
-    }
-}
-
-function AvatarUploader({file, currentUrl, disabled, onChange}: {
-    file: File | null;
-    currentUrl: string;
-    disabled: boolean;
-    onChange: (file: File | null) => void
-}) {
+function AvatarUploader({file, currentUrl, disabled, onChange}: AvatarUploaderProps) {
     const [previewUrl, setPreviewUrl] = useState("")
     useEffect(() => {
         if (!file) {
@@ -60,18 +42,7 @@ function AvatarUploader({file, currentUrl, disabled, onChange}: {
     </div>
 }
 
-type ProfileDraft = {
-    identityCode: string
-    firstName: string
-    lastName: string
-    dateOfBirth: string
-    gender: NonNullable<UserProfileModel["userProfileGender"]>
-    phoneNumber: string
-    address: string
-    avatarUrl: string
-}
-
-const emptyProfileDraft: ProfileDraft = {
+const emptyProfileDraft: AccountProfileDraft = {
     identityCode: "",
     firstName: "",
     lastName: "",
@@ -82,7 +53,7 @@ const emptyProfileDraft: ProfileDraft = {
     avatarUrl: "",
 }
 
-function toProfileDraft(profile: UserProfileModel | null): ProfileDraft {
+function toProfileDraft(profile: UserProfileModel | null): AccountProfileDraft {
     return profile ? {
         identityCode: profile.userProfileId,
         firstName: profile.userProfileFirstName ?? "",
@@ -95,11 +66,7 @@ function toProfileDraft(profile: UserProfileModel | null): ProfileDraft {
     } : emptyProfileDraft
 }
 
-export function AccountsModule({currentAccountId, roleCodes = [], permissionCodes = []}: {
-    currentAccountId: string;
-    roleCodes?: string[];
-    permissionCodes?: string[]
-}) {
+export function AccountsModule({currentAccountId, roleCodes = [], permissionCodes = []}: AccountsModuleProps) {
     const [subTab, setSubTab] = useState<"accounts" | "roles" | "permissions">("accounts")
     const isAdmin = hasRole(roleCodes, "ADMIN")
     const isManager = hasRole(roleCodes, "MANAGER")
@@ -129,7 +96,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
         || (role.roleCode.toLowerCase() === "inspector" && canCreateInspector))
     const selectedAccountIsAssignable = !!selectedAccount && selectedAccount.roles.every((role) =>
         !isManager || isAdmin || ["employee", "inspector"].includes(role.roleCode.toLowerCase()))
-    const [profileDraft, setProfileDraft] = useState<ProfileDraft>(emptyProfileDraft)
+    const [profileDraft, setProfileDraft] = useState<AccountProfileDraft>(emptyProfileDraft)
     const [isEditingProfile, setIsEditingProfile] = useState(false)
     const [profileSaving, setProfileSaving] = useState(false)
     const [profileError, setProfileError] = useState<string | null>(null)
@@ -738,7 +705,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                                                                                          value={profileDraft.gender}
                                                                                          onChange={(event) => setProfileDraft((current) => ({
                                                                                              ...current,
-                                                                                             gender: event.target.value as ProfileDraft["gender"]
+                                                                                             gender: event.target.value as AccountProfileDraft["gender"]
                                                                                          }))}>
                                                         <option value="Unspecified">Chưa xác định</option>
                                                         <option value="Male">Nam</option>

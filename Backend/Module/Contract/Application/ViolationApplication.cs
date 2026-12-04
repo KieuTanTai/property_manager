@@ -10,8 +10,6 @@ namespace Contract.Application
     public class ViolationApplication(
         IUnitOfWork unitOfWork,
         IContractViolationRepository violationRepository,
-        IInvoiceApplication invoiceApplication,
-        IReceiptApplication receiptApplication,
         ILogger<ViolationApplication> logger,
         ILogPool logPool) : IViolationApplication
     {
@@ -19,13 +17,9 @@ namespace Contract.Application
 
         private const string Layer = "Application";
 
-        private readonly IInvoiceApplication _invoiceApplication = invoiceApplication;
-
         private readonly ILogPool _logPool = logPool;
 
         private readonly ILogger<ViolationApplication> _logger = logger;
-
-        private readonly IReceiptApplication _receiptApplication = receiptApplication;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 

@@ -11,6 +11,13 @@ namespace Contract.Interfaces.IRepository
         Task<IReadOnlyList<ContractViolationModel>> GetByContractIdAsync(Guid contractId,
             CancellationToken cancellationToken = default);
 
+        Task<IReadOnlyList<ContractViolationModel>> GetUnresolvedUnbilledByContractIdAsync(Guid contractId,
+            CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<ContractViolationModel>> GetTrackedByInvoiceIdAsync(Guid invoiceId,
+            CancellationToken cancellationToken = default);
+        Task<bool> IsBilledAsync(Guid violationId, CancellationToken cancellationToken = default);
+
         Task<RecordBaseCursorPage<ContractViolationModel>> GetApplyPagingAsync(Guid? cursor,
             int pageSize, CancellationToken cancellationToken = default);
 

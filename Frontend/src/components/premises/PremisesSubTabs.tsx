@@ -1,4 +1,4 @@
-import type {PremisesSubTabsProps as Props} from "./types"
+import type {PremisesSubTabsProps as Props} from "@/types/premise"
 
 export function PremisesSubTabs({
                                     activeTab,

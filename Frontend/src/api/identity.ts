@@ -1,6 +1,8 @@
 import type {
     AccountModel,
     AccountProfileOption,
+    ApiAccount,
+    ApiProfile,
     CursorPage,
     PermissionModel,
     RecordAuthResponse,
@@ -10,38 +12,6 @@ import type {
 } from "@/types/identity"
 import {createApiHeaders} from "@/api/authHeaders"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
-
-export type {
-    AccountModel,
-    CursorPage,
-    PermissionModel,
-    RecordAuthResponse,
-    RecordLoginResponse,
-    RoleModel,
-    UserProfileModel,
-} from "@/types/identity"
-
-type ApiProfile = {
-    identityCode?: string
-    accountId?: string
-    firstName?: string | null
-    lastName?: string | null
-    dateOfBirth?: string | null
-    gender?: UserProfileModel["userProfileGender"]
-    phoneNumber?: string | null
-    address?: string | null
-    avatarUrl?: string | null
-    userProfileId?: string
-    userProfileAccountId?: string
-    userProfileFirstName?: string | null
-    userProfileLastName?: string | null
-    userProfileDateOfBirth?: string | null
-    userProfileGender?: UserProfileModel["userProfileGender"]
-    userProfilePhoneNumber?: string | null
-    userProfileAddress?: string | null
-    userProfileAvatarUrl?: string | null
-}
-type ApiAccount = Omit<AccountModel, "userProfile"> & { userProfile: ApiProfile | null }
 
 // All frontend API traffic enters through the Gateway.
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "")

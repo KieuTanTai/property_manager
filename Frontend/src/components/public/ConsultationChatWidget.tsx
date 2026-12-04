@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react"
 import {ChatbotApiError, chatbotApi} from "@/api/chatbot"
-import type {ChatMessage} from "@/api/chatbot"
-import type {PublicPremise} from "@/api/premise"
+import type {ChatMessage} from "@/types/chatbot"
+import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
 import {usePopupTransition} from "../modules/shared"
 

@@ -39,6 +39,12 @@ namespace Contract.Infrastructure.Persistence.Configurations
                 .HasColumnName("invoice_total_amount")
                 .HasPrecision(18, 2);
 
+            entity.Property(invoice => invoice.InvoiceViolationTotalAmount)
+                .HasColumnName("invoice_violation_total_amount")
+                .HasPrecision(18, 2)
+                .HasDefaultValue(0.00m)
+                .IsRequired();
+
             entity.Property(invoice => invoice.InvoiceStatus)
                 .HasColumnName("invoice_status")
                 .HasConversion(
@@ -69,6 +75,11 @@ namespace Contract.Infrastructure.Persistence.Configurations
             entity.HasMany(invoice => invoice.InvoiceDetails)
                 .WithOne()
                 .HasForeignKey(detail => detail.InvoiceDetailInvoiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(invoice => invoice.InvoiceViolations)
+                .WithOne()
+                .HasForeignKey(item => item.InvoiceId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(invoice => invoice.InvoiceReceipt)

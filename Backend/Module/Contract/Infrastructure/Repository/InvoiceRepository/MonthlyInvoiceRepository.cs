@@ -32,7 +32,9 @@ namespace Contract.Infrastructure.Repository.InvoiceRepository
             if (isIncludedDetails)
             {
                 query = query
-                    .Include(invoice => invoice.InvoiceDetails);
+                    .Include(invoice => invoice.InvoiceDetails)
+                    .Include(invoice => invoice.InvoiceViolations)
+                    .ThenInclude(item => item.Violation);
             }
             if (isIncludedReceipt)
             {

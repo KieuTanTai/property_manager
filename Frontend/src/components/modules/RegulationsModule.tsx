@@ -2,8 +2,9 @@ import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts.ts"
 import type {RegulationModel} from "@/types/contracts"
 import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm} from "./shared"
-import {fmt, formatDateTime, isIntegerAmountInput} from "../../scripts/format"
-import type {RegulationForm} from "../../types/regulations"
+import {fmt, formatDateTime, isIntegerAmountInput} from "@/scripts/format.ts"
+import type {RegulationForm} from "@/types/regulations.ts"
+import type {RegulationsModuleProps} from "@/types/componentProps"
 
 const EMPTY_FORM: RegulationForm = {
     name: "",
@@ -12,7 +13,7 @@ const EMPTY_FORM: RegulationForm = {
     active: true,
 }
 
-export function RegulationsModule({readOnly = false}: { readOnly?: boolean }) {
+export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)

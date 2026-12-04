@@ -2,23 +2,19 @@ import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts"
 import type {ContractModel, ContractViolationModel, MonthlyInvoiceModel} from "@/types/contracts"
 import {recordStatuses, statuses as contractStatuses} from "@/types/contracts"
-import {BaseTable, ContractStatusBadge, formatProfileFullName, InvoiceStatusBadge, ModulePageHeader, PremiseStatusBadge} from "./shared"
-import {formatDate, fmt} from "../../scripts/format"
+import {BaseTable, ContractStatusBadge, InvoiceStatusBadge, ModulePageHeader, PremiseStatusBadge} from "./shared"
+import {formatProfileFullName} from "@/scripts/identity"
+import {formatCompactNumber, formatDate, fmt} from "@/scripts/format"
 import {identityApi} from "@/api/identity"
 import type {AccountModel} from "@/types/identity"
 import type {AccountProfileOption} from "@/types/identity"
 import type {Contract, Invoice, Violation} from "@/types/modules"
 import {premiseApi} from "@/api/premise"
-import type {LocationModel, PremiseModel, PremiseStatus} from "../premises/types"
+import type {LocationModel, PremiseModel, PremiseStatus} from "@/types/premise"
+import {loadCursorPages} from "@/utils/pagination"
+import type {DistributionListProps, KpiCardProps, SectionHeadingProps} from "@/types/componentProps"
 
 // ─── Statistics Module ────────────────────────────────────────────────────────
-
-const fmtM = (n: number) =>
-    n >= 1000000
-        ? `${(n / 1000000).toFixed(1)}tr`
-        : n >= 1000
-            ? `${(n / 1000).toFixed(0)}k`
-            : String(n)
 
 function KPICard({
                      label,
@@ -26,13 +22,7 @@ function KPICard({
                      sub,
                      trend,
                      color,
-                 }: {
-    label: string
-    value: string
-    sub?: string
-    trend?: { val: string; up: boolean }
-    color: string
-}) {
+                 }: KpiCardProps) {
     return (
         <div
             className="bg-white rounded-2xl border border-gray-100 p-5 flex flex-col gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
@@ -64,7 +54,7 @@ function KPICard({
     )
 }
 
-function SectionHeading({title, sub}: { title: string; sub?: string }) {
+function SectionHeading({title, sub}: SectionHeadingProps) {
     return (
         <div className="flex items-end justify-between mb-5">
             <div>
@@ -83,9 +73,7 @@ function SectionHeading({title, sub}: { title: string; sub?: string }) {
 
 function DistributionList({
                               items,
-                          }: {
-    items: { name: string; value: number; color: string }[]
-}) {
+                          }: DistributionListProps) {
     const total = items.reduce((sum, item) => sum + item.value, 0)
     return (
         <div className="divide-y divide-gray-100">
@@ -163,22 +151,10 @@ export function StatisticsModule() {
         const controller = new AbortController()
         setAnalyticsLoading(true)
         setAnalyticsError(null)
-        const loadPages = async <T, >(loadPage: (cursor: string | null, signal: AbortSignal) => Promise<{
-            items: T[]; nextCursor: string | null; isHasMore: boolean
-        }>) => {
-            const items: T[] = []
-            let cursor: string | null = null
-            do {
-                const page = await loadPage(cursor, controller.signal)
-                items.push(...page.items)
-                cursor = page.isHasMore ? page.nextCursor : null
-            } while (cursor && !controller.signal.aborted)
-            return items
-        }
         void Promise.all([
-            loadPages((cursor, signal) => contractApi.contracts(cursor, signal)),
-            loadPages((cursor, signal) => contractApi.invoices(cursor, signal)),
-            loadPages((cursor, signal) => contractApi.violations(cursor, undefined, signal)),
+            loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal),
+            loadCursorPages((cursor, signal) => contractApi.invoices(cursor, signal), controller.signal),
+            loadCursorPages((cursor, signal) => contractApi.violations(cursor, undefined, signal), controller.signal),
             premiseApi.getPremise(controller.signal),
         ]).then(([contractItems, invoiceItems, violationItems, premiseItems]) => {
             if (controller.signal.aborted) return
@@ -487,6 +463,7 @@ export function StatisticsModule() {
         pending: premises.filter((premise) => premise.premiseStatus === "Pending").length,
         reserved: premises.filter((premise) => premise.premiseStatus === "Reserved").length,
         maintenance: premises.filter((premise) => premise.premiseStatus === "Maintenance").length,
+        deleted: premises.filter((premise) => premise.premiseStatus === "Deleted").length,
     }
     const filteredPremises = premiseFilter === "all"
         ? premises
@@ -552,7 +529,7 @@ export function StatisticsModule() {
                     <div className="grid grid-cols-4 gap-4">
                         <KPICard
                             label="Doanh thu năm"
-                            value={fmtM(totalRevenue)}
+                            value={formatCompactNumber(totalRevenue)}
                             sub="Từ hóa đơn đã thanh toán"
                             color="bg-blue-500"
                         />
@@ -600,7 +577,7 @@ export function StatisticsModule() {
                       {row.month}
                     </span>
                                         <span className="text-xs font-mono font-semibold text-blue-600 text-right">
-                      {fmtM(row.doanhThu)}
+                      {formatCompactNumber(row.doanhThu)}
                     </span>
                                         <span className="text-xs font-mono text-gray-500 text-right">
                       {row.soHoaDon}
@@ -1106,7 +1083,7 @@ export function StatisticsModule() {
                         />
                         <KPICard
                             label="Tổng giá trị"
-                            value={fmtM(CONTRACTS.reduce((s, c) => s + c.rentalPrice, 0))}
+                            value={formatCompactNumber(CONTRACTS.reduce((s, c) => s + c.rentalPrice, 0))}
                             sub="Giá thuê/tháng"
                             color="bg-violet-500"
                         />
@@ -1221,14 +1198,14 @@ export function StatisticsModule() {
                                     header: "Tiền cọc",
                                     headerClassName: "px-4 py-3 text-right font-medium",
                                     cellClassName: "whitespace-nowrap px-4 py-3 text-right font-mono text-xs text-gray-600",
-                                    render: (contract) => fmtM(contract.deposit),
+                                    render: (contract) => formatCompactNumber(contract.deposit),
                                 },
                                 {
                                     key: "rentalPrice",
                                     header: "Giá/tháng",
                                     headerClassName: "px-4 py-3 text-right font-medium",
                                     cellClassName: "whitespace-nowrap px-4 py-3 text-right font-mono text-xs font-semibold text-gray-800",
-                                    render: (contract) => fmtM(contract.rentalPrice),
+                                    render: (contract) => formatCompactNumber(contract.rentalPrice),
                                 },
                                 {
                                     key: "status",

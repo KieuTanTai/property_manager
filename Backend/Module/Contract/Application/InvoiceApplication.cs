@@ -12,6 +12,7 @@ namespace Contract.Application
         IUnitOfWork unitOfWork,
         IMonthlyInvoiceRepository invoiceRepository,
         IInvoiceDetailRepository invoiceDetailRepository,
+        IContractViolationRepository violationRepository,
         ILogger<InvoiceApplication> logger,
         ILogPool logPool)
         : IInvoiceApplication
@@ -21,6 +22,7 @@ namespace Contract.Application
         private const string Layer = "Application";
 
         private readonly IInvoiceDetailRepository _invoiceDetailRepository = invoiceDetailRepository;
+        private readonly IContractViolationRepository _violationRepository = violationRepository;
 
         private readonly IMonthlyInvoiceRepository _invoiceRepository = invoiceRepository;
 
@@ -48,6 +50,14 @@ namespace Contract.Application
             foreach (var detail in details)
                 ThrowIfInvalidInvoiceDetailModel(detail, invoice.InvoiceId);
 
+            var unbilledViolations = await _violationRepository.GetUnresolvedUnbilledByContractIdAsync(
+                invoice.InvoiceContractId, cancellationToken);
+            var invoiceViolations = unbilledViolations.Select(violation => new InvoiceViolationModel(
+                invoice.InvoiceId, violation.ViolationId, violation.ViolationPenaltyAmount ?? 0m)).ToList();
+            invoice.SetInvoiceViolations(invoiceViolations);
+            invoice.SetTotalAmount(details.Sum(detail => detail.InvoiceDetailTotalAmount)
+                                   + invoice.InvoiceViolationTotalAmount);
+
             await _invoiceRepository.AddAsync(invoice, cancellationToken);
             await _invoiceDetailRepository.AddRangeAsync(details, cancellationToken);
             await SaveChangesOrThrowAsync("create invoice", cancellationToken);
@@ -69,6 +79,13 @@ namespace Contract.Application
             var invoiceDetails = details?.ToList() ?? [];
             foreach (var detail in invoiceDetails)
                 ThrowIfInvalidInvoiceDetailModel(detail, invoice.InvoiceId);
+            var persistedInvoice = await _invoiceRepository.GetByIdWithNavigationAsync(
+                invoice.InvoiceId, true, false, cancellationToken)
+                ?? throw new InvalidOperationException($"Invoice {invoice.InvoiceId} was not found.");
+            invoice.SetViolationTotalAmount(persistedInvoice.InvoiceViolationTotalAmount);
+            if (details is not null)
+                invoice.SetTotalAmount(invoiceDetails.Sum(detail => detail.InvoiceDetailTotalAmount)
+                                       + persistedInvoice.InvoiceViolationTotalAmount);
             foreach (var detail in invoiceDetails)
                 if (detail.InvoiceDetailId > 0)
                 {
@@ -78,6 +95,11 @@ namespace Contract.Application
                 {
                     await _invoiceDetailRepository.AddAsync(detail, cancellationToken);
                 }
+            var linkedViolations = await _violationRepository.GetTrackedByInvoiceIdAsync(
+                invoice.InvoiceId, cancellationToken);
+            if (invoice.InvoiceStatus == EInvoiceStatus.Paid)
+                foreach (var violation in linkedViolations)
+                    violation.SetViolationIsResolved(true);
             await _invoiceRepository.UpdateAsync(invoice, cancellationToken);
             await SaveChangesOrThrowAsync("update invoice", cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,

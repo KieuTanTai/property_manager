@@ -2,24 +2,18 @@ import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
-import type {TicketModel} from "@/api/ticketAndNotification"
 import {ticketApi} from "@/api/ticketAndNotification"
-import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
-import type {PremiseModel} from "@/components/premises/types"
+import type {PremiseModel} from "@/types/premise"
 import {fmt} from "@/scripts/format.ts"
-import type {PremiseStatus} from "../premises/types"
-import {formatProfileFullName, ModulePageHeader} from "./shared"
+import type {PremiseStatus} from "@/types/premise"
+import {ModulePageHeader} from "./shared"
+import {formatProfileFullName} from "@/scripts/identity"
 import {formatDate} from "@/scripts/format"
+import type {DashboardData} from "@/types/dashboard"
+import {loadCursorPages} from "@/utils/pagination"
+import type {StatCardProps} from "@/types/componentProps"
 
-type DashboardData = {
-    premises: PremiseModel[]
-    contracts: ContractModel[]
-    invoices: MonthlyInvoiceModel[]
-    tickets: TicketModel[]
-    customerAccounts: Awaited<ReturnType<typeof identityApi.getAccountsByRoleCode>>
-}
-
-function StatCard({label, value, sub, color}: { label: string; value: string | number; sub?: string; color: string }) {
+function StatCard({label, value, sub, color}: StatCardProps) {
     return <div className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-white p-5">
         <div className="flex items-center gap-2">
             <div className={`h-8 w-1.5 rounded-full ${color}`}/>
@@ -37,23 +31,10 @@ export function Dashboard() {
 
     useEffect(() => {
         const controller = new AbortController()
-        const loadPages = async <T, >(loadPage: (cursor: string | null, signal: AbortSignal) => Promise<{
-            items: T[]; nextCursor: string | null; isHasMore: boolean
-        }>) => {
-            const items: T[] = []
-            let cursor: string | null = null
-            do {
-                const page = await loadPage(cursor, controller.signal)
-                items.push(...page.items)
-                cursor = page.isHasMore ? page.nextCursor : null
-            } while (cursor && !controller.signal.aborted)
-            return items
-        }
-
         void Promise.all([
             premiseApi.getPremise(controller.signal),
-            loadPages((cursor, signal) => contractApi.contracts(cursor, signal)),
-            loadPages((cursor, signal) => contractApi.invoices(cursor, signal)),
+            loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal),
+            loadCursorPages((cursor, signal) => contractApi.invoices(cursor, signal), controller.signal),
             ticketApi.tickets(controller.signal),
             identityApi.getAccountsByRoleCode("Customer").catch(() => []),
         ]).then(([premises, contracts, invoices, tickets, customerAccounts]) => {
@@ -81,15 +62,15 @@ export function Dashboard() {
         return formatProfileFullName(account?.userProfile) || account?.accountEmail || "khách thuê"
     }
 
-    const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "pending", "maintenance"]
+    const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "pending", "maintenance", "deleted"]
     const statusValues: Record<PremiseStatus, PremiseModel["premiseStatus"]> = {
-        available: "Available", rented: "Rented", reserved: "Reserved", pending: "Pending", maintenance: "Maintenance",
+        available: "Available", rented: "Rented", reserved: "Reserved", pending: "Pending", maintenance: "Maintenance", deleted: "Deleted",
     }
     const statusLabels: Record<PremiseStatus, string> = {
-        available: "Còn trống", rented: "Đang thuê", reserved: "Đã đặt cọc", pending: "Chờ ký", maintenance: "Bảo trì",
+        available: "Còn trống", rented: "Đang thuê", reserved: "Đã đặt cọc", pending: "Chờ ký", maintenance: "Bảo trì", deleted: "Đã xóa",
     }
     const statusColors: Record<PremiseStatus, string> = {
-        available: "bg-emerald-500", rented: "bg-blue-500", reserved: "bg-amber-500", pending: "bg-violet-500", maintenance: "bg-red-400",
+        available: "bg-emerald-500", rented: "bg-blue-500", reserved: "bg-amber-500", pending: "bg-violet-500", maintenance: "bg-red-400", deleted: "bg-gray-400",
     }
 
     const recentActivity = [

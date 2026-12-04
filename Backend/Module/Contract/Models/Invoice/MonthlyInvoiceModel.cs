@@ -37,6 +37,8 @@ namespace Contract.Models.Invoice
 
         public decimal? InvoiceTotalAmount { get; private set; }
 
+        public decimal InvoiceViolationTotalAmount { get; private set; }
+
         public EInvoiceStatus InvoiceStatus { get; private set; } = EInvoiceStatus.Unpaid;
 
         public DateTime InvoiceCreatedAt { get; init; } = DateTime.Now;
@@ -44,6 +46,8 @@ namespace Contract.Models.Invoice
         public DateTime InvoiceUpdatedAt { get; private set; } = DateTime.Now;
 
         public IReadOnlyList<InvoiceDetailModel> InvoiceDetails { get; private set; } = new List<InvoiceDetailModel>();
+
+        public IReadOnlyList<InvoiceViolationModel> InvoiceViolations { get; private set; } = new List<InvoiceViolationModel>();
 
         public ReceiptModel? InvoiceReceipt { get; private set; }
 
@@ -62,6 +66,17 @@ namespace Contract.Models.Invoice
         public void SetTotalAmount(decimal? totalAmount)
         {
             InvoiceTotalAmount = totalAmount;
+        }
+
+        public void SetViolationTotalAmount(decimal amount)
+        {
+            InvoiceViolationTotalAmount = amount;
+        }
+
+        public void SetInvoiceViolations(IReadOnlyList<InvoiceViolationModel> invoiceViolations)
+        {
+            InvoiceViolations = invoiceViolations;
+            InvoiceViolationTotalAmount = invoiceViolations.Sum(item => item.Amount);
         }
 
         public void SetStatus(EInvoiceStatus status)

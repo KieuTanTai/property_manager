@@ -3,15 +3,18 @@ import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, Mo
 import type {InvoiceStatus} from "@/types/modules.ts"
 import type {InvoiceDetail, InvoiceTab, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {contractApi} from "@/api/contracts"
+import {loadInvoicesModuleData, toUiReceipt} from "@/api/invoices"
 import {premiseApi} from "@/api/premise"
 import {identityApi} from "@/api/identity"
-import type {ContractModel, MonthlyInvoiceModel, ReceiptModel} from "@/types/contracts"
-import type {PremiseModel} from "@/components/premises/types"
+import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
+import type {ContractPremiseOption, PremiseModel} from "@/types/premise"
 import type {AccountProfileOption} from "@/types/identity"
 import {createUuidV7} from "@/scripts/ids.ts"
 import {formatDate, formatDateTime, fmt, isIntegerAmountInput, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
-import {formatProfileFullName} from "./shared"
+import {formatProfileFullName} from "@/scripts/identity"
+import {allocateContractRent} from "@/scripts/invoices"
+import type {InvoicesModuleProps} from "@/types/componentProps"
 
 const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
     cash: "Tiền mặt",
@@ -19,73 +22,7 @@ const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
     bank: "Chuyển khoản",
 }
 
-const toUiInvoice = (invoice: MonthlyInvoiceModel): MonthlyInvoice => ({
-    ...invoice,
-    invoiceStatus: invoice.invoiceStatus.toLowerCase() as InvoiceStatus,
-})
-
-const toUiDetail = (detail: MonthlyInvoiceModel["invoiceDetails"][number]): InvoiceDetail => ({...detail})
-
-const toUiReceipt = (receipt: ReceiptModel): Receipt => ({
-    ...receipt,
-    receiptPaymentMethod: receipt.receiptPaymentMethod.toLowerCase() as ReceiptPaymentMethod,
-})
-
-type ContractPremiseOption = Awaited<ReturnType<typeof premiseApi.premisesByContract>>[number]
-
-function allocateContractRent(total: number, premises: ContractPremiseOption[]) {
-    const totalCents = Math.round(total * 100)
-    const weights = premises.map((premise) => Math.max(0, premise.premiseBasePrice))
-    const weightTotal = weights.reduce((sum, value) => sum + value, 0)
-    const effectiveWeights = weightTotal > 0 ? weights : premises.map(() => 1)
-    const denominator = effectiveWeights.reduce((sum, value) => sum + value, 0)
-    let allocated = 0
-    return Object.fromEntries(premises.map((premise, index) => {
-        const amountCents = index === premises.length - 1
-            ? totalCents - allocated
-            : Math.round(totalCents * effectiveWeights[index] / denominator)
-        allocated += amountCents
-        return [premise.premiseId, amountCents / 100]
-    })) as Record<string, number>
-}
-
-async function loadInvoicesData(includeReceipts: boolean, signal: AbortSignal) {
-    const [receipts, contracts, premises] = await Promise.all([
-        includeReceipts ? contractApi.receipts(signal) : Promise.resolve([]),
-        (async () => {
-            const results: ContractModel[] = []
-            let cursor: string | null = null
-            do {
-                const page = await contractApi.contracts(cursor, signal)
-                results.push(...page.items)
-                cursor = page.isHasMore ? page.nextCursor : null
-            } while (cursor)
-            return results
-        })(),
-        premiseApi.getPremise(signal),
-    ])
-    const invoiceModels: MonthlyInvoiceModel[] = []
-    let cursor: string | null = null
-    do {
-        const page = await contractApi.invoices(cursor, signal)
-        invoiceModels.push(...page.items)
-        cursor = page.isHasMore ? page.nextCursor : null
-    } while (cursor)
-    return {
-        invoices: invoiceModels.map(toUiInvoice),
-        details: invoiceModels.flatMap((invoice) => (invoice.invoiceDetails ?? []).map(toUiDetail)),
-        receipts: receipts.map(toUiReceipt),
-        contracts,
-        premises,
-    }
-}
-
-export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: {
-    roleCodes?: string[];
-    permissionCodes?: string[];
-    accountId?: string;
-    ownOnly?: boolean
-}) {
+export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: InvoicesModuleProps) {
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
     const isCustomer = hasRole(roleCodes, "CUSTOMER")
@@ -101,6 +38,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const [contractPremises, setContractPremises] = useState<ContractPremiseOption[]>([])
     const [premises, setPremises] = useState<PremiseModel[]>([])
     const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
+    const [receiptCreatorNames, setReceiptCreatorNames] = useState<Record<string, string>>({})
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
     const [isLoadingContractPremises, setIsLoadingContractPremises] = useState(false)
@@ -156,6 +94,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const visibleInvoices = ownOnly ? invoices.filter((invoice) => ownContractIds.has(invoice.invoiceContractId)) : invoices
     const visibleInvoiceIds = new Set(visibleInvoices.map((invoice) => invoice.invoiceId))
     const visibleReceipts = ownOnly ? receipts.filter((receipt) => visibleInvoiceIds.has(receipt.receiptInvoiceId)) : receipts
+    const sortedVisibleReceipts = [...visibleReceipts].sort((left, right) =>
+        Date.parse(right.receiptCreatedAt) - Date.parse(left.receiptCreatedAt),
+    )
     const filtered =
         filter === "all"
             ? visibleInvoices
@@ -168,7 +109,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         loadControllerRef.current?.abort()
         const controller = new AbortController()
         loadControllerRef.current = controller
-        const data = await loadInvoicesData(canReadReceipts, controller.signal)
+        const data = await loadInvoicesModuleData(canReadReceipts, controller.signal)
         setInvoices(data.invoices)
         setDetails(data.details)
         setReceipts(data.receipts)
@@ -182,7 +123,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         loadControllerRef.current?.abort()
         const controller = new AbortController()
         loadControllerRef.current = controller
-        void loadInvoicesData(canReadReceipts, controller.signal)
+        void loadInvoicesModuleData(canReadReceipts, controller.signal)
             .then((data) => {
                 if (!isActive) return
                 setInvoices(data.invoices)
@@ -226,6 +167,29 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             isActive = false
         }
     }, [ownOnly])
+
+    useEffect(() => {
+        let isActive = true
+        const accountIds = [...new Set([
+            ...receipts.map((receipt) => receipt.receiptCreatedByAccountId),
+            ...(accountId ? [accountId] : []),
+        ].filter(Boolean))]
+
+        void Promise.all(accountIds.map(async (id) => {
+            try {
+                const profile = await identityApi.getProfileByAccountId(id)
+                return [id.toLowerCase(), formatProfileFullName(profile)] as const
+            } catch {
+                return [id.toLowerCase(), ""] as const
+            }
+        })).then((entries) => {
+            if (isActive) setReceiptCreatorNames(Object.fromEntries(entries.filter(([, name]) => name)))
+        })
+
+        return () => {
+            isActive = false
+        }
+    }, [accountId, receipts])
 
     const runMutation = async (operation: () => Promise<void>) => {
         setError(null)
@@ -316,7 +280,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         const totalAmount = invoiceDetails.reduce(
             (sum, detail) => sum + detail.rentalPrice + detail.electricityFee + detail.waterFee + detail.garbageFee,
             0,
-        )
+        ) + createInvoiceViolations.reduce((sum, violation) => sum + (violation.violationPenaltyAmount ?? 0), 0)
         await runMutation(async () => {
             const created = await contractApi.createInvoice({
                 invoiceId: createUuidV7(),
@@ -383,16 +347,24 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         })
     }
 
+    const receiptEligibleInvoices = invoices.filter((invoice) =>
+        !receipts.some((receipt) => receipt.receiptInvoiceId === invoice.invoiceId),
+    )
+
     const openAddReceipt = (invoice = selected) => {
+        const eligibleInvoice = invoice && receiptEligibleInvoices.some((item) => item.invoiceId === invoice.invoiceId)
+            ? invoice
+            : receiptEligibleInvoices[0]
+        if (!eligibleInvoice) return
         setReceiptForm({
-            invoiceId: invoice?.invoiceId ?? invoices[0]?.invoiceId ?? "",
+            invoiceId: eligibleInvoice.invoiceId,
             createdByAccountId: accountId ?? "",
             paymentMethod: "cash",
             amount:
-                invoice?.invoiceTotalAmount === null ||
-                invoice?.invoiceTotalAmount === undefined
+                eligibleInvoice.invoiceTotalAmount === null ||
+                eligibleInvoice.invoiceTotalAmount === undefined
                     ? ""
-                    : String(invoice.invoiceTotalAmount),
+                    : String(eligibleInvoice.invoiceTotalAmount),
             paymentDate: today(),
             transactionReference: "",
             gatewayTransactionNumber: "",
@@ -402,24 +374,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         setReceiptModal(true)
     }
 
-    const syncInvoicePaymentStatus = async (invoice: MonthlyInvoice, amountReceived: number) => {
-        if (invoice.invoiceTotalAmount === null) return
-        const nextStatus: InvoiceStatus = amountReceived >= invoice.invoiceTotalAmount
-            ? "paid"
-            : toDateInput(invoice.invoiceDueDate) < today() ? "overdue" : "unpaid"
-        if (nextStatus === invoice.invoiceStatus) return
-        await contractApi.updateInvoice(invoice.invoiceId, {
-            contractId: invoice.invoiceContractId,
-            paymentDate: invoice.invoicePaymentDate,
-            dueDate: invoice.invoiceDueDate,
-            totalAmount: invoice.invoiceTotalAmount,
-            status: nextStatus.replace(/^\w/, (letter) => letter.toUpperCase()) as MonthlyInvoiceModel["invoiceStatus"],
-        })
-    }
-
     const addReceipt = async () => {
         await runMutation(async () => {
-            const created = await contractApi.createReceipt({
+            await contractApi.createReceipt({
                 invoiceId: receiptForm.invoiceId,
                 createdByAccountId: receiptForm.createdByAccountId,
                 paymentMethod: receiptForm.paymentMethod === "vnpay" ? "VnPay" : receiptForm.paymentMethod === "bank" ? "Bank" : "Cash",
@@ -430,17 +387,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 transactionInfo: receiptForm.transactionInfo.trim() || null,
                 bankName: receiptForm.bankName.trim() || null,
             })
-            const relatedInvoice = invoices.find((invoice) => invoice.invoiceId === created.receiptInvoiceId)
-            try {
-                if (relatedInvoice) {
-                    const amountReceived = receipts
-                        .filter((receipt) => receipt.receiptInvoiceId === created.receiptInvoiceId)
-                        .reduce((sum, receipt) => sum + receipt.receiptAmount, 0) + created.receiptAmount
-                    await syncInvoicePaymentStatus(relatedInvoice, amountReceived)
-                }
-            } finally {
-                await refreshData()
-            }
+            await refreshData()
             setReceiptModal(false)
         })
     }
@@ -535,17 +482,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     transactionInfo: receiptEditForm.transactionInfo.trim() || null,
                 },
             )
-            const relatedInvoice = invoices.find((invoice) => invoice.invoiceId === updated.receiptInvoiceId)
-            try {
-                if (relatedInvoice) {
-                    const amountReceived = receipts
-                        .filter((receipt) => receipt.receiptInvoiceId === updated.receiptInvoiceId && receipt.receiptId !== updated.receiptId)
-                        .reduce((sum, receipt) => sum + receipt.receiptAmount, 0) + updated.receiptAmount
-                    await syncInvoicePaymentStatus(relatedInvoice, amountReceived)
-                }
-            } finally {
-                await refreshData()
-            }
+            await refreshData()
             setSelectedReceipt(toUiReceipt(updated))
             setReceiptIsEditing(false)
         })
@@ -582,6 +519,13 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             item.accountId.toLowerCase() === contract.contractAccountId.toLowerCase(),
         )
         return formatProfileFullName(account?.userProfile) || account?.accountEmail || "Không rõ khách thuê"
+    }
+    const getReceiptCreatorName = (creatorAccountId: string) => {
+        const normalizedId = creatorAccountId.toLowerCase()
+        const name = receiptCreatorNames[normalizedId]
+        if (name) return name
+        const account = customerAccounts.find((item) => item.accountId.toLowerCase() === normalizedId)
+        return formatProfileFullName(account?.userProfile) || account?.accountEmail || "Chưa có tên hồ sơ"
     }
     const getProfileId = (contract: ContractModel | undefined) => {
         if (!contract) return "Chưa có thông tin hồ sơ"
@@ -622,6 +566,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 (value) => value !== "" && Number(value) >= 0,
             )
         })
+    const createInvoiceViolations = (contracts.find((item) => item.contractId === invoiceForm.contractId)?.contractViolations ?? [])
+        .filter((violation) => !violation.violationIsResolved && !contracts
+            .find((item) => item.contractId === invoiceForm.contractId)?.contractInvoices
+            .some((invoice) => invoice.invoiceViolations?.some((linked) => linked.violationId === violation.violationId)))
     const createInvoiceTotal = createPremiseIds.reduce((sum, premiseId) => {
         const fees = createDetailFees[premiseId]
         return (
@@ -631,7 +579,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             (Number(fees?.waterFee) || 0) +
             (Number(fees?.garbageFee) || 0)
         )
-    }, 0)
+    }, 0) + createInvoiceViolations.reduce((sum, violation) => sum + (violation.violationPenaltyAmount ?? 0), 0)
     const receivedFor = (invoiceId: string) =>
         receipts
             .filter((receipt) => receipt.receiptInvoiceId === invoiceId)
@@ -641,7 +589,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         <div>
             <ModulePageHeader title="Hóa đơn hàng tháng" description={<>Tổng chưa thu: <span
                 className="font-mono text-red-500">{fmt(totalUnpaid)}</span></>}>
-                {(activeTab === "invoices" ? canCreateInvoice : canCreateReceipt) && <button
+                {(activeTab === "invoices" ? canCreateInvoice : canCreateReceipt && receiptEligibleInvoices.length > 0) && <button
                     onClick={
                         activeTab === "invoices"
                             ? openAddInvoice
@@ -795,9 +743,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 </>
             ) : (
                 <BaseTable
-                    rows={visibleReceipts}
+                    rows={sortedVisibleReceipts}
                     getRowKey={(receipt) => receipt.receiptId}
-                    tableClassName="w-full min-w-5xl text-sm"
+                    tableClassName="w-full min-w-[90rem] text-sm"
                     rowClassName={() => "hover:bg-blue-50/50 transition-colors"}
                     onRowClick={openReceipt}
                     columns={[
@@ -809,9 +757,26 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         },
                         {
                             key: "invoiceId",
-                            header: "Invoice ID",
-                            cellClassName: "max-w-48 truncate px-4 py-3 font-mono text-xs text-gray-500",
-                            render: (receipt) => receipt.receiptInvoiceId
+                            header: "Hóa đơn · khách thuê",
+                            cellClassName: "min-w-56 px-4 py-3 text-xs text-gray-700",
+                            render: (receipt) => {
+                                const invoice = invoices.find((item) => item.invoiceId === receipt.receiptInvoiceId)
+                                const contract = contracts.find((item) => item.contractId === invoice?.invoiceContractId)
+                                return <div className="min-w-0">
+                                    <p className="truncate font-semibold">{getTenantName(contract)}</p>
+                                    <p className="truncate text-gray-500">Mã hồ sơ · {getProfileId(contract)}</p>
+                                    <p className="truncate font-mono text-[10px] text-gray-400" title={receipt.receiptInvoiceId}>Invoice · {receipt.receiptInvoiceId}</p>
+                                </div>
+                            }
+                        },
+                        {
+                            key: "createdBy",
+                            header: "Người tạo",
+                            cellClassName: "min-w-48 px-4 py-3 text-xs text-gray-700",
+                            render: (receipt) => <div className="min-w-0">
+                                <p className="truncate font-semibold">{getReceiptCreatorName(receipt.receiptCreatedByAccountId)}</p>
+                                <p className="truncate font-mono text-[10px] text-gray-400" title={receipt.receiptCreatedByAccountId}>Account · {receipt.receiptCreatedByAccountId}</p>
+                            </div>
                         },
                         {
                             key: "method",
@@ -847,6 +812,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     title="Tạo hóa đơn hàng tháng"
                     onClose={() => setInvoiceModal(null)}
                     wide
+                    panelClassName="!max-w-[90rem]"
                 >
                     <div className="grid grid-cols-3 gap-x-4">
                         <FormField label="Hợp đồng">
@@ -993,6 +959,19 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 )}
                             </div>
                         </div>
+                        <section className="mb-4 rounded-lg border border-red-100 bg-red-50/50 p-4">
+                            <div className="mb-2 flex items-center justify-between">
+                                <div><p className="text-sm font-semibold text-gray-900">Vi phạm chưa xử lý</p>
+                                    <p className="text-xs text-gray-500">Tự động cộng các vi phạm chưa được lập hóa đơn của hợp đồng đã chọn.</p></div>
+                                <span className="text-xs font-medium text-red-700">{createInvoiceViolations.length} khoản · {fmt(createInvoiceViolations.reduce((sum, item) => sum + (item.violationPenaltyAmount ?? 0), 0))}</span>
+                            </div>
+                            {createInvoiceViolations.length > 0 ? <ul className="divide-y divide-red-100">
+                                {createInvoiceViolations.map((violation) => <li key={violation.violationId} className="flex justify-between gap-4 py-2 text-sm">
+                                    <span className="min-w-0 truncate text-gray-700">{formatDate(violation.violationDate)} · {violation.violationContent}</span>
+                                    <span className="shrink-0 font-mono text-red-700">{fmt(violation.violationPenaltyAmount ?? 0)}</span>
+                                </li>)}
+                            </ul> : <p className="text-xs text-gray-500">Không có khoản phạt chưa xử lý cho hợp đồng này.</p>}
+                        </section>
                     </div>
 
                     <div
@@ -1020,7 +999,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 !invoiceForm.dueDate ||
                                 !createInvoiceDetailsValid
                             }
-                            className="px-4 py-2 text-sm text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
+                            className="px-4 py-2 text-sm text-white rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
                         >
                             Tạo hóa đơn và chi tiết
                         </button>
@@ -1033,7 +1012,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     title="Chi tiết hóa đơn hàng tháng"
                     onClose={() => setInvoiceModal(null)}
                     wide
+                    panelClassName="!max-w-[90rem]"
                 >
+                    <>
                     {isEditing ? (
                         <div className="mb-6 border-b border-gray-100 pb-5">
                             <div className="grid grid-cols-4 gap-x-4">
@@ -1166,7 +1147,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </div>
                     )}
 
-                    <div>
+                    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                        <div className="min-w-0 rounded-xl border border-gray-100 p-4">
                         <div className="flex items-center justify-between mb-3">
                             <div>
                                 <p className="text-sm font-bold text-gray-900">
@@ -1181,7 +1163,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
               </span>
                         </div>
                         <div
-                            className="max-h-50 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+                            className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
                             <BaseTable
                                 rows={invoiceDetails}
                                 getRowKey={(detail) => String(detail.invoiceDetailId)}
@@ -1244,6 +1226,26 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 ]}
                             />
                         </div>
+                        </div>
+                        <section className="min-w-0 rounded-xl border border-red-100 p-4">
+                            <div className="mb-3 flex items-center justify-between">
+                                <div><p className="text-sm font-bold text-gray-900">Vi phạm chưa xử lý</p>
+                                    <p className="mt-0.5 text-xs text-gray-400">Các khoản phạt được tự động gắn theo hợp đồng khi lập hóa đơn</p></div>
+                                <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{selected.invoiceViolations.length} khoản</span>
+                            </div>
+                            <div className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+                            <BaseTable rows={selected.invoiceViolations} getRowKey={(item) => item.violationId}
+                                emptyMessage="Không có vi phạm được cộng vào hóa đơn."
+                                tableClassName="w-full text-sm" rowClassName={() => "bg-red-50/40"}
+                                columns={[
+                                    {key: "date", header: "Ngày vi phạm", cellClassName: "px-3 py-3", render: (item) => item.violation ? formatDate(item.violation.violationDate) : "—"},
+                                    {key: "content", header: "Nội dung", cellClassName: "px-3 py-3 text-gray-700", render: (item) => item.violation?.violationContent ?? item.violationId},
+                                    {key: "amount", header: "Tiền phạt", headerClassName: "px-3 py-3 text-right", cellClassName: "px-3 py-3 text-right font-mono font-semibold text-red-700", render: (item) => fmt(item.amount)},
+                                ]}/>
+                            </div>
+                            <p className="mt-2 text-right text-sm font-semibold text-red-700">Tổng tiền phạt: {fmt(selected.invoiceViolationTotalAmount ?? selected.invoiceViolations.reduce((sum, item) => sum + item.amount, 0))}</p>
+                        </section>
+                    </div>
                         {!isCustomer && <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
                             <div className="flex items-center justify-between mb-4">
                                 <div>
@@ -1369,8 +1371,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 </p>
                             )}
                         </div>}
-                    </div>
-
                     <div className="flex justify-between mt-6 pt-4 border-t border-gray-100">
                         <button
                             onClick={() => setInvoiceModal(null)}
@@ -1379,7 +1379,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             Đóng
                         </button>
                         <div className="flex">
-                            {canCreateReceipt && <button
+                            {canCreateReceipt && !receipts.some((receipt) => receipt.receiptInvoiceId === selected.invoiceId) && <button
                                 onClick={() => openAddReceipt(selected)}
                                 className="px-4 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"
                             >
@@ -1395,6 +1395,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </button>}
                         </div>
                     </div>
+                    </>
                 </Modal>
             )}
 
@@ -1413,27 +1414,22 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     setReceiptForm({
                                         ...receiptForm,
                                         invoiceId: event.target.value,
+                                        amount: String(invoices.find((item) => item.invoiceId === event.target.value)?.invoiceTotalAmount ?? ""),
                                     })
                                 }
                             >
-                                {invoices.map((invoice) => (
+                                {receiptEligibleInvoices.map((invoice) => (
                                         <option key={invoice.invoiceId} value={invoice.invoiceId}>
                                         {getInvoiceLabel(invoice)}
                                     </option>
                                 ))}
                             </select>
                         </FormField>
-                        <FormField label="Account ID người tạo">
-                            <input
-                                className={inputCls}
-                                value={receiptForm.createdByAccountId}
-                                onChange={(event) =>
-                                    setReceiptForm({
-                                        ...receiptForm,
-                                        createdByAccountId: event.target.value,
-                                    })
-                                }
-                            />
+                        <FormField label="Người tạo">
+                            <div className={`${inputCls} flex h-auto min-h-10 flex-col justify-center`}>
+                                <span className="truncate font-medium">{getReceiptCreatorName(receiptForm.createdByAccountId)}</span>
+                                <span className="truncate font-mono text-[10px] text-gray-500">Account · {receiptForm.createdByAccountId || "—"}</span>
+                            </div>
                         </FormField>
                         <FormField label="Phương thức">
                             <select
@@ -1459,11 +1455,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 type="number"
                                 min="0"
                                 step="1"
+                                disabled
                                 value={receiptForm.amount}
-                                onChange={(event) => {
-                                    if (isIntegerAmountInput(event.target.value))
-                                        setReceiptForm({...receiptForm, amount: event.target.value})
-                                }}
                             />
                         </FormField>
                         <FormField label="Ngày thanh toán">

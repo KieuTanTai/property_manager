@@ -19,7 +19,7 @@ import type {
     PremiseStatus,
     PremisesSubTab,
     ProductResponse,
-} from "../premises/types"
+} from "@/types/premise"
 
 import {
     formatDateTime,
@@ -34,7 +34,10 @@ import {PremisesSubTabs} from "../premises/PremisesSubTabs"
 import {PremisesTab} from "../premises/PremisesTab"
 import {ProductsTab} from "../premises/ProductsTab"
 import {ImageAttachments} from "./ImageAttachments"
-import {type BusinessTypeRequest, premiseApi, type PremiseRequest, type ProductRequest,} from "@/api/premise"
+import {premiseApi} from "@/api/premise"
+import type {BusinessTypeRequest, PremiseRequest, ProductRequest} from "@/types/premise"
+import type {PremiseBusinessTypeProductGroup} from "@/types/premise"
+import type {PremisesModuleProps} from "@/types/componentProps"
 import {hasPermission, PERMISSIONS} from "@/utils/authorization"
 import {PremiseLocationMap} from "../public/PremiseLocationMap"
 
@@ -185,10 +188,7 @@ function toPremiseRequest(form: {
 export function PremisesModule({
                                    roleCodes = [],
                                    permissionCodes = [],
-                               }: {
-    roleCodes?: string[]
-    permissionCodes?: string[]
-}) {
+                               }: PremisesModuleProps) {
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canCreatePremise = can(PERMISSIONS.premiseCreate)
     const canUpdatePremise = can(PERMISSIONS.premiseUpdate)
@@ -227,11 +227,7 @@ export function PremisesModule({
     const [editingProductId, setEditingProductId] = useState<string | null>(null)
     const productLoadSequence = useRef(0)
     const premiseBusinessTypesLoadSequence = useRef(0)
-    const [premiseBusinessTypeProducts, setPremiseBusinessTypeProducts] = useState<{
-        businessTypeId: string
-        businessTypeName: string
-        products: ProductResponse[]
-    }[]>([])
+    const [premiseBusinessTypeProducts, setPremiseBusinessTypeProducts] = useState<PremiseBusinessTypeProductGroup[]>([])
     const [isLoadingPremiseBusinessTypes, setIsLoadingPremiseBusinessTypes] = useState(false)
     const [premiseBusinessTypesError, setPremiseBusinessTypesError] = useState<string | null>(null)
     const [activeSubTab, setActiveSubTab] = useState<PremisesSubTab>("locations")

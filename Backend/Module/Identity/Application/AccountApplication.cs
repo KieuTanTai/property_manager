@@ -74,17 +74,13 @@ namespace Identity.Application
             var hashedPassword = _accountHelper.GetHashPassword(accountModel, password);
             accountModel.SetHashedPassword(hashedPassword);
 
-            var baseRole = await _roleApplication.GetBaseRolesForUserAsync(cancellationToken);
-            var accountRole = new AccountRoleModel(accountModel.AccountId, baseRole.RoleId);
             await _accountRepository.AddAsync(accountModel, cancellationToken);
-            await _accountRoleRepository.AddAsync(accountRole, cancellationToken);
             var affectRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
             if (affectRows == 0)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, new InvalidOperationException("Account persistence returned zero affected rows."), "Account registration persistence failed.");
                 throw new InvalidOperationException("Failed to add account.");
             }
-            accountModel.SetRoles([baseRole]);
             CacheAccount(accountModel);
             _logger.LogLayerInformation(_logPool, Module, Layer, "Account registration completed.");
             return accountModel;

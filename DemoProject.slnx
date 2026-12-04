@@ -23,8 +23,6 @@
         <File Path="Frontend/.mise.toml" />
         <File Path="Frontend/.gitignore" />
         <File Path="Frontend/.gitattributes" />
-        <File Path="Frontend/AGENTS.md" />
-        <File Path="Frontend/CLAUDE.md" />
         <File Path="Frontend\Dockerfile" />
         <File Path="Frontend\Dockerfile.dockerignore" />
         <File Path="Frontend\nginx.conf" />

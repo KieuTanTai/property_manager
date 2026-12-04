@@ -1,4 +1,7 @@
 import type {InvoiceStatus} from "./modules"
+import type {InvoiceViolationModel} from "./contracts"
+import type {ContractModel} from "./contracts"
+import type {PremiseModel} from "./premise"
 
 export type InvoiceTab = "invoices" | "receipts"
 export type ReceiptPaymentMethod = "cash" | "vnpay" | "bank"
@@ -9,6 +12,8 @@ export interface MonthlyInvoice {
     invoicePaymentDate: string
     invoiceDueDate: string
     invoiceTotalAmount: number | null
+    invoiceViolationTotalAmount: number
+    invoiceViolations: InvoiceViolationModel[]
     invoiceStatus: InvoiceStatus
     invoiceCreatedAt: string
     invoiceUpdatedAt: string
@@ -38,5 +43,13 @@ export interface Receipt {
     receiptBankName: string | null
     receiptCreatedAt: string
     receiptUpdatedAt: string
+}
+
+export type InvoicesModuleData = {
+    invoices: MonthlyInvoice[]
+    details: InvoiceDetail[]
+    receipts: Receipt[]
+    contracts: ContractModel[]
+    premises: PremiseModel[]
 }
 

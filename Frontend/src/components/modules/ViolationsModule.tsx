@@ -4,11 +4,13 @@ import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import type {ContractModel, ContractViolationModel} from "@/types/contracts"
 import type {AccountProfileOption} from "@/types/identity"
-import {BaseTable, DateInput, FormField, formatProfileFullName, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
+import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
+import {formatProfileFullName} from "@/scripts/identity"
 import {formatDate, fmt, isIntegerAmountInput, today, toLocalDateInput} from "@/scripts/format.ts"
 import type {Violation} from "@/types/modules.ts"
 import {filterViolationsForAccount, mapContractViolationToView} from "@/scripts/violations.ts"
 import type {ViolationFilter, ViolationForm, ViolationsModuleProps} from "@/types/violations.ts"
+import {loadCursorPages} from "@/utils/pagination"
 
 const emptyForm: ViolationForm = {
     contractId: "",
@@ -16,8 +18,7 @@ const emptyForm: ViolationForm = {
     content: "",
     penaltyAmount: 0,
     date: "",
-    dueDate: "",
-    resolved: false
+    dueDate: ""
 }
 
 export function ViolationsModule({
@@ -41,21 +42,9 @@ export function ViolationsModule({
 
     useEffect(() => {
         const controller = new AbortController()
-        const loadPages = async <T, >(loadPage: (cursor: string | null, signal: AbortSignal) => Promise<{
-            items: T[]; nextCursor: string | null; isHasMore: boolean
-        }>) => {
-            const items: T[] = []
-            let cursor: string | null = null
-            do {
-                const page = await loadPage(cursor, controller.signal)
-                items.push(...page.items)
-                cursor = page.isHasMore ? page.nextCursor : null
-            } while (cursor && !controller.signal.aborted)
-            return items
-        }
         void Promise.all([
-            loadPages((cursor, signal) => contractApi.contracts(cursor, signal)),
-            loadPages((cursor, signal) => contractApi.violations(cursor, undefined, signal)),
+            loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal),
+            loadCursorPages((cursor, signal) => contractApi.violations(cursor, undefined, signal), controller.signal),
         ]).then(([contractItems, violationItems]) => {
             if (controller.signal.aborted) return
             setContracts(contractItems)
@@ -132,10 +121,10 @@ export function ViolationsModule({
                     violationPenaltyAmount: Number(form.penaltyAmount),
                     violationDate: form.date,
                     violationDueDate: form.dueDate,
-                    violationIsResolved: form.resolved,
                 })
                 const updated = mapContractViolationToView(result, getTenant(result.contractId))
-                setViolations((current) => current.map((item) => item.id === updated.id ? updated : item))
+                const preservedStatus = selected.resolved
+                setViolations((current) => current.map((item) => item.id === updated.id ? {...updated, resolved: preservedStatus} : item))
                 closeModal()
             } else if (modal === "add") {
                 const result = await contractApi.createViolation({
@@ -157,7 +146,7 @@ export function ViolationsModule({
     }
 
     const hardDelete = async (item: Violation) => {
-        if (item.resolved || !canUpdate) return
+        if (!canUpdate) return
         if (!window.confirm("Xóa vi phạm chưa xử lý này? Thao tác không thể hoàn tác.")) return
         setSaving(true)
         setError(null)
@@ -199,18 +188,17 @@ export function ViolationsModule({
 
         {error && <p role="alert"
                      className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-        {isLoading && <p className="mb-4 text-sm text-gray-500">Đang tải dữ liệu vi phạm…</p>}
         <div className="mb-4 flex w-fit gap-1 rounded-lg bg-slate-100 p-1">
             {(["all", "unresolved", "resolved"] as const).map((item) => <button key={item} onClick={() => {
                 setFilter(item);
             }}
-                                                                                className={`rounded-md px-3 py-1.5 text-xs font-medium ${filter === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{item === "all" ? "Tất cả" : item === "unresolved" ? "Chưa xử lý" : "Đã xử lý"}</button>)}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${filter === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{item === "all" ? "Tất cả" : item === "unresolved" ? "Chưa xử lý" : "Đã xử lý"}</button>)}
         </div>
 
         <BaseTable
             rows={visible}
             getRowKey={(item) => item.id}
-            emptyMessage="Không có vi phạm."
+            emptyMessage= {isLoading ? "Đang tải danh sách vi phạm..." : "Không có vi phạm nào."}
             tableClassName="w-full min-w-[1000px] text-sm"
             paginationResetKey={filter}
             rowClassName={() => "hover:bg-blue-50/50 focus:bg-blue-50/50 focus:outline-none"}
@@ -300,16 +288,9 @@ export function ViolationsModule({
                                                                 penaltyAmount: event.target.value === "" ? 0 : Number(event.target.value)
                                                             })
                                                         }}/></FormField>
-                {modal === "view" && <FormField label="Trạng thái"><select className={selectCls}
-                                                                           value={form.resolved ? "resolved" : "open"}
-                                                                           disabled={disabled}
-                                                                           onChange={(event) => setForm({
-                                                                               ...form,
-                                                                               resolved: event.target.value === "resolved"
-                                                                           })}>
-                    <option value="open">Chưa xử lý</option>
-                    <option value="resolved">Đã xử lý</option>
-                </select></FormField>}
+                {modal === "view" && <FormField label="Trạng thái"><input className={inputCls}
+                                                                           value={selected?.resolved ? "Đã xử lý" : "Chưa xử lý"}
+                                                                           disabled /></FormField>}
                 <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
                     {modal === "add" ? <>
                         <button type="button" onClick={closeModal}
@@ -317,8 +298,10 @@ export function ViolationsModule({
                         </button>
                         <button type="submit" disabled={saving || !form.contractId || !form.content.trim()}
                                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Ghi nhận"}</button>
-                    </> : !canUpdate ? <button type="button" onClick={closeModal}
-                                               className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng</button> : isEditing ? <>
+                    </> : !canUpdate ? <>
+                        <button type="button" onClick={closeModal}
+                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng</button>
+                    </> : isEditing ? <>
                         <button type="button" disabled={!canUpdate} onClick={() => {
                             if (selected) setForm({...selected});
                             setIsEditing(false)
@@ -330,10 +313,10 @@ export function ViolationsModule({
                         <button type="button" onClick={closeModal}
                                 className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng
                         </button>
-                        {selected && !selected.resolved && canUpdate &&
+                        {selected && canUpdate &&
                             <button type="button" disabled={saving} onClick={() => hardDelete(selected)}
                                     className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-50">Xóa</button>}
-                        {canUpdate && <button type="button" onClick={() => setIsEditing(true)}
+                        {canUpdate && !selected?.resolved && <button type="button" onClick={() => setIsEditing(true)}
                                               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Chỉnh
                             sửa
                         </button>}

@@ -2,7 +2,8 @@ import React, {useEffect, useMemo, useRef, useState} from "react"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
-import {premiseApi, type PublicPremise} from "@/api/premise"
+import {premiseApi} from "@/api/premise"
+import type {PublicPremise} from "@/types/premise"
 import type {ContactInfoModel} from "@/types/contracts"
 import {Modal, PremiseStatusBadge, premiseStatusSurface, ProcessingForm, usePopupTransition} from "../modules/shared"
 import {PublicHomeProps} from "@/components/public/types.ts";
@@ -43,6 +44,7 @@ export function PublicHome({
                                onLogout,
                                onPasswordChanged
                            }: PublicHomeProps) {
+    const managerNavigationDisabled = Boolean(session && session.roleCodes.length === 0)
     const [query, setQuery] = useState("")
     const [areaRange, setAreaRange] = useState<[number, number] | null>(null)
     const [cityFilter, setCityFilter] = useState("")
@@ -358,13 +360,15 @@ export function PublicHome({
                             </button>
                         </>}
                         {session &&
-                            <button type="button" onClick={onManager}
-                                    className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50">ManagerSpace</button>}
+                            <button type="button" onClick={onManager} disabled={managerNavigationDisabled}
+                                    className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">ManagerSpace</button>}
                         <a href="/manager/" onClick={(event) => {
                             event.preventDefault();
-                            onManager()
+                            if (!managerNavigationDisabled) onManager()
                         }}
-                           className="hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white sm:inline-flex">Quản
+                           aria-disabled={managerNavigationDisabled}
+                           tabIndex={managerNavigationDisabled ? -1 : undefined}
+                           className={`hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition sm:inline-flex ${managerNavigationDisabled ? "cursor-not-allowed opacity-50" : "hover:bg-white/10 hover:text-white"}`}>Quản
                             lý</a>
                     </div>
                 </div>
@@ -884,9 +888,11 @@ export function PublicHome({
                         <span>© {new Date().getFullYear()} ManagerSpace · Thông tin mặt bằng</span>
                         <a href="/manager/" onClick={(event) => {
                             event.preventDefault();
-                            onManager()
+                            if (!managerNavigationDisabled) onManager()
                         }}
-                           className="inline-flex items-center gap-2 font-medium text-slate-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"><span>Dành cho ban quản lý</span><span
+                           aria-disabled={managerNavigationDisabled}
+                           tabIndex={managerNavigationDisabled ? -1 : undefined}
+                           className={`inline-flex items-center gap-2 font-medium text-slate-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${managerNavigationDisabled ? "cursor-not-allowed opacity-50" : "hover:text-white"}`}><span>Dành cho ban quản lý</span><span
                             className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>
                     </div>
                 </div>

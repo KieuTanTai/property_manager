@@ -1,9 +1,20 @@
-import type {FormHTMLAttributes, ReactNode, SubmitEvent} from "react"
+import type {SubmitEvent} from "react"
 import {useCallback, useEffect, useRef, useState} from "react"
 import {APP_SETTINGS} from "@/config/appSettings"
-import type {UserProfileModel} from "@/types/identity.ts"
-import type {PremiseStatus} from "../premises/types"
+import type {PremiseStatus} from "@/types/premise"
 import type {ContractStatus, InvoiceStatus, TicketType} from "@/types/modules.ts"
+import type {
+    BaseTableProps,
+    ContractStatusBadgeProps,
+    DateInputProps,
+    FormFieldProps,
+    InvoiceStatusBadgeProps,
+    ModalProps,
+    ModulePageHeaderProps,
+    PremiseStatusBadgeProps,
+    ProcessingFormProps,
+    TicketTypeBadgeProps,
+} from "@/types/componentProps"
 
 
 export function usePopupTransition(onClose: () => void, duration = 220) {
@@ -28,11 +39,6 @@ export function usePopupTransition(onClose: () => void, duration = 220) {
     return {isClosing, close, reopen}
 }
 
-type ProcessingFormProps = Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & {
-    processing?: boolean
-    onSubmit: (event: SubmitEvent<HTMLFormElement>) => void | Promise<void>
-}
-
 export function ProcessingForm({processing = false, onSubmit, children, ...formProps}: ProcessingFormProps) {
     const [submitting, setSubmitting] = useState(false)
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -53,12 +59,7 @@ export function ProcessingForm({processing = false, onSubmit, children, ...formP
     </form>
 }
 
-export function ModulePageHeader({title, description, children, flush = true}: {
-    title: string
-    description?: ReactNode
-    children?: ReactNode
-    flush?: boolean
-}) {
+export function ModulePageHeader({title, description, children, flush = true}: ModulePageHeaderProps) {
     return (
         <header
             className={`${flush ? "-mx-8 -mt-8 mb-5" : ""} flex min-h-18 items-center justify-between gap-4 border-b border-[#e2e8f0] bg-white px-8 py-3`}>
@@ -73,13 +74,6 @@ export function ModulePageHeader({title, description, children, flush = true}: {
 
 // ─── Badge helpers ─────────────────────────────────────────────────────────
 
-export function formatProfileFullName(profile: UserProfileModel | null | undefined) {
-    return [profile?.userProfileLastName, profile?.userProfileFirstName]
-        .map((part) => part?.trim())
-        .filter((part): part is string => Boolean(part))
-        .join(" ")
-}
-
 // Nền nhạt cùng tông với PremiseStatusBadge, dùng cho card / modal mặt bằng
 export const premiseStatusSurface: Record<PremiseStatus, string> = {
     available: "bg-emerald-50",
@@ -90,7 +84,7 @@ export const premiseStatusSurface: Record<PremiseStatus, string> = {
     deleted: "bg-gray-100",
 }
 
-export function PremiseStatusBadge({status}: { status: PremiseStatus }) {
+export function PremiseStatusBadge({status}: PremiseStatusBadgeProps) {
     const map: Record<PremiseStatus, { label: string; cls: string }> = {
         available: {
             label: "Còn trống",
@@ -124,7 +118,7 @@ export function PremiseStatusBadge({status}: { status: PremiseStatus }) {
     )
 }
 
-export function ContractStatusBadge({status}: { status: ContractStatus }) {
+export function ContractStatusBadge({status}: ContractStatusBadgeProps) {
     const map: Record<ContractStatus, { label: string; cls: string }> = {
         PendingApproval: {
             label: "Chờ duyệt",
@@ -161,7 +155,7 @@ export function ContractStatusBadge({status}: { status: ContractStatus }) {
     )
 }
 
-export function InvoiceStatusBadge({status}: { status: InvoiceStatus }) {
+export function InvoiceStatusBadge({status}: InvoiceStatusBadgeProps) {
     const map: Record<InvoiceStatus, { label: string; cls: string }> = {
         paid: {
             label: "Đã thanh toán",
@@ -186,7 +180,7 @@ export function InvoiceStatusBadge({status}: { status: InvoiceStatus }) {
     )
 }
 
-export function TicketTypeBadge({type}: { type: TicketType }) {
+export function TicketTypeBadge({type}: TicketTypeBadgeProps) {
     const map: Record<TicketType, { label: string; cls: string }> = {
         review: {
             label: "Đánh giá",
@@ -213,30 +207,6 @@ export function TicketTypeBadge({type}: { type: TicketType }) {
       {label}
     </span>
     )
-}
-
-export type BaseTableColumn<T> = {
-    key: string
-    header: ReactNode
-    headerClassName?: string
-    cellClassName?: string
-    render: (row: T, index: number) => ReactNode
-}
-
-type BaseTableProps<T> = {
-    rows: T[]
-    columns: BaseTableColumn<T>[]
-    getRowKey: (row: T) => string
-    isHaveStt?: boolean
-    sttStart?: number
-    pageSize?: number
-    paginationResetKey?: string | number
-    loading?: boolean
-    emptyMessage?: string
-    tableClassName?: string
-    rowClassName?: (row: T, index: number) => string
-    onRowClick?: (row: T) => void
-    rowTitle?: string
 }
 
 /** Reusable data table with optional display-only sequence number and page controls. */
@@ -396,15 +366,7 @@ export function Modal({
                           compact = false,
                           panelClassName = "",
                           isClosing: controlledClosing,
-                      }: {
-    title: string
-    onClose: () => void
-    children: ReactNode
-    wide?: boolean
-    compact?: boolean
-    panelClassName?: string
-    isClosing?: boolean
-}) {
+                      }: ModalProps) {
     const ownTransition = usePopupTransition(onClose)
     const isClosing = controlledClosing ?? ownTransition.isClosing
     const requestClose = controlledClosing === undefined ? ownTransition.close : onClose
@@ -427,7 +389,7 @@ export function Modal({
             <div
                 className={`popup-panel-${isClosing ? "exit" : "enter"} rounded-xl shadow-2xl w-full ${
                     wide ? (compact ? "max-w-5xl" : "max-w-6xl") : "max-w-lg"
-                } mx-4 max-h-[calc(100vh-3rem)] overflow-y-auto ${panelClassName || "bg-white"}`}
+                } mx-4 max-h-[calc(100vh-3rem)] overflow-y-auto bg-white ${panelClassName}`}
                 onMouseDown={(event) => event.stopPropagation()}
             >
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -453,10 +415,7 @@ export function Modal({
 export function FormField({
                               label,
                               children,
-                          }: {
-    label: string
-    children: ReactNode
-}) {
+                          }: FormFieldProps) {
     return (
         <div className="mb-4 min-w-0">
             <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
@@ -490,13 +449,7 @@ function parseDisplayDate(value: string) {
     return `${yearText}-${monthText}-${dayText}`
 }
 
-export function DateInput({value, onChange, className = inputCls, required = false, disabled = false}: {
-    value: string
-    onChange: (value: string) => void
-    className?: string
-    required?: boolean
-    disabled?: boolean
-}) {
+export function DateInput({value, onChange, className = inputCls, required = false, disabled = false}: DateInputProps) {
     const [draft, setDraft] = useState(() => toDisplayDate(value))
     const pickerRef = useRef<HTMLInputElement>(null)
     const textInputRef = useRef<HTMLInputElement>(null)

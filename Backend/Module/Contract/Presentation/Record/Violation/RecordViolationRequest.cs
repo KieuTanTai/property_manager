@@ -14,6 +14,5 @@ namespace Contract.Presentation.Record.Violation
         [Required] [StringLength(150, MinimumLength = 1)] string ViolationContent,
         [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal? ViolationPenaltyAmount,
         [Required] DateTime ViolationDate,
-        [Required] DateTime ViolationDueDate,
-        bool ViolationIsResolved);
+        [Required] DateTime ViolationDueDate);
 }

@@ -1,4 +1,4 @@
-import type {ProductsTabProps as Props} from "./types"
+import type {ProductsTabProps as Props} from "@/types/premise"
 import {formatDateTime} from "../../scripts/format"
 import {BaseTable} from "../modules/shared"
 

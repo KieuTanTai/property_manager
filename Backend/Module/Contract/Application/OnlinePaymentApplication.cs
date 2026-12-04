@@ -70,6 +70,12 @@ namespace Contract.Application
 
                 invoice.SetStatus(EInvoiceStatus.Paid);
                 invoice.SetPaymentDate(payment.PaymentDate);
+                var invoiceViolations = await _db.InvoiceViolations
+                    .Where(link => link.InvoiceId == invoice.InvoiceId)
+                    .Select(link => link.Violation!)
+                    .ToListAsync(cancellationToken);
+                foreach (var violation in invoiceViolations)
+                    violation.SetViolationIsResolved(true);
                 var receipt = new ReceiptModel(payment.InvoiceId, payment.AccountId, payment.Amount);
                 receipt.SetPaymentMethod(EReceiptPaymentMethod.VnPay);
                 receipt.SetPaymentDate(payment.PaymentDate);

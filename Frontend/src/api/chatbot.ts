@@ -1,15 +1,6 @@
-import type {PublicPremise} from "@/api/premise"
+import type {ChatConversation, ChatMessage, ChatMessageResponse, SendChatMessageRequest} from "@/types/chatbot"
+import type {PublicPremise} from "@/types/premise"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
-
-export type ChatMessage = { id: string; role: "assistant" | "user"; content: string }
-export type ChatConversation = { conversation_id?: string | number; id?: string | number }
-export type SendChatMessageRequest = {
-    user_input: string
-    premises: PublicPremise[]
-    provider_name: string
-    model_name: string
-    pipeline_type: string
-}
 
 export class ChatbotApiError extends Error {
     constructor(message: string, readonly status: number) {
@@ -56,7 +47,7 @@ export const chatbotApi = {
     },
 
     async getMessages(conversationId: string, accessToken: string): Promise<ChatMessage[]> {
-        const response = await request<{ messages?: Array<{ id?: string | number; role?: string; content?: string }> }>(
+        const response = await request<ChatMessageResponse>(
             `/conversations/${encodeURIComponent(conversationId)}/messages/?limit=100`, accessToken,
         )
         return (response.messages || []).flatMap((message, index) => {

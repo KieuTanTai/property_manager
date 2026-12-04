@@ -1,4 +1,4 @@
-import type {PremiseStatus, PremisesTabProps as Props} from "./types"
+import type {PremiseStatus, PremisesTabProps as Props} from "@/types/premise"
 import {BaseTable} from "../modules/shared"
 import {formatPremiseArea, normalizePremiseArea} from "@/scripts/format"
 

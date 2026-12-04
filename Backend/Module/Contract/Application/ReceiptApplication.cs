@@ -14,6 +14,7 @@ namespace Contract.Application
         IUnitOfWork unitOfWork,
         IReceiptRepository receiptRepository,
         IMonthlyInvoiceRepository invoiceRepository,
+        IContractViolationRepository violationRepository,
         ILogger<ReceiptApplication> logger,
         ILogPool logPool) : IReceiptApplication
     {
@@ -22,6 +23,8 @@ namespace Contract.Application
         private const string Layer = "Application";
 
         private readonly IMonthlyInvoiceRepository _invoiceRepository = invoiceRepository;
+
+        private readonly IContractViolationRepository _violationRepository = violationRepository;
 
         private readonly ILogPool _logPool = logPool;
 
@@ -44,15 +47,18 @@ namespace Contract.Application
             {
                 throw new ArgumentException("Invoice was not found.", nameof(receipt));
             }
-            if (invoice.InvoiceStatus != EInvoiceStatus.Paid)
-            {
-                throw new InvalidOperationException(
-                    "Cannot create receipt for an invoice that is not marked as paid.");
-            }
+            if (await _receiptRepository.GetByInvoiceIdAsync(receipt.ReceiptInvoiceId, cancellationToken) is not null)
+                throw new InvalidOperationException("This invoice already has a receipt.");
+            if (invoice.InvoiceTotalAmount is not {} invoiceAmount || receipt.ReceiptAmount != invoiceAmount)
+                throw new ArgumentException("Receipt amount must match the invoice total amount.", nameof(receipt));
 
             await _receiptRepository.AddAsync(receipt, cancellationToken);
+            invoice.SetStatus(EInvoiceStatus.Paid);
             invoice.SetPaymentDate(receipt.ReceiptPaymentDate);
-            await _invoiceRepository.UpdateAsync(invoice, cancellationToken);
+            var linkedViolations = await _violationRepository.GetTrackedByInvoiceIdAsync(
+                invoice.InvoiceId, cancellationToken);
+            foreach (var violation in linkedViolations)
+                violation.SetViolationIsResolved(true);
             await SaveChangesOrThrowAsync("create receipt", cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Receipt created: {receipt.ReceiptId} for invoice {receipt.ReceiptInvoiceId}.");
@@ -79,11 +85,12 @@ namespace Contract.Application
                 throw new InvalidOperationException(
                     "Cannot update receipt for an invoice that is not marked as paid.");
             }
+            if (invoice.InvoiceTotalAmount is not {} invoiceAmount || amount != invoiceAmount)
+                throw new ArgumentException("Receipt amount must match the invoice total amount.", nameof(amount));
 
             var updatedReceipt = await _receiptRepository.UpdatePaymentDetailsAsync(
                 receiptId, invoiceId, paymentDate, amount, transactionInfo, cancellationToken);
             invoice.SetPaymentDate(paymentDate);
-            await _invoiceRepository.UpdateAsync(invoice, cancellationToken);
             await SaveChangesOrThrowAsync("update receipt", cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Receipt updated: {updatedReceipt.ReceiptId} for invoice {updatedReceipt.ReceiptInvoiceId}.");
@@ -230,10 +237,6 @@ namespace Contract.Application
         private static void ThrowIfInvalidReceiptModel(ReceiptModel receipt)
         {
             ArgumentNullException.ThrowIfNull(receipt);
-            if (receipt.ReceiptId == Guid.Empty)
-            {
-                throw new ArgumentException("Receipt id is required.", nameof(receipt));
-            }
             if (receipt.ReceiptInvoiceId == Guid.Empty || receipt.ReceiptCreatedByAccountId == Guid.Empty)
             {
                 throw new ArgumentException("Invoice and creator account ids are required.", nameof(receipt));

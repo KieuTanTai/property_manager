@@ -87,11 +87,14 @@ namespace Contract.Presentation.Controller
             {
                 var violation = new ContractViolationModel(violationId, request.ContractId,
                     request.ViolationContent, request.ViolationPenaltyAmount,
-                    request.ViolationDate, request.ViolationDueDate, request.ViolationIsResolved);
+                    request.ViolationDate, request.ViolationDueDate, false);
                 var affectedRows = await _violationApplication.UpdateViolationAsync(violation, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Violation updated: {violationId}.");
-                return affectedRows == 0 ? NotFound("Violation not found.") : Ok(violation);
+                if (affectedRows == 0) return NotFound("Violation not found.");
+                var currentViolations = await _violationApplication.GetViolationsByContractIdAsync(
+                    request.ContractId, cancellationToken);
+                return Ok(currentViolations.FirstOrDefault(item => item.ViolationId == violationId) ?? violation);
             }
             catch (OperationCanceledException ex)
             {

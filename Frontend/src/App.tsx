@@ -3,7 +3,7 @@ import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
 import {PublicHome} from "./components/public/PublicHome"
 import {ConsultationChatWidget} from "./components/public/ConsultationChatWidget"
-import type {PublicPremise} from "@/api/premise"
+import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
 
 const ManagerWorkspace = lazy(() => import("./components/modules/ManagerWorkspace").then(({ManagerWorkspace}) => ({default: ManagerWorkspace})))
@@ -170,6 +170,8 @@ export default function App() {
 
     const openManager = () => {
         navigate(MANAGER_PATH)
+        if (session?.roleCodes.length === 0)
+            return
         if (!session) setIsLoginOpen(true)
     }
 

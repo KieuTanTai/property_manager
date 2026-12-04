@@ -21,6 +21,14 @@ export type ContractViolationModel = {
     violationIsResolved: boolean
 }
 
+export type InvoiceViolationModel = {
+    invoiceViolationId: string
+    invoiceId: string
+    violationId: string
+    amount: number
+    violation: ContractViolationModel | null
+}
+
 export type ContractModel = {
     contractId: string
     contractAccountId: string
@@ -68,10 +76,12 @@ export type MonthlyInvoiceModel = {
     invoicePaymentDate: string
     invoiceDueDate: string
     invoiceTotalAmount: number | null
+    invoiceViolationTotalAmount: number
     invoiceStatus: InvoiceStatus
     invoiceCreatedAt: string
     invoiceUpdatedAt: string
     invoiceDetails: InvoiceDetailModel[]
+    invoiceViolations: InvoiceViolationModel[]
     invoiceReceipt: ReceiptModel | null
 }
 

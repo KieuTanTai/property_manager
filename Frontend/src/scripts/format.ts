@@ -1,6 +1,13 @@
 export const fmt = (value: number) =>
     new Intl.NumberFormat("vi-VN").format(value) + " ₫"
 
+export const formatCompactNumber = (value: number) =>
+    value >= 1_000_000
+        ? `${(value / 1_000_000).toFixed(1)}tr`
+        : value >= 1_000
+            ? `${(value / 1_000).toFixed(0)}k`
+            : String(value)
+
 export const isIntegerAmountInput = (value: string) => /^\d*$/.test(value)
 
 export const PREMISE_AREA_PATTERN = /^[0-9]+(?:\.[0-9]+)?$/

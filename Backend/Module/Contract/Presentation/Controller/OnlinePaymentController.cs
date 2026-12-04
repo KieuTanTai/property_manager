@@ -14,6 +14,9 @@ namespace Contract.Presentation.Controller
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Contract", "Presentation/Controller")
     {
         private readonly string _frontendBaseUrl = (configuration["Frontend:BaseUrl"] ?? "https://localhost:8443").TrimEnd('/');
+
+        private readonly ILogPool _logPool = logPool;
+
         [HttpPost("{invoiceId:guid}/create")]
         public async Task<IActionResult> CreatePaymentAsync([FromRoute] Guid invoiceId,
             CancellationToken cancellationToken = default)
@@ -69,7 +72,7 @@ namespace Contract.Presentation.Controller
             }
             catch (InvalidOperationException ex)
             {
-                logger.LogLayerWarning(logPool, Module, Layer,
+                logger.LogLayerWarning(_logPool, Module, Layer,
                     $"VNPay returned a failed invoice payment: {ex.Message}");
                 return Redirect($"{_frontendBaseUrl}/?invoicePayment=failed");
             }

@@ -3,16 +3,20 @@ import {useEffect, useMemo, useState} from "react"
 import debounce from "lodash.debounce"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {identityApi} from "@/api/identity"
+import {subscribeToNotifications} from "@/api/notificationHub"
 import {accountName} from "@/scripts/identity"
 import {formatDateTime} from "@/scripts/format"
 import type {AccountProfileOption, UserProfileModel} from "@/types/identity"
-import {
-    type NotificationModel,
-    type NotificationType,
-    ticketApi,
-    type TicketModel,
-    type TicketType
-} from "../../api/ticketAndNotification"
+import type {
+    NotificationModel,
+    NotificationRecipientRole,
+    NotificationType,
+    RealtimeNotification,
+    TicketImageViewerState,
+    TicketModel,
+    TicketType,
+} from "@/types/tickets"
+import {ticketApi} from "@/api/ticketAndNotification"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {
     FormField,
@@ -24,9 +28,7 @@ import {
 } from "./shared"
 import {ImageAttachments} from "./ImageAttachments"
 import {hasRole} from "@/utils/authorization"
-import {getSessionAccessToken} from "@/api/authHeaders"
-import {apiErrorMessage} from "@/api/apiError"
-import {HubConnectionBuilder, LogLevel} from "@microsoft/signalr"
+import type {TicketsModuleProps} from "@/types/componentProps"
 
 const button = "rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
 const ticketTypes: TicketType[] = ["Review", "Complaint", "Violation", "Feedback"]
@@ -37,7 +39,6 @@ const ticketLabel: Record<TicketType, string> = {
     Feedback: "Phản hồi"
 }
 const notificationLabel: Record<NotificationType, string> = {Violation: "Vi phạm", Ticket: "Yêu cầu", Other: "Khác"}
-type NotificationRecipientRole = "Admin" | "Manager" | "Inspector" | "Employee" | "Customer"
 const notificationRoleLabel: Record<NotificationRecipientRole, string> = {
     Admin: "Admin",
     Manager: "Manager",
@@ -54,14 +55,7 @@ export function TicketsModule({
                                   canReadOwn = false,
                                   canCreateViolation = false,
                                   roleCodes = []
-                              }: {
-    accountId?: string;
-    customerMode?: boolean;
-    ownOnly?: boolean;
-    canReadOwn?: boolean;
-    canCreateViolation?: boolean;
-    roleCodes?: string[]
-}) {
+                              }: TicketsModuleProps) {
     const canViewTickets = !customerMode && (canReadOwn || canCreateViolation)
     const [tickets, setTickets] = useState<TicketModel[]>([])
     const [notifications, setNotifications] = useState<NotificationModel[]>([])
@@ -89,19 +83,14 @@ export function TicketsModule({
     const [profileLookup, setProfileLookup] = useState<"idle" | "waiting" | "loading" | "found" | "notFound" | "error">("idle")
     const [profileLookupError, setProfileLookupError] = useState<string | null>(null)
     const [ticketImages, setTicketImages] = useState<File[]>([])
-    const [imageToView, setImageToView] = useState<{ urls: string[]; index: number } | null>(null)
+    const [imageToView, setImageToView] = useState<TicketImageViewerState | null>(null)
     const [loadingTickets, setLoadingTickets] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [ticketLoadError, setTicketLoadError] = useState<string | null>(null)
     const [notificationLoadError, setNotificationLoadError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
-    const [realtimeNotification, setRealtimeNotification] = useState<{
-        id: string
-        content: string
-        type: NotificationType
-        createdAt: string
-    } | null>(null)
+    const [realtimeNotification, setRealtimeNotification] = useState<RealtimeNotification | null>(null)
     const [loadingNotifications, setLoadingNotifications] = useState(customerMode)
     const [notificationContent, setNotificationContent] = useState("")
     const [notificationType, setNotificationType] = useState<NotificationType>("Other")
@@ -155,25 +144,7 @@ export function TicketsModule({
 
     useEffect(() => {
         if (!accountId) return
-
-        if (!getSessionAccessToken()) return
-
-        let disposed = false
-        const connection = new HubConnectionBuilder()
-            .withUrl("/hubs/notifications", {
-                accessTokenFactory: () => getSessionAccessToken() ?? "",
-            })
-            .withAutomaticReconnect()
-            .configureLogging(LogLevel.Warning)
-            .build()
-
-        connection.on("ReceiveNotification", (payload: {
-            notificationId?: string
-            notificationContent?: string
-            notificationType?: NotificationType
-            notificationCreatedAt?: string
-        }) => {
-            if (disposed) return
+        return subscribeToNotifications((payload) => {
             setRealtimeNotification({
                 id: payload.notificationId ?? "",
                 content: payload.notificationContent ?? "Bạn vừa nhận một thông báo mới.",
@@ -181,19 +152,7 @@ export function TicketsModule({
                 createdAt: payload.notificationCreatedAt ?? new Date().toISOString(),
             })
             setNotificationReload((current) => current + 1)
-        })
-
-        void connection.start().catch((cause: unknown) => {
-            if (disposed) return
-            const detail = apiErrorMessage(503, cause instanceof Error ? cause.message : "", "Không thể kết nối thông báo thời gian thực.")
-            setNotificationLoadError(detail)
-        })
-
-        return () => {
-            disposed = true
-            connection.off("ReceiveNotification")
-            void connection.stop()
-        }
+        }, setNotificationLoadError)
     }, [accountId])
 
     useEffect(() => {

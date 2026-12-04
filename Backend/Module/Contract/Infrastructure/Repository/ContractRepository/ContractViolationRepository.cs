@@ -36,11 +36,6 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                 throw new InvalidOperationException(
                     $"ContractViolationModel not found! \n {violationId}");
             }
-            if (violation.ViolationIsResolved)
-            {
-                throw new InvalidOperationException(
-                    $"Cannot delete resolved contract violation {violationId}.");
-            }
             _db.Entry(violation).Property<bool>("IsDeleted").CurrentValue = true;
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Contract violation staged for soft deletion.");
@@ -83,6 +78,31 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             return await _db.ContractViolations.AsNoTracking()
                 .Where(violation => violation.ContractId == contractId)
                 .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<ContractViolationModel>> GetUnresolvedUnbilledByContractIdAsync(
+            Guid contractId, CancellationToken cancellationToken = default)
+        {
+            return await _db.ContractViolations.AsNoTracking()
+                .Where(violation => violation.ContractId == contractId
+                    && !violation.ViolationIsResolved
+                    && !_db.InvoiceViolations.Any(link => link.ViolationId == violation.ViolationId))
+                .OrderBy(violation => violation.ViolationDate)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<ContractViolationModel>> GetTrackedByInvoiceIdAsync(
+            Guid invoiceId, CancellationToken cancellationToken = default)
+        {
+            return await _db.ContractViolations
+                .Where(violation => _db.InvoiceViolations.Any(link =>
+                    link.InvoiceId == invoiceId && link.ViolationId == violation.ViolationId))
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<bool> IsBilledAsync(Guid violationId, CancellationToken cancellationToken = default)
+        {
+            return _db.InvoiceViolations.AnyAsync(link => link.ViolationId == violationId, cancellationToken);
         }
 
         public async Task<ContractViolationModel?> GetTrackedByIdAsync(Guid id,
@@ -214,7 +234,7 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                     nameof(entity.ViolationId));
             }
 
-            var existedViolation = await _db.ContractViolations.AsNoTracking()
+            var existedViolation = await _db.ContractViolations
                 .FirstOrDefaultAsync(violation => violation.ViolationId == entity.ViolationId,
                     cancellationToken);
             if (existedViolation is null)
@@ -223,7 +243,15 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                     $"ContractViolationModel not found! \n {entity.ViolationId}");
             }
 
-            _db.ContractViolations.Update(entity);
+            if (existedViolation.ContractId != entity.ContractId)
+            {
+                throw new ArgumentException("A violation cannot be moved to another contract.", nameof(entity));
+            }
+
+            existedViolation.SetViolationContent(entity.ViolationContent);
+            existedViolation.SetViolationPenaltyAmount(entity.ViolationPenaltyAmount);
+            existedViolation.SetViolationDate(entity.ViolationDate);
+            existedViolation.SetViolationDueDate(entity.ViolationDueDate);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Contract violation staged for update.");
         }

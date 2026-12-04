@@ -12,13 +12,12 @@ import type {
     ContractStatus,
     RegulationModel
 } from "@/types/contracts.ts"
-import type {PremiseModel} from "@/components/premises/types"
+import type {PremiseModel} from "@/types/premise"
 import {recordStatuses, statuses} from "@/types/contracts.ts";
 import {
     BaseTable,
     ContractStatusBadge,
     DateInput,
-    formatProfileFullName,
     FormField,
     inputCls,
     Modal,
@@ -26,7 +25,8 @@ import {
     ProcessingForm,
     selectCls
 } from "./shared"
-import {toDateInput} from "@/scripts/contracts.ts"
+import {formatProfileFullName} from "@/scripts/identity"
+import {allowedContractStatuses, toDateInput} from "@/scripts/contracts.ts"
 import {formatDate, formatDateTime, fmt, isIntegerAmountInput} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings.ts"
 
@@ -42,19 +42,6 @@ const emptyForm: ContractForm = {
 }
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
 const editableContractStatuses: ContractStatus[] = ["PendingApproval", "PendingSignature", "Signed"]
-
-function allowedContractStatuses(current: ContractStatus): ContractStatus[] {
-    switch (current) {
-        case "PendingApproval":
-            return ["PendingApproval", "PendingSignature", "Canceled"]
-        case "PendingSignature":
-            return ["PendingSignature", "Signed", "Canceled"]
-        case "Signed":
-            return ["Signed"]
-        default:
-            return []
-    }
-}
 
 export function ContractsModule({
                                     accountId,

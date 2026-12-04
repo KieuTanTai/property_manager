@@ -1,6 +1,6 @@
 export type {
     PremiseMedia, Location, BusinessType, WhitelistProduct
-} from "../components/premises/types"
+} from "./premise"
 
 import type {ContractStatus} from "./contracts"
 

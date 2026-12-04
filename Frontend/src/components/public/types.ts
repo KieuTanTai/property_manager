@@ -2,7 +2,7 @@ export interface PublicHomeProps {
     onManager: () => void
     onCustomerLogin: () => void
     onCustomerRegister: () => void
-    onPremisesLoaded: (premises: import("@/api/premise").PublicPremise[] | null) => void
+    onPremisesLoaded: (premises: import("@/types/premise").PublicPremise[] | null) => void
     session: import("@/types/session").UserSession | null
     onLogout: () => void
     onPasswordChanged: () => void

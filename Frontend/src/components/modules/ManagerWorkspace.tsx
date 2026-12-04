@@ -1,6 +1,6 @@
 import {type SubmitEvent, useEffect, useState} from "react"
 import {identityApi} from "@/api/identity"
-import type {PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
+import type {PermissionModel, RoleModel, UserProfileDraft, UserProfileModel} from "@/types/identity"
 import {dateLabel} from "@/scripts/identity"
 import {formatDate, toDateInput} from "@/scripts/format"
 import {compressImageToDataUrl} from "@/utils/compressImage"
@@ -87,16 +87,6 @@ const NAV: {
     },
 ]
 
-type OwnProfileDraft = {
-    firstName: string
-    lastName: string
-    dateOfBirth: string
-    gender: NonNullable<UserProfileModel["userProfileGender"]>
-    phoneNumber: string
-    address: string
-    avatarUrl: string
-}
-
 export function ManagerWorkspace({
                                      accountId,
                                      email,
@@ -115,7 +105,7 @@ export function ManagerWorkspace({
     const [profileLoading, setProfileLoading] = useState(false)
     const [profileError, setProfileError] = useState<string | null>(null)
     const [isEditingOwnProfile, setIsEditingOwnProfile] = useState(false)
-    const [ownProfileDraft, setOwnProfileDraft] = useState<OwnProfileDraft>({
+    const [ownProfileDraft, setOwnProfileDraft] = useState<UserProfileDraft>({
         firstName: "",
         lastName: "",
         dateOfBirth: "",
@@ -440,7 +430,7 @@ export function ManagerWorkspace({
                                             value={ownProfileDraft.gender}
                                             onChange={(event) => setOwnProfileDraft((draft) => ({
                                                 ...draft,
-                                                gender: event.target.value as OwnProfileDraft["gender"]
+                                                gender: event.target.value as UserProfileDraft["gender"]
                                             }))}
                                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
                                             <option value="Unspecified">Chưa xác định</option>

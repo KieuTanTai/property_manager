@@ -1,41 +1,12 @@
 import {createApiHeaders} from "@/api/authHeaders"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
-
-export type TicketType = "Review" | "Complaint" | "Violation" | "Feedback"
-export type NotificationType = "Violation" | "Ticket" | "Other"
-
-export type TicketMediaModel = {
-    ticketMediaId: number
-    ticketMediaTicketId: string
-    ticketMediaImageUrl: string
-}
-
-export type TicketModel = {
-    ticketId: string
-    ticketAccountId: string
-    ticketContent: string
-    ticketType: TicketType
-    ticketIsResolved: boolean
-    ticketCreatedAt: string
-    ticketUpdatedAt: string
-    ticketMedias: TicketMediaModel[]
-}
-
-export type NotificationRecipientModel = {
-    notificationId: string
-    accountId: string
-}
-
-export type NotificationModel = {
-    notificationId: string
-    notificationSenderAccountId: string
-    notificationType: NotificationType
-    notificationContent: string
-    notificationIsRead: boolean
-    notificationCreatedAt: string
-    notificationUpdatedAt: string
-    notificationRecipients: NotificationRecipientModel[]
-}
+import type {
+    CreateNotificationRequest,
+    CreateTicketRequest,
+    NotificationModel,
+    TicketMediaModel,
+    TicketModel,
+} from "@/types/tickets"
 
 const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "")
 
@@ -66,7 +37,7 @@ export const ticketApi = {
     notifications: () => request<NotificationModel[]>("/notifications"),
     notificationsByRecipient: (accountId: string) =>
         request<NotificationModel[]>(`/notifications/by-recipient/${encodeURIComponent(accountId)}`),
-    createTicket: (body: { accountId: string; content: string; type: TicketType }) =>
+    createTicket: (body: CreateTicketRequest) =>
         request<TicketModel>("/Ticket", {method: "POST", body: JSON.stringify(body)}),
     updateTicket: (ticket: TicketModel, isResolved: boolean) =>
         request<TicketModel>("/Ticket", {
@@ -79,7 +50,7 @@ export const ticketApi = {
                 isResolved,
             }),
         }),
-    createNotification: (body: { senderAccountId: string; content: string; type: NotificationType }) =>
+    createNotification: (body: CreateNotificationRequest) =>
         request<NotificationModel>("/notifications", {method: "POST", body: JSON.stringify(body)}),
     addRecipient: (notificationId: string, accountId: string) =>
         request<number>("/notification-recipients", {
