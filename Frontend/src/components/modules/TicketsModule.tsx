@@ -4,6 +4,7 @@ import debounce from "lodash.debounce"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {identityApi} from "@/api/identity"
 import {accountName} from "@/scripts/identity"
+import {formatDateTime} from "@/scripts/format"
 import type {AccountProfileOption, UserProfileModel} from "@/types/identity"
 import {
     type NotificationModel,
@@ -505,7 +506,7 @@ export function TicketsModule({
                         <span className="rounded-md bg-violet-50 px-2 py-1 font-semibold text-violet-700">
                             {notificationLabel[realtimeNotification.type]}
                         </span>
-                        <span>{new Date(realtimeNotification.createdAt).toLocaleString("vi-VN")}</span>
+                        <span>{formatDateTime(realtimeNotification.createdAt)}</span>
                     </div>
                 </div>
             </div>
@@ -593,7 +594,7 @@ export function TicketsModule({
                             className="text-xs text-slate-500">Người yêu cầu: {accountDisplayName(ticket.ticketAccountId)}</span></div>
                         <p className="whitespace-pre-wrap text-sm text-slate-800">{ticket.ticketContent}</p><p
                         className="mt-2 text-xs text-slate-400">Tạo
-                        lúc {new Date(ticket.ticketCreatedAt).toLocaleString("vi-VN")}</p>
+                        lúc {formatDateTime(ticket.ticketCreatedAt)}</p>
                     </div>
                     {ticket.ticketIsResolved ?
                         <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Đã xử lý</span> :
@@ -714,7 +715,7 @@ export function TicketsModule({
                                     className="text-xs text-slate-500">Người gửi: {accountDisplayName(item.notificationSenderAccountId)}</span>
                                 </div>
                                 <p className="text-sm text-slate-800">{item.notificationContent}</p><p
-                                className="mt-2 text-xs text-slate-500">{new Date(item.notificationCreatedAt).toLocaleString("vi-VN")}</p>
+                                className="mt-2 text-xs text-slate-500">{formatDateTime(item.notificationCreatedAt)}</p>
                             </div>
                             {item.notificationIsRead ? <span className="text-xs text-slate-400">Đã đọc</span> :
                                 <button className={`${button} bg-slate-900 text-white`} disabled={saving}

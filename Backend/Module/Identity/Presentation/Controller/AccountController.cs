@@ -270,6 +270,14 @@ namespace Identity.Presentation.Controller
                 var response = await _accountApplication.LoginAsync(requestDto.Email, requestDto.Password, cancellationToken);
                 return Ok(response);
             }
+            catch (InvalidOperationException)
+            {
+                // Login rejects invalid credentials and inactive accounts. These are
+                // authentication failures, not conflicts with a persisted resource state.
+                _logger.LogLayerWarning(_logPool, Module, Layer,
+                    "Account login was rejected because the credentials were invalid or the account was inactive.");
+                return Unauthorized("Invalid email or password, or the account is inactive.");
+            }
             catch (OperationCanceledException ex)
             {
                 _logger.LogLayerDebug(_logPool, Module, Layer, "Account login request was canceled.");
@@ -337,7 +345,7 @@ namespace Identity.Presentation.Controller
                 var account = await _accountApplication.GetAccountByEmailAsync(requestDto.Email, cancellationToken);
                 if (account?.AccountId != authenticatedAccountId)
                 {
-                    return Forbid();
+                    return StatusCode(StatusCodes.Status403Forbidden);
                 }
 
                 var result = await _accountApplication.ChangePasswordAsync(requestDto.Email, requestDto.OldPassword, requestDto.NewPassword, cancellationToken);

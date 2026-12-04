@@ -1,5 +1,6 @@
 import type {ContractViolationModel} from "../types/contracts"
 import type {Violation} from "../types/modules"
+import {toDateInput} from "./format"
 
 export const mapContractViolationToView = (item: ContractViolationModel, tenant: string): Violation => ({
     id: item.violationId,
@@ -7,8 +8,8 @@ export const mapContractViolationToView = (item: ContractViolationModel, tenant:
     tenant,
     content: item.violationContent,
     penaltyAmount: item.violationPenaltyAmount ?? 0,
-    date: item.violationDate.slice(0, 10),
-    dueDate: item.violationDueDate.slice(0, 10),
+    date: toDateInput(item.violationDate),
+    dueDate: toDateInput(item.violationDueDate),
     resolved: item.violationIsResolved,
 })
 

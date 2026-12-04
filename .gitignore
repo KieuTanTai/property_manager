@@ -110,3 +110,4 @@ Frontend/.cache/
 /postman/
 /.claude/settings.local.json
 /deploy/k8s/README.md
+/docs/md/

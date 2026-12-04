@@ -1,0 +1,82 @@
+using Contract.Application;
+using Microsoft.AspNetCore.Mvc;
+using Shared.Logging;
+using Shared.Presentation.Controller;
+
+namespace Contract.Presentation.Controller
+{
+    [ApiController]
+    [Route("api/invoice/online-payment")]
+    public sealed class OnlinePaymentController(
+        OnlinePaymentApplication application,
+        IConfiguration configuration,
+        ILogger<OnlinePaymentController> logger,
+        ILogPool logPool) : CustomControllerBase(logger, logPool, "Contract", "Presentation/Controller")
+    {
+        private readonly string _frontendBaseUrl = (configuration["Frontend:BaseUrl"] ?? "https://localhost:8443").TrimEnd('/');
+        [HttpPost("{invoiceId:guid}/create")]
+        public async Task<IActionResult> CreatePaymentAsync([FromRoute] Guid invoiceId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out var accountId))
+                return Unauthorized("Authenticated account is required to pay an invoice.");
+
+            try
+            {
+                var paymentUrl = await application.CreatePaymentUrlAsync(invoiceId,
+                    accountId,
+                    HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
+                    cancellationToken);
+                return Ok(new { InvoiceId = invoiceId, PaymentUrl = paymentUrl });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        [HttpGet("return")]
+        public async Task<IActionResult> CompletePaymentAsync(
+            [FromQuery(Name = "vnp_TxnRef")] string transactionReference,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(transactionReference))
+                return BadRequest("VNPay transaction reference is required.");
+
+            try
+            {
+                var completed = await application.CompletePaymentAsync(transactionReference,
+                    cancellationToken);
+                return completed
+                    ? Redirect($"{_frontendBaseUrl}/?invoicePayment=success")
+                    : Redirect($"{_frontendBaseUrl}/?invoicePayment=pending");
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogLayerWarning(logPool, Module, Layer,
+                    $"VNPay returned a failed invoice payment: {ex.Message}");
+                return Redirect($"{_frontendBaseUrl}/?invoicePayment=failed");
+            }
+            catch (Exception ex)
+            {
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+    }
+}

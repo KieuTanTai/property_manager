@@ -2,6 +2,7 @@ using Premise.Interfaces.IApplication;
 using Premise.Interfaces.IRepository.BusinessType;
 using Premise.Interfaces.IRepository.Location;
 using Premise.Interfaces.IRepository.Premise;
+using Premise.Interfaces.Services;
 using Premise.Models.Business;
 using Premise.Models.Premise;
 using Shared.Enum;
@@ -20,6 +21,7 @@ namespace Premise.Application
         IBusinessTypeRepository businessTypeRepository,
         IPremiseBusinessTypeRepository premiseBusinessTypeRepository,
         IRentedPremiseRepository rentedPremiseRepository,
+        IChatbotPremiseCacheInvalidator chatbotPremiseCacheInvalidator,
         IUnitOfWork unitOfWork) : IPremiseApplication
     {
         private const string Module = "Premise";
@@ -41,6 +43,8 @@ namespace Premise.Application
         private readonly IPremiseRepository _premiseRepository = premiseRepository;
 
         private readonly IRentedPremiseRepository _rentedPremiseRepository = rentedPremiseRepository;
+
+        private readonly IChatbotPremiseCacheInvalidator _chatbotPremiseCacheInvalidator = chatbotPremiseCacheInvalidator;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
@@ -330,6 +334,8 @@ namespace Premise.Application
                 throw exception;
             }
 
+            var wasAvailable = existingPremise.PremiseStatus == EPremiseStatus.Available;
+
             if (premise.PremiseLocationId == Guid.Empty)
             {
                 var exception = new ArgumentException(
@@ -383,6 +389,11 @@ namespace Premise.Application
                 throw exception;
             }
 
+            if (wasAvailable && existingPremise.PremiseStatus != EPremiseStatus.Available)
+            {
+                await _chatbotPremiseCacheInvalidator.RemovePremisesAsync([existingPremise.PremiseId], cancellationToken);
+            }
+
             _logger.LogLayerInformation(_logPool, Module, Layer, "Premise updated.");
             return existingPremise;
         }
@@ -418,6 +429,7 @@ namespace Premise.Application
                     $"Premise cannot be deleted while it is linked to a rental contract: {premiseId}.");
             }
 
+            var wasAvailable = premise.PremiseStatus == EPremiseStatus.Available;
             premise.SetPremiseStatus(EPremiseStatus.Deleted);
             await _premiseRepository.UpdateAsync(premise, cancellationToken);
             var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -426,6 +438,11 @@ namespace Premise.Application
                 var exception = new InvalidOperationException("Failed to delete premise.");
                 _logger.LogLayerError(_logPool, Module, Layer, exception, "Premise deletion failed.");
                 throw exception;
+            }
+
+            if (wasAvailable)
+            {
+                await _chatbotPremiseCacheInvalidator.RemovePremisesAsync([premise.PremiseId], cancellationToken);
             }
 
             _logger.LogLayerInformation(_logPool, Module, Layer, "Premise soft-deleted.");
@@ -699,6 +716,7 @@ namespace Premise.Application
             foreach (var premise in premises) premise.SetPremiseStatus(EPremiseStatus.Pending);
             await _rentedPremiseRepository.AddRangeAsync(ids.Select(id => new RentedPremiseModel(contractId, id)).ToList(), cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _chatbotPremiseCacheInvalidator.RemovePremisesAsync(ids, cancellationToken);
             return totalBasePrice;
         }
 
@@ -713,11 +731,16 @@ namespace Premise.Application
             var links = await _rentedPremiseRepository.GetByContractIdAsync(contractId, cancellationToken);
             if (links.Count == 0) return;
             var premises = await _premiseRepository.GetTrackedByIdsAsync(links.Select(x => x.PremiseId), cancellationToken);
+            var premisesLeavingAvailability = premises
+                .Where(premise => premise.PremiseStatus == EPremiseStatus.Available && status != EPremiseStatus.Available)
+                .Select(premise => premise.PremiseId)
+                .ToArray();
             foreach (var premise in premises.Where(premise => premise.PremiseStatus is not (EPremiseStatus.Maintenance or EPremiseStatus.Deleted)))
             {
                 premise.SetPremiseStatus(status);
             }
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _chatbotPremiseCacheInvalidator.RemovePremisesAsync(premisesLeavingAvailability, cancellationToken);
         }
 
         public async Task ReleaseContractPremisesAsync(

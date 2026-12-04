@@ -3,7 +3,7 @@ import {contractApi} from "@/api/contracts"
 import type {ContractModel, ContractViolationModel, MonthlyInvoiceModel} from "@/types/contracts"
 import {recordStatuses, statuses as contractStatuses} from "@/types/contracts"
 import {BaseTable, ContractStatusBadge, formatProfileFullName, InvoiceStatusBadge, ModulePageHeader, PremiseStatusBadge} from "./shared"
-import {fmt} from "../../scripts/format"
+import {formatDate, fmt} from "../../scripts/format"
 import {identityApi} from "@/api/identity"
 import type {AccountModel} from "@/types/identity"
 import type {AccountProfileOption} from "@/types/identity"
@@ -454,8 +454,7 @@ export function StatisticsModule() {
     })
     const normalizedAccountSearch = accountSearch.trim().toLocaleLowerCase("vi")
     const filteredAccounts = accounts.filter((account) => {
-        const fullName = [account.userProfile?.userProfileFirstName, account.userProfile?.userProfileLastName]
-            .filter(Boolean).join(" ")
+        const fullName = formatProfileFullName(account.userProfile)
         const roles = account.roles.map((role) => `${role.roleName} ${role.roleCode}`).join(" ")
         return !normalizedAccountSearch ||
             `${fullName} ${account.accountEmail} ${roles}`.toLocaleLowerCase("vi").includes(normalizedAccountSearch)
@@ -878,7 +877,7 @@ export function StatisticsModule() {
                                         const createdAt = new Date(account.accountCreatedAt)
                                         return Number.isNaN(createdAt.getTime())
                                             ? "—"
-                                            : createdAt.toLocaleDateString("vi-VN")
+                                            : formatDate(createdAt)
                                     },
                                 },
                                 {

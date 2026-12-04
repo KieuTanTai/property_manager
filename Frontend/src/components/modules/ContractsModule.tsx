@@ -17,6 +17,7 @@ import {recordStatuses, statuses} from "@/types/contracts.ts";
 import {
     BaseTable,
     ContractStatusBadge,
+    DateInput,
     formatProfileFullName,
     FormField,
     inputCls,
@@ -26,7 +27,7 @@ import {
     selectCls
 } from "./shared"
 import {toDateInput} from "@/scripts/contracts.ts"
-import {fmt, isIntegerAmountInput} from "@/scripts/format.ts"
+import {formatDate, formatDateTime, fmt, isIntegerAmountInput} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings.ts"
 
 const emptyForm: ContractForm = {
@@ -298,7 +299,7 @@ export function ContractsModule({
                     className="text-slate-800">{selectedAccount.userProfile?.userProfilePhoneNumber || "Chưa cập nhật"}</p>
                 </div>
                 <div><p className="text-xs text-slate-500">Ngày sinh</p><p
-                    className="text-slate-800">{selectedAccount.userProfile?.userProfileDateOfBirth ? new Date(selectedAccount.userProfile.userProfileDateOfBirth).toLocaleDateString("vi-VN") : "Chưa cập nhật"}</p>
+                    className="text-slate-800">{selectedAccount.userProfile?.userProfileDateOfBirth ? formatDate(selectedAccount.userProfile.userProfileDateOfBirth) : "Chưa cập nhật"}</p>
                 </div>
                 <div><p className="text-xs text-slate-500">Giới tính</p><p
                     className="text-slate-800">{selectedAccount.userProfile?.userProfileGender || "Chưa cập nhật"}</p>
@@ -327,13 +328,14 @@ export function ContractsModule({
                                         updateDebouncedCustomerIdentityInput(value)
                                         setCustomerPickerOpen(true)
                                     }}
-                                    placeholder="Nhập CCCD hoặc bấm ▾ để chọn" autoComplete="off"
+                                    placeholder="Nhập CCCD hoặc mở danh sách để chọn" autoComplete="off"
                                     aria-expanded={customerPickerOpen}
                                     aria-controls="contract-customer-options" aria-autocomplete="list"/>
                                 <button type="button"
                                         className="border-l border-slate-200 px-3 text-slate-500 hover:bg-slate-50"
                                         aria-label="Mở danh sách khách hàng" aria-expanded={customerPickerOpen}
-                                        onClick={() => setCustomerPickerOpen((open) => !open)}>▾
+                                        onClick={() => setCustomerPickerOpen((open) => !open)}>
+                                    <span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span>
                                 </button>
                             </div>
                             {customerPickerOpen && <div id="contract-customer-options" role="listbox"
@@ -372,12 +374,12 @@ export function ContractsModule({
                         {!premises.some((premise) => premise.premiseStatus.toLowerCase() === "available") && <p className="p-2 text-sm text-slate-500">Không còn mặt bằng trống.</p>}
                     </div>
                 </FormField>}
-                <FormField label="Ngày hoàn trả mặt bằng"><input className={inputCls} required type="date"
-                                                                 value={form.premiseReturnDate}
-                                                                 onChange={(event) => setForm({
-                                                                     ...form,
-                                                                     premiseReturnDate: event.target.value
-                                                                 })}/></FormField>
+                <FormField label="Ngày hoàn trả mặt bằng"><DateInput className={inputCls} required
+                                                                       value={form.premiseReturnDate}
+                                                                       onChange={(value) => setForm({
+                                                                           ...form,
+                                                                           premiseReturnDate: value
+                                                                       })}/></FormField>
                 <FormField label="Tiền đặt cọc (VND)"><input className={inputCls} required type="number" min="1"
                                                              step="1"
                                                              value={form.deposit} onChange={(event) => {
@@ -406,11 +408,11 @@ export function ContractsModule({
                                                                                                    })}>{allowedContractStatuses(selected?.contractStatus ?? form.status).map((status) =>
                     <option key={status}
                             value={status}>{recordStatuses[status]}</option>)}</select></FormField><FormField
-                    label="Ngày chấm dứt"><input className={inputCls} type="date" value={form.terminationDate}
-                                                 onChange={(event) => setForm({
-                                                     ...form,
-                                                     terminationDate: event.target.value
-                                                 })}/></FormField></div>}
+                    label="Ngày chấm dứt"><DateInput className={inputCls} value={form.terminationDate}
+                                                       onChange={(value) => setForm({
+                                                           ...form,
+                                                           terminationDate: value
+                                                       })}/></FormField></div>}
             <FormField label="Quy định hợp đồng">
                 <div className="mb-2 flex justify-end">
                     <button type="button" className="text-xs font-medium text-blue-700 hover:text-blue-800"
@@ -507,7 +509,7 @@ export function ContractsModule({
                 {
                     key: "returnDate",
                     header: "Ngày hoàn trả",
-                    render: (item) => new Date(item.contractPremiseReturnDate).toLocaleDateString("vi-VN")
+                    render: (item) => formatDate(item.contractPremiseReturnDate)
                 },
                 {
                     key: "status",
@@ -550,17 +552,17 @@ export function ContractsModule({
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3"><div className="pr-3"><p className="text-xs text-slate-500">Tiền đặt cọc</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractDeposit).toLocaleString("vi-VN")} ₫</p></div><div className="pl-3"><p className="text-xs text-slate-500">Giá thuê hợp đồng / tháng</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractRentalPrice).toLocaleString("vi-VN")} ₫</p></div></div>
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3">
                         <div className="pr-3"><p className="text-xs text-slate-500">Ngày hoàn trả</p>
-                            <p className="mt-1 text-sm">{new Date(selected.contractPremiseReturnDate).toLocaleDateString("vi-VN")}</p>
+                            <p className="mt-1 text-sm">{formatDate(selected.contractPremiseReturnDate)}</p>
                         </div>
                         <div className="pl-3"><p className="text-xs text-slate-500">Ngày chấm dứt</p>
-                            <p className="mt-1 text-sm">{selected.contractTerminationDate ? new Date(selected.contractTerminationDate).toLocaleDateString("vi-VN") : ""}</p>
+                            <p className="mt-1 text-sm">{selected.contractTerminationDate ? formatDate(selected.contractTerminationDate) : "—"}</p>
                         </div>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Ngày tạo</p><p
-                        className="mt-1 text-sm">{new Date(selected.contractCreatedAt).toLocaleString("vi-VN")}</p>
+                        className="mt-1 text-sm">{formatDateTime(selected.contractCreatedAt)}</p>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Ngày cập nhật</p>
-                        <p className="mt-1 text-sm">{new Date(selected.contractUpdatedAt).toLocaleString("vi-VN")}</p>
+                        <p className="mt-1 text-sm">{formatDateTime(selected.contractUpdatedAt)}</p>
                     </div>
                 </div>
                 <section className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="mb-2 text-sm font-semibold">Mặt bằng trong hợp đồng</h3>
@@ -586,7 +588,7 @@ export function ContractsModule({
                                 <p className={`font-medium ${item.violationIsResolved ? "text-emerald-800" : "text-red-800"}`}>{item.violationContent}</p>
                                 <div
                                     className={`mt-1 flex flex-wrap justify-between gap-2 text-xs ${item.violationIsResolved ? "text-emerald-700" : "text-red-700"}`}>
-                                    <span>{new Date(item.violationDate).toLocaleDateString("vi-VN")} · Phạt {fmt(item.violationPenaltyAmount ?? 0)}</span><span>{item.violationIsResolved ? "Đã xử lý" : "Chưa xử lý"}</span>
+                                    <span>{formatDate(item.violationDate)} · Phạt {fmt(item.violationPenaltyAmount ?? 0)}</span><span>{item.violationIsResolved ? "Đã xử lý" : "Chưa xử lý"}</span>
                                 </div>
                             </li>)}{selected.contractViolations.length === 0 &&
                             <li className="text-xs text-slate-400">Chưa có vi phạm.</li>}</ul>

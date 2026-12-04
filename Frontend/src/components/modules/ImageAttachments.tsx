@@ -90,7 +90,7 @@ export function ImageAttachments({
                     onChange(files.filter((_, fileIndex) => fileIndex !== index));
                     setActiveIndex(null)
                 }}
-                        className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-sm text-white">×
+                        className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-slate-900 text-white"><span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
                 </button>
             </div>)}
         </div>}

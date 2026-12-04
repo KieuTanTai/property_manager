@@ -61,6 +61,8 @@ namespace Payment.Models.Payment
 
         public Guid PaymentInvoiceId { get; private set; }
 
+        public PaymentInvoiceReference? PaymentInvoice { get; private set; }
+
         public Guid PaymentAccountId { get; private set; }
 
         public decimal PaymentAmount { get; private set; }

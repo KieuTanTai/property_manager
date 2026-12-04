@@ -40,6 +40,11 @@ body {
     color: #111827;
 }
 
+textarea {
+    resize: none;
+}
+
+
 .dual-area-range {
     height: 24px;
     margin: 0;

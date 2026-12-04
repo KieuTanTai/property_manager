@@ -10,6 +10,7 @@ namespace Payment.Infrastructure.Persistence.DbContext
         : Microsoft.EntityFrameworkCore.DbContext(options)
     {
         public DbSet<PaymentTransactionModel> PaymentTransactions { get; set; }
+        public DbSet<PaymentOutboxModel> PaymentOutbox { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -17,6 +18,11 @@ namespace Payment.Infrastructure.Persistence.DbContext
 
             modelBuilder.HasCharSet("utf8mb4");
             MySqlModelBuilderExtensions.UseCollation(modelBuilder, "utf8mb4_unicode_ci");
+            modelBuilder.Entity<PaymentInvoiceReference>(entity => {
+                entity.ToTable("monthly_invoice");
+                entity.HasKey(invoice => invoice.InvoiceId);
+                entity.Property(invoice => invoice.InvoiceId).HasColumnName("invoice_id");
+            });
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaymentDbContext).Assembly);
         }
     }

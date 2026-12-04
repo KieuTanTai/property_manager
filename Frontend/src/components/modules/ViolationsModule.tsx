@@ -4,8 +4,8 @@ import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import type {ContractModel, ContractViolationModel} from "@/types/contracts"
 import type {AccountProfileOption} from "@/types/identity"
-import {BaseTable, FormField, formatProfileFullName, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
-import {fmt, isIntegerAmountInput} from "@/scripts/format.ts"
+import {BaseTable, DateInput, FormField, formatProfileFullName, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
+import {formatDate, fmt, isIntegerAmountInput, today, toLocalDateInput} from "@/scripts/format.ts"
 import type {Violation} from "@/types/modules.ts"
 import {filterViolationsForAccount, mapContractViolationToView} from "@/scripts/violations.ts"
 import type {ViolationFilter, ViolationForm, ViolationsModuleProps} from "@/types/violations.ts"
@@ -178,8 +178,8 @@ export function ViolationsModule({
             ...emptyForm,
             contractId: contracts[0]?.contractId ?? "",
             tenant: contracts[0]?.contractAccountId ?? "",
-            date: new Date().toISOString().slice(0, 10),
-            dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+            date: today(),
+            dueDate: toLocalDateInput(new Date(Date.now() + 7 * 86400000))
         })
         setIsEditing(true)
         setModal("add")
@@ -245,13 +245,13 @@ export function ViolationsModule({
                     key: "date",
                     header: "Ngày vi phạm",
                     cellClassName: "whitespace-nowrap px-4 py-3",
-                    render: (item) => item.date
+                    render: (item) => formatDate(item.date)
                 },
                 {
                     key: "dueDate",
                     header: "Hạn xử lý",
                     cellClassName: "whitespace-nowrap px-4 py-3",
-                    render: (item) => item.dueDate
+                    render: (item) => formatDate(item.dueDate)
                 },
                 {
                     key: "amount",
@@ -281,16 +281,10 @@ export function ViolationsModule({
                         setForm({...form, contractId, tenant: getTenant(contractId)})
                     }}>{contracts.map((contract) => <option key={contract.contractId}
                                                             value={contract.contractId}>{getTenant(contract.contractId)}</option>)}</select></FormField>}
-                <FormField label="Ngày vi phạm"><input required type="date" className={inputCls} value={form.date}
-                                                       disabled={disabled} onChange={(event) => setForm({
-                    ...form,
-                    date: event.target.value
-                })}/></FormField>
-                <FormField label="Hạn xử lý"><input required type="date" className={inputCls} value={form.dueDate}
-                                                    disabled={disabled} onChange={(event) => setForm({
-                    ...form,
-                    dueDate: event.target.value
-                })}/></FormField>
+                <FormField label="Ngày vi phạm"><DateInput required className={inputCls} value={form.date}
+                                                            disabled={disabled} onChange={(value) => setForm({...form, date: value})}/></FormField>
+                <FormField label="Hạn xử lý"><DateInput required className={inputCls} value={form.dueDate}
+                                                          disabled={disabled} onChange={(value) => setForm({...form, dueDate: value})}/></FormField>
                 <FormField label="Nội dung vi phạm"><textarea required maxLength={150} rows={3} className={inputCls}
                                                               value={form.content} disabled={disabled}
                                                               onChange={(event) => setForm({

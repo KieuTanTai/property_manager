@@ -62,6 +62,13 @@ export default function App() {
     const [consultationPremises, setConsultationPremises] = useState<PublicPremise[] | null>(null)
     const [isLoginOpen, setIsLoginOpen] = useState(false)
     const [authMode, setAuthMode] = useState<"login" | "register">("login")
+    const [invoicePaymentNotice, setInvoicePaymentNotice] = useState(() => {
+        const result = new URLSearchParams(window.location.search).get("invoicePayment")
+        if (result === "success") return "Thanh toán thành công. Hóa đơn đã được cập nhật."
+        if (result === "pending") return "VNPay đang xác nhận giao dịch. Vui lòng tải lại hóa đơn sau ít phút."
+        if (result === "failed") return "Thanh toán chưa thành công. Hóa đơn vẫn chưa được thanh toán."
+        return ""
+    })
 
     const handlePremisesLoaded = useCallback((premises: PublicPremise[] | null) => {
         if (!premises) {
@@ -81,6 +88,13 @@ export default function App() {
         const onPopState = () => setPath(window.location.pathname.replace(/\/$/, "") || "/")
         window.addEventListener("popstate", onPopState)
         return () => window.removeEventListener("popstate", onPopState)
+    }, [])
+
+    useEffect(() => {
+        const url = new URL(window.location.href)
+        if (!url.searchParams.has("invoicePayment")) return
+        url.searchParams.delete("invoicePayment")
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
     }, [])
 
     useEffect(() => {
@@ -192,6 +206,10 @@ export default function App() {
 
     return (
         <>
+            {invoicePaymentNotice && <div role="status" className="fixed left-1/2 top-4 z-[200] flex w-[min(92vw,42rem)] -translate-x-1/2 items-center justify-between gap-4 rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-xl">
+                <span>{invoicePaymentNotice}</span>
+                <button type="button" onClick={() => setInvoicePaymentNotice("")} className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-slate-100" aria-label="Đóng thông báo"><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
+            </div>}
             {isManagerRoute && session && canAccessWorkspace(session.roleCodes) ? (
                 <Suspense
                     fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải

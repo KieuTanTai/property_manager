@@ -2,7 +2,7 @@ import type {FormHTMLAttributes, ReactNode, SubmitEvent} from "react"
 import {useCallback, useEffect, useRef, useState} from "react"
 import {APP_SETTINGS} from "@/config/appSettings"
 import type {UserProfileModel} from "@/types/identity.ts"
-import type {PremiseRecordStatus} from "../premises/types"
+import type {PremiseStatus} from "../premises/types"
 import type {ContractStatus, InvoiceStatus, TicketType} from "@/types/modules.ts"
 
 
@@ -81,7 +81,7 @@ export function formatProfileFullName(profile: UserProfileModel | null | undefin
 }
 
 // Nền nhạt cùng tông với PremiseStatusBadge, dùng cho card / modal mặt bằng
-export const premiseStatusSurface: Record<PremiseRecordStatus, string> = {
+export const premiseStatusSurface: Record<PremiseStatus, string> = {
     available: "bg-emerald-50",
     rented: "bg-blue-50",
     reserved: "bg-amber-50",
@@ -90,8 +90,8 @@ export const premiseStatusSurface: Record<PremiseRecordStatus, string> = {
     deleted: "bg-gray-100",
 }
 
-export function PremiseStatusBadge({status}: { status: PremiseRecordStatus }) {
-    const map: Record<PremiseRecordStatus, { label: string; cls: string }> = {
+export function PremiseStatusBadge({status}: { status: PremiseStatus }) {
+    const map: Record<PremiseStatus, { label: string; cls: string }> = {
         available: {
             label: "Còn trống",
             cls: "bg-emerald-100 text-emerald-700 border border-emerald-200",
@@ -471,3 +471,74 @@ export const inputCls =
     "w-full min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white transition disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
 export const selectCls =
     "w-full min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white transition bg-white disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
+
+function toDisplayDate(value: string) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : ""
+}
+
+function parseDisplayDate(value: string) {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim())
+    if (!match) return null
+    const [, dayText, monthText, yearText] = match
+    const day = Number(dayText)
+    const month = Number(monthText)
+    const year = Number(yearText)
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+        return null
+    return `${yearText}-${monthText}-${dayText}`
+}
+
+export function DateInput({value, onChange, className = inputCls, required = false, disabled = false}: {
+    value: string
+    onChange: (value: string) => void
+    className?: string
+    required?: boolean
+    disabled?: boolean
+}) {
+    const [draft, setDraft] = useState(() => toDisplayDate(value))
+    const pickerRef = useRef<HTMLInputElement>(null)
+    const textInputRef = useRef<HTMLInputElement>(null)
+    const lastSentValue = useRef(value)
+
+    useEffect(() => {
+        if (value === lastSentValue.current) return
+        lastSentValue.current = value
+        setDraft(toDisplayDate(value))
+    }, [value])
+
+    const updateDraft = (nextDraft: string) => {
+        setDraft(nextDraft)
+        const parsed = parseDisplayDate(nextDraft)
+        textInputRef.current?.setCustomValidity(nextDraft && !parsed ? "Nhập ngày hợp lệ theo định dạng DD/MM/YYYY." : "")
+        const nextValue = parsed ?? ""
+        lastSentValue.current = nextValue
+        onChange(nextValue)
+    }
+
+    const openPicker = () => {
+        const picker = pickerRef.current
+        if (!picker) return
+        try {
+            picker.showPicker()
+        } catch {
+            picker.focus()
+            picker.click()
+        }
+    }
+
+    const displayInputClass = `min-w-0 flex-1 ${className.replace(/\bw-full\b/g, "")}`
+    return <div className="relative flex min-w-0 items-center gap-2">
+        <input ref={textInputRef} type="text" inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10}
+               aria-label="Ngày (DD/MM/YYYY)" className={displayInputClass} required={required} disabled={disabled}
+               value={draft} onChange={(event) => updateDraft(event.target.value)}/>
+        <button type="button" aria-label="Chọn ngày" disabled={disabled} onClick={openPicker}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">calendar_month</span>
+        </button>
+        <input ref={pickerRef} type="date" tabIndex={-1} aria-hidden="true" value={value}
+               onChange={(event) => updateDraft(toDisplayDate(event.target.value))}
+               className="pointer-events-none absolute h-px w-px opacity-0"/>
+    </div>
+}

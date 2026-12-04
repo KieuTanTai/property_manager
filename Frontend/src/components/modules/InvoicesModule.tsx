@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react"
-import {BaseTable, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, selectCls,} from "./shared"
+import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, selectCls,} from "./shared"
 import type {InvoiceStatus} from "@/types/modules.ts"
 import type {InvoiceDetail, InvoiceTab, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {contractApi} from "@/api/contracts"
@@ -9,8 +9,8 @@ import type {ContractModel, MonthlyInvoiceModel, ReceiptModel} from "@/types/con
 import type {PremiseModel} from "@/components/premises/types"
 import type {AccountProfileOption} from "@/types/identity"
 import {createUuidV7} from "@/scripts/ids.ts"
-import {fmt, isIntegerAmountInput, today} from "@/scripts/format.ts"
-import {hasAnyPermissionForRole, hasPermission, PERMISSIONS} from "@/utils/authorization"
+import {formatDate, formatDateTime, fmt, isIntegerAmountInput, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
+import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {formatProfileFullName} from "./shared"
 
 const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
@@ -30,6 +30,24 @@ const toUiReceipt = (receipt: ReceiptModel): Receipt => ({
     ...receipt,
     receiptPaymentMethod: receipt.receiptPaymentMethod.toLowerCase() as ReceiptPaymentMethod,
 })
+
+type ContractPremiseOption = Awaited<ReturnType<typeof premiseApi.premisesByContract>>[number]
+
+function allocateContractRent(total: number, premises: ContractPremiseOption[]) {
+    const totalCents = Math.round(total * 100)
+    const weights = premises.map((premise) => Math.max(0, premise.premiseBasePrice))
+    const weightTotal = weights.reduce((sum, value) => sum + value, 0)
+    const effectiveWeights = weightTotal > 0 ? weights : premises.map(() => 1)
+    const denominator = effectiveWeights.reduce((sum, value) => sum + value, 0)
+    let allocated = 0
+    return Object.fromEntries(premises.map((premise, index) => {
+        const amountCents = index === premises.length - 1
+            ? totalCents - allocated
+            : Math.round(totalCents * effectiveWeights[index] / denominator)
+        allocated += amountCents
+        return [premise.premiseId, amountCents / 100]
+    })) as Record<string, number>
+}
 
 async function loadInvoicesData(includeReceipts: boolean, signal: AbortSignal) {
     const [receipts, contracts, premises] = await Promise.all([
@@ -70,18 +88,22 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
 }) {
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
-    const canCreateInvoice = can(PERMISSIONS.invoiceCreate)
-    const canUpdateInvoice = canAny(PERMISSIONS.invoiceUpdate, PERMISSIONS.invoiceStatusUpdate)
-    const canCreateReceipt = can(PERMISSIONS.receiptCreate)
+    const isCustomer = hasRole(roleCodes, "CUSTOMER")
+    const canCreateInvoice = !isCustomer && can(PERMISSIONS.invoiceCreate)
+    const canUpdateInvoice = !isCustomer && canAny(PERMISSIONS.invoiceUpdate, PERMISSIONS.invoiceStatusUpdate)
+    const canCreateReceipt = !isCustomer && can(PERMISSIONS.receiptCreate)
+    const canPayInvoice = can(PERMISSIONS.invoicePay)
     const canReadReceipts = canAny("RECEIPT_READ_LIST", "RECEIPT_READ_OWN", PERMISSIONS.receiptCreate)
     const [invoices, setInvoices] = useState<MonthlyInvoice[]>([])
     const [details, setDetails] = useState<InvoiceDetail[]>([])
     const [receipts, setReceipts] = useState<Receipt[]>([])
     const [contracts, setContracts] = useState<ContractModel[]>([])
+    const [contractPremises, setContractPremises] = useState<ContractPremiseOption[]>([])
     const [premises, setPremises] = useState<PremiseModel[]>([])
     const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
+    const [isLoadingContractPremises, setIsLoadingContractPremises] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState<InvoiceTab>("invoices")
     const [filter, setFilter] = useState<InvoiceStatus | "all">("all")
@@ -220,47 +242,72 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const openAddInvoice = () => {
         const dueDate = new Date()
         dueDate.setDate(dueDate.getDate() + 30)
-        const availableContracts = contracts.filter((contract) => !ownOnly || contract.contractAccountId === accountId)
-        const contractId = availableContracts[0]?.contractId ?? ""
         setInvoiceForm({
-            contractId,
+            contractId: "",
             paymentDate: today(),
-            dueDate: dueDate.toISOString().slice(0, 10),
+        dueDate: toLocalDateInput(dueDate),
             totalAmount: "",
             status: "unpaid",
         })
         setCreatePremiseIds([])
         setCreateDetailFees({})
+        setContractPremises([])
         setInvoiceModal("add")
     }
 
-    const selectInvoiceContract = (contractId: string) => {
-        setInvoiceForm({...invoiceForm, contractId})
+    const billableContracts = contracts.filter((contract) => contract.contractStatus === "Signed")
+
+    const selectInvoiceContract = async (contractId: string) => {
+        setInvoiceForm((current) => ({...current, contractId}))
+        setCreatePremiseIds([])
+        setCreateDetailFees({})
+        setContractPremises([])
+        if (!contractId) return
+        setIsLoadingContractPremises(true)
+        try {
+            const items = await premiseApi.premisesByContract(contractId)
+            setContractPremises(items)
+            setCreatePremiseIds(items.map((item) => item.premiseId))
+            setCreateDetailFees(Object.fromEntries(items.map((item) => [item.premiseId, {
+                electricityFee: "", waterFee: "", garbageFee: "",
+            }])))
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng thuộc hợp đồng.")
+        } finally {
+            setIsLoadingContractPremises(false)
+        }
     }
 
     const openInvoice = (invoice: MonthlyInvoice) => {
         setSelected(invoice)
         setIsEditing(false)
-        const availablePremise = premises.find((premise) => premise.premiseStatus === "Rented" &&
-            !details.some((detail) => detail.invoiceDetailInvoiceId === invoice.invoiceId && detail.invoiceDetailPremiseId === premise.premiseId),
-        )?.premiseId ?? ""
+        setContractPremises([])
         setDetailForm({
-            premiseId: availablePremise,
+            premiseId: "",
             electricityFee: "",
             waterFee: "",
             garbageFee: "",
         })
+        void premiseApi.premisesByContract(invoice.invoiceContractId)
+            .then((items) => {
+                setContractPremises(items)
+                const available = items.find((item) => !details.some((detail) =>
+                    detail.invoiceDetailInvoiceId === invoice.invoiceId && detail.invoiceDetailPremiseId === item.premiseId))
+                setDetailForm((current) => ({...current, premiseId: available?.premiseId ?? ""}))
+            })
+            .catch(() => setContractPremises([]))
         setInvoiceModal("detail")
     }
 
     const addInvoice = async () => {
         const contract = contracts.find((item) => item.contractId === invoiceForm.contractId)
         if (!contract) return
+        const rentByPremise = allocateContractRent(contract.contractRentalPrice, contractPremises)
         const invoiceDetails = createPremiseIds.map((premiseId) => {
             const fees = createDetailFees[premiseId]
             return {
                 premiseId,
-                rentalPrice: contract.contractRentalPrice,
+                rentalPrice: rentByPremise[premiseId] ?? 0,
                 electricityFee: Number(fees?.electricityFee),
                 waterFee: Number(fees?.waterFee),
                 garbageFee: Number(fees?.garbageFee),
@@ -295,8 +342,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         if (!selected) return
         setInvoiceForm({
             contractId: selected.invoiceContractId,
-            paymentDate: selected.invoicePaymentDate,
-            dueDate: selected.invoiceDueDate,
+            paymentDate: toDateInput(selected.invoicePaymentDate),
+            dueDate: toDateInput(selected.invoiceDueDate),
             totalAmount:
                 selected.invoiceTotalAmount === null
                     ? ""
@@ -339,7 +386,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const openAddReceipt = (invoice = selected) => {
         setReceiptForm({
             invoiceId: invoice?.invoiceId ?? invoices[0]?.invoiceId ?? "",
-            createdByAccountId: "0195d6e0-0000-7111-8111-100000000001",
+            createdByAccountId: accountId ?? "",
             paymentMethod: "cash",
             amount:
                 invoice?.invoiceTotalAmount === null ||
@@ -359,7 +406,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         if (invoice.invoiceTotalAmount === null) return
         const nextStatus: InvoiceStatus = amountReceived >= invoice.invoiceTotalAmount
             ? "paid"
-            : invoice.invoiceDueDate.slice(0, 10) < today() ? "overdue" : "unpaid"
+            : toDateInput(invoice.invoiceDueDate) < today() ? "overdue" : "unpaid"
         if (nextStatus === invoice.invoiceStatus) return
         await contractApi.updateInvoice(invoice.invoiceId, {
             contractId: invoice.invoiceContractId,
@@ -401,11 +448,16 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const addInvoiceDetail = async () => {
         if (!selected) return
         const contract = contracts.find((item) => item.contractId === selected.invoiceContractId)
+        const contractedPremise = contractPremises.find((premise) => premise.premiseId === detailForm.premiseId)
+        const rentAlreadyBilled = details
+            .filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId)
+            .reduce((sum, item) => sum + item.invoiceDetailRentalPrice, 0)
+        const remainingContractRent = Math.max(0, (contract?.contractRentalPrice ?? 0) - rentAlreadyBilled)
         const electricityFee = Number(detailForm.electricityFee)
         const waterFee = Number(detailForm.waterFee)
         const garbageFee = Number(detailForm.garbageFee)
         if (
-            !contract ||
+            !contract || !contractedPremise ||
             !detailForm.premiseId ||
             [
                 detailForm.electricityFee,
@@ -422,11 +474,11 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 invoiceDetailId: 0,
                 invoiceDetailInvoiceId: selected.invoiceId,
                 invoiceDetailPremiseId: detailForm.premiseId,
-                invoiceDetailRentalPrice: contract.contractRentalPrice,
+                invoiceDetailRentalPrice: remainingContractRent,
                 invoiceDetailElectricityFee: electricityFee,
                 invoiceDetailWaterFee: waterFee,
                 invoiceDetailGarbageFee: garbageFee,
-                invoiceDetailTotalAmount: contract.contractRentalPrice + electricityFee + waterFee + garbageFee,
+                invoiceDetailTotalAmount: remainingContractRent + electricityFee + waterFee + garbageFee,
             },
         ]
         const total = nextDetails.reduce((sum, detail) => sum + detail.invoiceDetailTotalAmount, 0)
@@ -455,7 +507,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         setSelectedReceipt(receipt)
         setReceiptIsEditing(false)
         setReceiptEditForm({
-            paymentDate: receipt.receiptPaymentDate.slice(0, 10),
+            paymentDate: toDateInput(receipt.receiptPaymentDate),
             amount: String(receipt.receiptAmount),
             transactionInfo: receipt.receiptTransactionInfo ?? "",
         })
@@ -464,7 +516,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const startEditingReceipt = () => {
         if (!selectedReceipt) return
         setReceiptEditForm({
-            paymentDate: selectedReceipt.receiptPaymentDate.slice(0, 10),
+            paymentDate: toDateInput(selectedReceipt.receiptPaymentDate),
             amount: String(selectedReceipt.receiptAmount),
             transactionInfo: selectedReceipt.receiptTransactionInfo ?? "",
         })
@@ -499,19 +551,30 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         })
     }
 
+    const startOnlinePayment = async (invoice: MonthlyInvoice) => {
+        const invoiceContract = contracts.find((contract) => contract.contractId === invoice.invoiceContractId)
+        if (!accountId || !canPayInvoice || invoice.invoiceStatus === "paid"
+            || invoiceContract?.contractAccountId.toLowerCase() !== accountId.toLowerCase()) return
+        await runMutation(async () => {
+            const {paymentUrl} = await contractApi.createOnlinePayment(invoice.invoiceId)
+            window.location.assign(paymentUrl)
+        })
+    }
+
     const invoiceDetails = selected
         ? details.filter(
             (detail) => detail.invoiceDetailInvoiceId === selected.invoiceId,
         )
         : []
     const availablePremiseIds =
-        premises.filter((premise) => premise.premiseStatus === "Rented").map((premise) => premise.premiseId).filter(
+        contractPremises.map((premise) => premise.premiseId).filter(
             (premiseId) =>
                 !invoiceDetails.some(
                     (detail) => detail.invoiceDetailPremiseId === premiseId,
                 ),
         ) ?? []
     const selectedContract = selected ? contracts.find((contract) => contract.contractId === selected.invoiceContractId) : undefined
+    const selectedCreateContract = contracts.find((contract) => contract.contractId === invoiceForm.contractId)
     const getTenantName = (contract: ContractModel | undefined) => {
         if (!contract) return "Không rõ khách thuê"
         if (ownOnly && contract.contractAccountId.toLowerCase() === accountId?.toLowerCase()) return "Bạn"
@@ -519,6 +582,12 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             item.accountId.toLowerCase() === contract.contractAccountId.toLowerCase(),
         )
         return formatProfileFullName(account?.userProfile) || account?.accountEmail || "Không rõ khách thuê"
+    }
+    const getProfileId = (contract: ContractModel | undefined) => {
+        if (!contract) return "Chưa có thông tin hồ sơ"
+        return customerAccounts.find((item) =>
+            item.accountId.toLowerCase() === contract.contractAccountId.toLowerCase(),
+        )?.userProfile?.userProfileId || "Chưa có mã hồ sơ"
     }
     const getInvoicePremiseNames = (invoiceId: string) => {
         const names = details
@@ -528,8 +597,20 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             )?.premiseName ?? "Mặt bằng không còn hoạt động")
         return [...new Set(names)].join(", ") || "—"
     }
+    const getInvoiceLabel = (invoice: MonthlyInvoice) => {
+        const contract = contracts.find((item) => item.contractId === invoice.invoiceContractId)
+        return `${getTenantName(contract)} · ${getProfileId(contract)} · ${fmt(invoice.invoiceTotalAmount ?? 0)} · hạn ${formatDate(invoice.invoiceDueDate)}`
+    }
+    const existingContractRent = selected
+        ? details.filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId)
+            .reduce((sum, item) => sum + item.invoiceDetailRentalPrice, 0)
+        : 0
+    const detailRent = Math.max(0, (selectedContract?.contractRentalPrice ?? 0) - existingContractRent)
+    const createRentByPremise = selectedCreateContract
+        ? allocateContractRent(selectedCreateContract.contractRentalPrice, contractPremises)
+        : {}
     const detailTotal =
-        (selectedContract?.contractRentalPrice ?? 0) +
+        detailRent +
         (Number(detailForm.electricityFee) || 0) +
         (Number(detailForm.waterFee) || 0) +
         (Number(detailForm.garbageFee) || 0)
@@ -545,7 +626,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         const fees = createDetailFees[premiseId]
         return (
             sum +
-            (contracts.find((contract) => contract.contractId === invoiceForm.contractId)?.contractRentalPrice ?? 0) +
+            (createRentByPremise[premiseId] ?? 0) +
             (Number(fees?.electricityFee) || 0) +
             (Number(fees?.waterFee) || 0) +
             (Number(fees?.garbageFee) || 0)
@@ -651,24 +732,25 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         onRowClick={openInvoice}
                         columns={[
                             {
-                                key: "invoiceId",
-                                header: "Invoice ID",
-                                cellClassName: "max-w-44 truncate px-4 py-3 font-mono text-xs text-gray-500",
-                                render: (invoice) => invoice.invoiceId
-                            },
-                            {
                                 key: "contractId",
-                                header: "Contract ID",
-                                cellClassName: "max-w-44 truncate px-4 py-3 font-mono text-xs text-gray-500",
-                                render: (invoice) => invoice.invoiceContractId
+                                header: "Hợp đồng / khách thuê",
+                                cellClassName: "min-w-52 px-4 py-3 text-xs text-gray-700",
+                                render: (invoice) => {
+                                    const contract = contracts.find((item) => item.contractId === invoice.invoiceContractId)
+                                    return <div className="min-w-0">
+                                        <p className="truncate font-semibold">{getTenantName(contract)}</p>
+                                        <p className="truncate font-mono text-[11px] text-gray-500" title={invoice.invoiceContractId}>HĐ · {invoice.invoiceContractId.slice(-8)}</p>
+                                    </div>
+                                }
                             },
                             {
-                                key: "tenant",
-                                header: "Khách thuê",
-                                cellClassName: "max-w-48 truncate px-4 py-3 text-xs text-gray-700",
-                                render: (invoice) => getTenantName(
-                                    contracts.find((contract) => contract.contractId === invoice.invoiceContractId),
-                                ),
+                                key: "profileId",
+                                header: "Mã hồ sơ",
+                                cellClassName: "min-w-48 px-4 py-3 font-mono text-xs text-gray-600",
+                                render: (invoice) => {
+                                    const contract = contracts.find((item) => item.contractId === invoice.invoiceContractId)
+                                    return getProfileId(contract)
+                                }
                             },
                             {
                                 key: "premises",
@@ -678,15 +760,15 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             },
                             {
                                 key: "paymentDate",
-                                header: "Ngày lập",
+                                header: "Ngày hóa đơn",
                                 cellClassName: "whitespace-nowrap px-4 py-3 text-xs text-gray-500",
-                                render: (invoice) => invoice.invoicePaymentDate
+                                render: (invoice) => formatDate(invoice.invoicePaymentDate)
                             },
                             {
                                 key: "dueDate",
                                 header: "Ngày đến hạn",
                                 cellClassName: "whitespace-nowrap px-4 py-3 text-xs text-gray-500",
-                                render: (invoice) => invoice.invoiceDueDate
+                                render: (invoice) => formatDate(invoice.invoiceDueDate)
                             },
                             {
                                 key: "amount",
@@ -748,7 +830,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             key: "paymentDate",
                             header: "Ngày thanh toán",
                             cellClassName: "px-4 py-3 text-xs text-gray-500",
-                            render: (receipt) => receipt.receiptPaymentDate
+                            render: (receipt) => formatDate(receipt.receiptPaymentDate)
                         },
                         {
                             key: "bank",
@@ -773,43 +855,35 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 value={invoiceForm.contractId}
                                 onChange={(event) => selectInvoiceContract(event.target.value)}
                             >
-                                {contracts
-                                    .filter((contract) => !ownOnly || contract.contractAccountId === accountId)
+                                <option value="">Chọn hợp đồng đã ký</option>
+                                {billableContracts
                                     .map((contract) => (
                                         <option key={contract.contractId} value={contract.contractId}>
-                                            {contract.contractId} · {fmt(contract.contractRentalPrice)}/tháng
+                                            {getTenantName(contract)} · Hồ sơ {getProfileId(contract)} · HĐ …{contract.contractId.slice(-8)}
                                         </option>
                                     ))}
                             </select>
                         </FormField>
                         <FormField label="Ngày lập">
-                            <input
-                                className={inputCls}
-                                type="date"
-                                value={invoiceForm.paymentDate}
-                                onChange={(event) =>
-                                    setInvoiceForm({
-                                        ...invoiceForm,
-                                        paymentDate: event.target.value,
-                                    })
-                                }
-                            />
+                            <DateInput className={inputCls} required value={invoiceForm.paymentDate}
+                                       onChange={(value) => setInvoiceForm({...invoiceForm, paymentDate: value})}/>
                         </FormField>
                         <FormField label="Ngày đến hạn">
-                            <input
-                                className={inputCls}
-                                type="date"
-                                value={invoiceForm.dueDate}
-                                onChange={(event) =>
-                                    setInvoiceForm({
-                                        ...invoiceForm,
-                                        dueDate: event.target.value,
-                                    })
-                                }
-                            />
+                            <DateInput className={inputCls} required value={invoiceForm.dueDate}
+                                       onChange={(value) => setInvoiceForm({...invoiceForm, dueDate: value})}/>
                         </FormField>
                     </div>
 
+                    {invoiceForm.contractId && selectedCreateContract && (
+                        <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm">
+                            <p className="font-semibold text-blue-950">Hóa đơn cho {getTenantName(selectedCreateContract)}</p>
+                            <p className="mt-1 text-xs text-blue-800">Mã hồ sơ: {getProfileId(selectedCreateContract)}</p>
+                            <p className="mt-1 break-all font-mono text-[11px] text-blue-700">Mã hợp đồng: {selectedCreateContract.contractId}</p>
+                            <p className="mt-2 text-xs text-blue-800">Tiền thuê được lấy theo từng mặt bằng trong hợp đồng; chỉ các khoản điện, nước và rác được nhập tại đây.</p>
+                        </div>
+                    )}
+
+                    {isLoadingContractPremises && <p className="mb-3 text-sm text-gray-500">Đang tải các mặt bằng thuộc hợp đồng…</p>}
                     <div className="mb-5 overflow-hidden rounded-xl border border-gray-100">
                         <div className="max-h-72 overflow-auto">
                             <div className="min-w-225">
@@ -821,9 +895,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     <span className="text-right">Tiền nước</span>
                                     <span className="text-right">Phí rác</span>
                                 </div>
-                                {premises.filter((premise) => premise.premiseStatus === "Rented").map((premise) => {
+                                {contractPremises.map((premise) => {
                                     const premiseId = premise.premiseId
-                                    const isSelected = createPremiseIds.includes(premiseId)
                                     const fees = createDetailFees[premiseId] ?? {
                                         electricityFee: "",
                                         waterFee: "",
@@ -834,36 +907,17 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                             key={premiseId}
                                             className="grid grid-cols-5 items-center gap-3 border-t border-gray-50 px-4 py-3"
                                         >
-                                            <label className="flex min-w-0 items-center gap-2 text-xs text-gray-700">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isSelected}
-                                                    onChange={(event) => {
-                                                        setCreatePremiseIds(event.target.checked
-                                                            ? [...createPremiseIds, premiseId]
-                                                            : createPremiseIds.filter((id) => id !== premiseId))
-                                                        if (event.target.checked) {
-                                                            setCreateDetailFees({
-                                                                ...createDetailFees,
-                                                                [premiseId]: {
-                                                                    electricityFee: "",
-                                                                    waterFee: "",
-                                                                    garbageFee: ""
-                                                                },
-                                                            })
-                                                        }
-                                                    }}
-                                                />
-                                                <span className="truncate"
-                                                      title={premise.premiseName}>{premise.premiseName}</span>
-                                            </label>
+                                            <div className="min-w-0 text-xs text-gray-700">
+                                                <p className="truncate font-medium" title={premise.premiseName}>{premise.premiseName}</p>
+                                                <p className="text-[10px] text-gray-400">{premise.premiseArea} · tầng {premise.premiseFloor}</p>
+                                            </div>
                                             <div className="relative">
                                                 <input
                                                     className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed text-right disabled:opacity-50`}
                                                     value={
-                                                        contracts.find((contract) => contract.contractId === invoiceForm.contractId)?.contractRentalPrice ?? 0
+                                                        createRentByPremise[premiseId] ?? 0
                                                     }
-                                                    disabled={!isSelected}
+                                                    disabled
                                                     readOnly
                                                 />
                                                 <span
@@ -878,7 +932,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                 step="1"
                                                 required
                                                 value={fees.electricityFee}
-                                                disabled={!isSelected}
                                                 onChange={(event) => {
                                                     if (!isIntegerAmountInput(event.target.value)) return
                                                     setCreateDetailFees({
@@ -898,7 +951,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                 step="1"
                                                 required
                                                 value={fees.waterFee}
-                                                disabled={!isSelected}
                                                 onChange={(event) => {
                                                     if (!isIntegerAmountInput(event.target.value)) return
                                                     setCreateDetailFees({
@@ -918,7 +970,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                 step="1"
                                                 required
                                                 value={fees.garbageFee}
-                                                disabled={!isSelected}
                                                 onChange={(event) => {
                                                     if (!isIntegerAmountInput(event.target.value)) return
                                                     setCreateDetailFees({
@@ -934,6 +985,12 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                         </div>
                                     )
                                 })}
+                                {!isLoadingContractPremises && !invoiceForm.contractId && (
+                                    <p className="px-4 py-8 text-center text-sm text-gray-500">Chọn hợp đồng để xem mặt bằng và lập hóa đơn.</p>
+                                )}
+                                {!isLoadingContractPremises && invoiceForm.contractId && contractPremises.length === 0 && (
+                                    <p className="px-4 py-8 text-center text-sm text-amber-700">Hợp đồng này chưa có mặt bằng được gắn.</p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -993,30 +1050,12 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     />
                                 </FormField>
                                 <FormField label="Ngày lập">
-                                    <input
-                                        className={inputCls}
-                                        type="date"
-                                        value={invoiceForm.paymentDate}
-                                        onChange={(event) =>
-                                            setInvoiceForm({
-                                                ...invoiceForm,
-                                                paymentDate: event.target.value,
-                                            })
-                                        }
-                                    />
+                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate}
+                                               onChange={(value) => setInvoiceForm({...invoiceForm, paymentDate: value})}/>
                                 </FormField>
                                 <FormField label="Ngày đến hạn">
-                                    <input
-                                        className={inputCls}
-                                        type="date"
-                                        value={invoiceForm.dueDate}
-                                        onChange={(event) =>
-                                            setInvoiceForm({
-                                                ...invoiceForm,
-                                                dueDate: event.target.value,
-                                            })
-                                        }
-                                    />
+                                    <DateInput className={inputCls} required value={invoiceForm.dueDate}
+                                               onChange={(value) => setInvoiceForm({...invoiceForm, dueDate: value})}/>
                                 </FormField>
                                 <FormField label="Trạng thái">
                                     <select
@@ -1056,7 +1095,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             <div className="flex items-start justify-between mb-4">
                                 <div>
                                     <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">
-                                        Invoice ID
+                                        Mã hóa đơn
                                     </p>
                                     <p className="font-mono text-sm font-semibold text-gray-800">
                                         {selected.invoiceId}
@@ -1086,12 +1125,16 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     </p>
                                 </div>
                                 <div className="bg-gray-50 rounded-lg p-3">
+                                    <p className="text-xs text-gray-400 mb-1">Mã hồ sơ khách thuê</p>
+                                    <p className="text-xs font-mono break-all">{getProfileId(selectedContract)}</p>
+                                </div>
+                                <div className="bg-gray-50 rounded-lg p-3">
                                     <p className="text-xs text-gray-400 mb-1">Ngày lập</p>
-                                    <p className="text-sm">{selected.invoicePaymentDate}</p>
+                                    <p className="text-sm">{formatDate(selected.invoicePaymentDate)}</p>
                                 </div>
                                 <div className="bg-gray-50 rounded-lg p-3">
                                     <p className="text-xs text-gray-400 mb-1">Ngày đến hạn</p>
-                                    <p className="text-sm">{selected.invoiceDueDate}</p>
+                                    <p className="text-sm">{formatDate(selected.invoiceDueDate)}</p>
                                 </div>
                                 <div className="bg-blue-50 rounded-lg p-3">
                                     <p className="text-xs text-blue-400 mb-1">Tổng hóa đơn</p>
@@ -1110,17 +1153,13 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 <div className="bg-gray-50 rounded-lg p-3">
                                     <p className="text-xs text-gray-400 mb-1">Ngày tạo</p>
                                     <p className="text-xs">
-                                        {new Date(selected.invoiceCreatedAt).toLocaleString(
-                                            "vi-VN",
-                                        )}
+                                        {formatDateTime(selected.invoiceCreatedAt)}
                                     </p>
                                 </div>
                                 <div className="bg-gray-50 rounded-lg p-3">
                                     <p className="text-xs text-gray-400 mb-1">Cập nhật</p>
                                     <p className="text-xs">
-                                        {new Date(selected.invoiceUpdatedAt).toLocaleString(
-                                            "vi-VN",
-                                        )}
+                                        {formatDateTime(selected.invoiceUpdatedAt)}
                                     </p>
                                 </div>
                             </div>
@@ -1205,7 +1244,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 ]}
                             />
                         </div>
-                        <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
+                        {!isCustomer && <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
                             <div className="flex items-center justify-between mb-4">
                                 <div>
                                     <p className="text-sm font-bold text-gray-900">
@@ -1234,9 +1273,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                     })
                                                 }
                                             >
-                                                {availablePremiseIds.map((premiseId) => (
+                                {availablePremiseIds.map((premiseId) => (
                                                     <option key={premiseId} value={premiseId}>
-                                                        {premises.find((premise) => premise.premiseId === premiseId)?.premiseName ?? "Không rõ mặt bằng"}
+                                        {contractPremises.find((premise) => premise.premiseId === premiseId)?.premiseName ?? "Không rõ mặt bằng"}
                                                     </option>
                                                 ))}
                                             </select>
@@ -1245,7 +1284,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                             <div className="relative">
                                                 <input
                                                     className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed`}
-                                                    value={selectedContract?.contractRentalPrice ?? 0}
+                                                    value={detailRent}
                                                     readOnly
                                                 />
                                                 <span
@@ -1329,22 +1368,32 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     Không còn mặt bằng đang thuê khả dụng cho chi tiết hóa đơn.
                                 </p>
                             )}
-                        </div>
+                        </div>}
                     </div>
 
                     <div className="flex justify-between mt-6 pt-4 border-t border-gray-100">
-                        {canCreateReceipt && <button
-                            onClick={() => openAddReceipt(selected)}
-                            className="px-4 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"
-                        >
-                            Tạo phiếu thu
-                        </button>}
                         <button
                             onClick={() => setInvoiceModal(null)}
                             className="px-4 py-2 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800"
                         >
                             Đóng
                         </button>
+                        <div className="flex">
+                            {canCreateReceipt && <button
+                                onClick={() => openAddReceipt(selected)}
+                                className="px-4 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"
+                            >
+                                Tạo phiếu thu
+                            </button>}
+                            {canPayInvoice && selected.invoiceStatus !== "paid"
+                                && selectedContract?.contractAccountId.toLowerCase() === accountId?.toLowerCase() && <button
+                                onClick={() => void startOnlinePayment(selected)}
+                                disabled={isSaving || selected.invoiceTotalAmount === null || selected.invoiceTotalAmount <= 0}
+                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                            >
+                                {isSaving ? "Đang chuyển tới VNPay…" : `Thanh toán: ${fmt(selected.invoiceTotalAmount ?? 0)}`}
+                            </button>}
+                        </div>
                     </div>
                 </Modal>
             )}
@@ -1368,8 +1417,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 }
                             >
                                 {invoices.map((invoice) => (
-                                    <option key={invoice.invoiceId} value={invoice.invoiceId}>
-                                        {invoice.invoiceId}
+                                        <option key={invoice.invoiceId} value={invoice.invoiceId}>
+                                        {getInvoiceLabel(invoice)}
                                     </option>
                                 ))}
                             </select>
@@ -1418,17 +1467,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             />
                         </FormField>
                         <FormField label="Ngày thanh toán">
-                            <input
-                                className={inputCls}
-                                type="date"
-                                value={receiptForm.paymentDate}
-                                onChange={(event) =>
-                                    setReceiptForm({
-                                        ...receiptForm,
-                                        paymentDate: event.target.value,
-                                    })
-                                }
-                            />
+                            <DateInput className={inputCls} required value={receiptForm.paymentDate}
+                                       onChange={(value) => setReceiptForm({...receiptForm, paymentDate: value})}/>
                         </FormField>
                         <FormField label="Ngân hàng">
                             <input
@@ -1496,8 +1536,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 isSaving ||
                                 !receiptForm.createdByAccountId ||
                                 !receiptForm.invoiceId ||
-                                !receiptForm.invoiceId ||
-                                !receiptForm.createdByAccountId ||
+                                !receiptForm.paymentDate ||
                                 Number(receiptForm.amount) <= 0
                             }
                             className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
@@ -1554,16 +1593,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </div>
                         </FormField>
                         <FormField label="Ngày thanh toán">
-                            <input
-                                className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
-                                type="date"
-                                value={receiptEditForm.paymentDate}
-                                disabled={!receiptIsEditing}
-                                onChange={(event) => setReceiptEditForm({
-                                    ...receiptEditForm,
-                                    paymentDate: event.target.value
-                                })}
-                            />
+                            <DateInput className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
+                                       value={receiptEditForm.paymentDate} disabled={!receiptIsEditing}
+                                       onChange={(value) => setReceiptEditForm({...receiptEditForm, paymentDate: value})}/>
                         </FormField>
                         <FormField label="Mã tham chiếu">
                             <input className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
@@ -1591,11 +1623,11 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </FormField>
                         <FormField label="Ngày tạo">
                             <input className={inputCls}
-                                   value={new Date(selectedReceipt.receiptCreatedAt).toLocaleString("vi-VN")} disabled/>
+                                   value={formatDateTime(selectedReceipt.receiptCreatedAt)} disabled/>
                         </FormField>
                         <FormField label="Ngày cập nhật">
                             <input className={inputCls}
-                                   value={new Date(selectedReceipt.receiptUpdatedAt).toLocaleString("vi-VN")} disabled/>
+                                   value={formatDateTime(selectedReceipt.receiptUpdatedAt)} disabled/>
                         </FormField>
                     </div>
                     <div className="flex justify-end gap-2 mt-5">
@@ -1604,7 +1636,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 <button
                                     onClick={() => {
                                         setReceiptEditForm({
-                                            paymentDate: selectedReceipt.receiptPaymentDate.slice(0, 10),
+                                            paymentDate: toDateInput(selectedReceipt.receiptPaymentDate),
                                             amount: String(selectedReceipt.receiptAmount),
                                             transactionInfo: selectedReceipt.receiptTransactionInfo ?? "",
                                         })

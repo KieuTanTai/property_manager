@@ -9,6 +9,7 @@ import type {PremiseModel} from "@/components/premises/types"
 import {fmt} from "@/scripts/format.ts"
 import type {PremiseStatus} from "../premises/types"
 import {formatProfileFullName, ModulePageHeader} from "./shared"
+import {formatDate} from "@/scripts/format"
 
 type DashboardData = {
     premises: PremiseModel[]
@@ -156,7 +157,7 @@ export function Dashboard() {
                             <p className={`min-w-0 flex-1 truncate text-xs font-medium ${activity.color}`}
                                title={activity.text}>{activity.text}</p>
                             <time className="whitespace-nowrap text-xs text-gray-300"
-                                  dateTime={activity.date}>{new Date(activity.date).toLocaleDateString("vi-VN")}</time>
+                                  dateTime={activity.date}>{formatDate(activity.date)}</time>
                         </div>)}
                     </div> :
                     <p className="text-sm text-gray-400">{isLoading ? "Đang tải dữ liệu…" : "Chưa có hoạt động."}</p>}

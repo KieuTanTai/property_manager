@@ -37,6 +37,7 @@ export const PERMISSIONS = {
     invoiceCreate: "INVOICE_CREATE",
     invoiceUpdate: "INVOICE_UPDATE",
     invoiceStatusUpdate: "INVOICE_STATUS_UPDATE",
+    invoicePay: "INVOICE_PAY",
     receiptCreate: "RECEIPT_CREATE",
     ticketReadList: "TICKET_READ_LIST",
     ticketReadOwn: "TICKET_READ_OWN",

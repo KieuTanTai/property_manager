@@ -175,6 +175,12 @@ export const contractApi = {
             body: JSON.stringify(body),
         })
     },
+    createOnlinePayment(invoiceId: string) {
+        return request<{ invoiceId: string; paymentUrl: string }>(
+            `/invoice/online-payment/${encodeURIComponent(invoiceId)}/create`,
+            {method: "POST"},
+        )
+    },
     receipts(signal?: AbortSignal) {
         return request<ReceiptModel[]>("/Receipt", {signal})
     },

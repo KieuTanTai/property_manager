@@ -150,7 +150,7 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
                 <div><h2 id="my-account-title" className="text-xl font-semibold text-slate-900">Tài khoản của tôi</h2><p
                     className="mt-1 text-sm text-slate-500">{session.email}</p></div>
                 <button type="button" onClick={close} aria-label="Đóng"
-                        className="grid h-9 w-9 place-items-center rounded-full text-xl hover:bg-slate-100">×
+                        className="grid h-9 w-9 place-items-center rounded-full hover:bg-slate-100"><span className="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
             </header>
             {error &&

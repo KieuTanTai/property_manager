@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Payment.Models.Payment;
 using Payment.Utils.Enum;
 using Shared.Persistence.Record;
+using Shared.Persistence.Record.Payment;
 
 namespace Payment.Interfaces.IApplication
 {
@@ -21,6 +22,9 @@ namespace Payment.Interfaces.IApplication
             CancellationToken cancellationToken = default);
 
         Task<PaymentTransactionModel?> GetByTxnRefAsync(string txnRef,
+            CancellationToken cancellationToken = default);
+
+        Task<RecordOnlinePaymentReceipt?> GetSuccessfulReceiptRecordAsync(string txnRef,
             CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<PaymentTransactionModel>> GetByInvoiceIdAsync(Guid invoiceId,

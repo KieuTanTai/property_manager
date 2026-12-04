@@ -4,18 +4,18 @@ Standalone ASP.NET Core app that talks to the VNPAY payment gateway using
 [`VNPAY.NET` 8.5.0](https://github.com/phanxuanquang/VNPAY.NET) and records every payment attempt in
 its own table (`payment_transaction`).
 
-It is the **system of record for payments**. Other modules stay untouched: `monthly_invoice`,
-`receipt` and `account` are never written by this module. Reconciliation (marking an invoice paid,
-creating a receipt) is left to a later step — consumers read payment data from here instead.
+It is the **system of record for payments**. Contract owns invoice and receipt updates; after the
+signed IPN settles a payment, Contract reads the successful payment receipt record and atomically
+marks the invoice paid and creates the receipt.
 
 > API reference, code walkthrough, VNPAY-specific traps and how to verify a transaction live in
-> [`API.md`](API.md). This file covers running, configuring and testing the module.
+> [`API.md`](../../../docs/md/Backend/Module/Payment/API.md). This file covers running, configuring and testing the module.
 
 ## Run
 
 ```bash
-# schema (once, against the same DB the other modules use)
-mysql -h 127.0.0.1 -P 3306 -u appuser -p ms_identity_test < docs/sql/payment/payment_schema.sql
+# schema (once, after monthly_invoice exists, against the shared DB)
+mysql -h 127.0.0.1 -P 3306 -u appuser -p ms_identity_test < docs/sql/payment/20261204_payment_invoice_fk_and_outbox.sql
 
 dotnet run --project Backend/Module/Payment/Payment.csproj --launch-profile https
 ```
@@ -318,10 +318,19 @@ Ack codes: `00` processed · `01` order not found · `04` invalid amount · `97`
   `status/NeedsReview`; nothing notifies anyone or drives a refund/reconciliation. The gateway's
   codes are kept in `payment_response_code` / `payment_transaction_status_code` for whoever picks
   that up.
-- **Nothing reconciles back.** A succeeded payment does not update Contract's
-  `monthly_invoice.invoice_status` nor insert a `receipt`. This module is the source of truth
-  until that follow-up exists.
 - **Time zones.** VNPAY works in GMT+7 and never converts; everything this module stores is UTC.
   Set up the host clock/database session accordingly if you add new timestamps.
 - **Amounts** are limited to 5.000–1.000.000.000 VND by the library, and `vnp_Amount` is always
   `amount × 100`.
+# Contract hosted invoice checkout
+
+Contract starts online invoice payments through Payment's `POST /api/payment/create-url` endpoint.
+Configure `ModuleUrls:Payment` in the Contract service to the internal Payment base URL. Configure
+Payment's `VNPAY:CallbackUrl` as the public Contract URL ending in
+`/api/invoice/online-payment/return`; the VNPay IPN remains pointed at Payment's
+`/api/payment/ipn` endpoint. The return action waits for the signed IPN settlement before updating
+the invoice and creating its receipt in Contract.
+
+Apply `docs/sql/payment/20261204_payment_invoice_fk_and_outbox.sql` after `monthly_invoice` exists.
+It creates `payment_transaction` and the durable `payment_outbox` table used by recovery workers,
+including their invoice and transaction foreign keys.

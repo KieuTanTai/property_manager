@@ -225,28 +225,46 @@ namespace Identity.Application
 
         public async Task<int> UpdateRoleAsync(RoleModel roleModel, IReadOnlyList<Guid> permissionIds, CancellationToken cancellationToken = default)
         {
-            _logger.LogLayerDebug(_logPool, Module, Layer, "Role permission update operation started.");
+            _logger.LogLayerDebug(_logPool, Module, Layer, "Role and permission update operation started.");
             try
             {
-                var (permissionsToRemove, permissionsToAdd) = await UpdateAssociativeTableAsync(
-                    roleModel.RoleId,
-                    permissionIds,
-                    _rolePermissionRepository.GetByPermissionIdAsync,
-                    association => !permissionIds.Contains(association.PermissionId),
-                    (permissionId, association) => permissionId == association.PermissionId,
-                    cancellationToken);
+                var existingRole = await _roleRepository.GetByIdAsync(roleModel.RoleId, cancellationToken)
+                    ?? throw new InvalidOperationException($"Role {roleModel.RoleId} was not found.");
+                if (string.Equals(existingRole.RoleCode, nameof(ESystemRoleCode.Admin), StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Cannot update admin roles.", nameof(roleModel));
 
-                foreach (var permissionToRemove in permissionsToRemove)
-                    await _rolePermissionRepository.DeleteAsync(permissionToRemove.RoleId, permissionToRemove.PermissionId, cancellationToken);
-                foreach (var permission in permissionsToAdd.Select(permissionToAdd => new RolePermissionModel(roleModel.RoleId, permissionToAdd)))
+                var desiredPermissionIds = permissionIds.Distinct().ToHashSet();
+                var existingPermissions = await _rolePermissionRepository.GetByRoleIdAsync(roleModel.RoleId, cancellationToken);
+                var permissionsToRemove = existingPermissions
+                    .Where(association => !desiredPermissionIds.Contains(association.PermissionId))
+                    .ToList();
+                var existingPermissionIds = existingPermissions.Select(association => association.PermissionId).ToHashSet();
+                var permissionsToAdd = desiredPermissionIds
+                    .Where(permissionId => !existingPermissionIds.Contains(permissionId))
+                    .Distinct()
+                    .ToList();
+
+                foreach (var permission in permissionsToRemove)
+                    await _rolePermissionRepository.DeleteAsync(permission.RoleId, permission.PermissionId, cancellationToken);
+                foreach (var permission in permissionsToAdd.Select(permissionId => new RolePermissionModel(roleModel.RoleId, permissionId)))
                     await _rolePermissionRepository.AddAsync(permission, cancellationToken);
 
-                await _roleRepository.UpdateAsync(roleModel, cancellationToken);
-                var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-                if (affectedRows > 0)
+                var roleMetadataChanged = existingRole.RoleName != roleModel.RoleName
+                    || existingRole.RoleDescription != roleModel.RoleDescription
+                    || existingRole.RoleIsActive != roleModel.RoleIsActive;
+                if (roleMetadataChanged)
                 {
-                    roleModel.SetPermissions(await _permissionRepository.GetByIdsAsync(permissionIds, cancellationToken));
+                    existingRole.SetRoleName(roleModel.RoleName);
+                    if (roleModel.RoleDescription is null)
+                        existingRole.ClearRoleDescription();
+                    else
+                        existingRole.SetRoleDescription(roleModel.RoleDescription);
+                    existingRole.SetRoleIsActive(roleModel.RoleIsActive);
+                    await _roleRepository.UpdateAsync(existingRole, cancellationToken);
                 }
+
+                var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
+                roleModel.SetPermissions(await _permissionRepository.GetByIdsAsync(desiredPermissionIds, cancellationToken));
                 return affectedRows;
             }
             catch (OperationCanceledException canceledException)
@@ -256,7 +274,7 @@ namespace Identity.Application
             catch (Exception ex)
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex, "Authorization application operation failed.");
-                throw new Exception($"Failed to update role {roleModel.RoleCode} with permissions.", ex);
+                throw new Exception($"Failed to update role {roleModel.RoleName} and its permissions.", ex);
             }
         }
 

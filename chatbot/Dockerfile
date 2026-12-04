@@ -17,4 +17,4 @@ RUN mkdir -p /app/storage/media /app/backend/metadata/faiss_memory /app/backend/
     /app/backend/metadata/images /app/backend/metadata/temp /app/docs/logs /shared-tmp \
     && chmod -R 755 /app
 EXPOSE 8000
-CMD ["gunicorn", "app.asgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--worker-class", "uvicorn.workers.UvicornWorker", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["gunicorn", "app.asgi:application", "--bind", "0.0.0.0:8000", "--workers", "1", "--worker-class", "uvicorn.workers.UvicornWorker", "--access-logfile", "-", "--error-logfile", "-"]

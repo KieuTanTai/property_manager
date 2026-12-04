@@ -13,7 +13,32 @@ export const formatPremiseArea = (value: string) => {
     return area ? `${area} m²` : "—"
 }
 
-export const today = () => new Date().toISOString().slice(0, 10)
+export const toLocalDateInput = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 
-export const formatDateTime = (value: string) =>
-    new Intl.DateTimeFormat("vi-VN", {dateStyle: "short", timeStyle: "short"}).format(new Date(value))
+export const toDateInput = (value: string) => {
+    if (!value) return ""
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? "" : toLocalDateInput(date)
+}
+
+export const today = () => toLocalDateInput(new Date())
+
+export const formatDate = (value: string | Date | null | undefined) => {
+    if (!value) return "—"
+    if (typeof value === "string") {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+        if (match) return `${match[3]}/${match[2]}/${match[1]}`
+    }
+    const date = value instanceof Date ? value : new Date(value)
+    if (Number.isNaN(date.getTime())) return "—"
+    return new Intl.DateTimeFormat("en-GB", {day: "2-digit", month: "2-digit", year: "numeric"}).format(date)
+}
+
+export const formatDateTime = (value: string | Date) => {
+    const date = value instanceof Date ? value : new Date(value)
+    if (Number.isNaN(date.getTime())) return "—"
+    const time = new Intl.DateTimeFormat("vi-VN", {hour: "2-digit", minute: "2-digit"}).format(date)
+    return `${formatDate(date)} ${time}`
+}

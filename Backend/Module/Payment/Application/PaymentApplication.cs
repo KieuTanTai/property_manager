@@ -1,13 +1,16 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Payment.Interfaces.IApplication;
 using Payment.Interfaces.IRepository;
+using Payment.Infrastructure.Persistence.DbContext;
 using Payment.Models.Payment;
 using Payment.Utils;
 using Payment.Utils.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Persistence.Record;
+using Shared.Persistence.Record.Payment;
 using VNPAY.NET;
 using VNPAY.NET.Enums;
 using VNPAY.NET.Models;
@@ -16,6 +19,7 @@ namespace Payment.Application
 {
     public class PaymentApplication(
         IPaymentTransactionRepository paymentTransactionRepository,
+        PaymentDbContext paymentDbContext,
         IUnitOfWork unitOfWork,
         IVnpay vnpay,
         VnpaySettingsModel vnpaySettings,
@@ -44,6 +48,8 @@ namespace Payment.Application
 
         private readonly IPaymentTransactionRepository _paymentTransactionRepository =
             paymentTransactionRepository;
+
+        private readonly PaymentDbContext _paymentDb = paymentDbContext;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
@@ -190,20 +196,50 @@ namespace Payment.Application
                 return new IpnResult(99, "Unprocessed");
             }
 
-            var affectedRows = await _paymentTransactionRepository.SettleByTxnRefAsync(
-                txnRef, classification.Settlement!, cancellationToken);
-            if (affectedRows == 0)
+            await using var dbTransaction = await _paymentDb.Database
+                .BeginTransactionAsync(cancellationToken);
+            try
             {
-                // Either a concurrent IPN settled the row first, or it had already expired and this
-                // outcome is not a success, in which case the expiry stands.
+                var affectedRows = await _paymentTransactionRepository.SettleByTxnRefAsync(
+                    txnRef, classification.Settlement!, cancellationToken);
+                if (affectedRows == 0)
+                {
+                    await dbTransaction.CommitAsync(cancellationToken);
+                    _logger.LogLayerInformation(_logPool, Module, Layer,
+                        $"IPN for transaction {txnRef} settled nothing, the stored result is kept.");
+                    return new IpnResult(0, "Confirm Success");
+                }
+
+                var settledStatus = classification.Settlement!.Status;
+                var outboxPayload = JsonSerializer.Serialize(new
+                {
+                    transaction.PaymentTransactionId,
+                    transaction.PaymentInvoiceId,
+                    transaction.PaymentAccountId,
+                    transaction.PaymentAmount,
+                    Status = settledStatus,
+                    classification.Settlement.PayDate,
+                    classification.Settlement.GatewayTransactionNumber,
+                    classification.Settlement.BankCode,
+                    classification.Settlement.OrderInfo
+                });
+                await _paymentDb.PaymentOutbox.AddAsync(new PaymentOutboxModel(
+                    transaction.PaymentTransactionId,
+                    transaction.PaymentInvoiceId,
+                    $"Payment{settledStatus}",
+                    outboxPayload), cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await dbTransaction.CommitAsync(cancellationToken);
+
                 _logger.LogLayerInformation(_logPool, Module, Layer,
-                    $"IPN for transaction {txnRef} settled nothing, the stored result is kept.");
+                    $"IPN processed for transaction {txnRef} with result {settledStatus}; outbox event stored.");
                 return new IpnResult(0, "Confirm Success");
             }
-
-            _logger.LogLayerInformation(_logPool, Module, Layer,
-                $"IPN processed for transaction {txnRef} with result {classification.Settlement!.Status}.");
-            return new IpnResult(0, "Confirm Success");
+            catch
+            {
+                await dbTransaction.RollbackAsync(cancellationToken);
+                throw;
+            }
         }
 
         #endregion
@@ -242,6 +278,28 @@ namespace Payment.Application
 
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading payment transaction by txn ref.");
             return await _paymentTransactionRepository.GetByTxnRefAsync(txnRef, cancellationToken);
+        }
+
+        public async Task<RecordOnlinePaymentReceipt?> GetSuccessfulReceiptRecordAsync(string txnRef,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(txnRef))
+                throw new ArgumentException("Transaction reference is required.", nameof(txnRef));
+
+            var transaction = await _paymentTransactionRepository.GetByTxnRefAsync(txnRef,
+                cancellationToken);
+            if (transaction is null || !transaction.IsSucceeded)
+                return null;
+
+            return new RecordOnlinePaymentReceipt(
+                transaction.PaymentInvoiceId,
+                transaction.PaymentAccountId,
+                transaction.PaymentAmount,
+                transaction.PaymentPayDate ?? transaction.PaymentCreatedAt,
+                transaction.PaymentTxnRef,
+                transaction.PaymentGatewayTransactionNumber,
+                transaction.PaymentOrderInfo,
+                transaction.PaymentBankCode);
         }
 
         public async Task<IReadOnlyList<PaymentTransactionModel>> GetByInvoiceIdAsync(Guid invoiceId,

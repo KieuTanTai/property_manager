@@ -20,6 +20,13 @@ namespace Payment.Infrastructure.Persistence.Configurations
                 .HasColumnName("payment_invoice_id")
                 .IsRequired();
 
+            entity.HasOne(transaction => transaction.PaymentInvoice)
+                .WithMany()
+                .HasForeignKey(transaction => transaction.PaymentInvoiceId)
+                .HasPrincipalKey(invoice => invoice.InvoiceId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_payment_transaction_invoice");
+
             entity.Property(transaction => transaction.PaymentAccountId)
                 .HasColumnName("payment_account_id")
                 .IsRequired();

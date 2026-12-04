@@ -141,7 +141,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     <div className="min-w-0 flex-1"><p className="font-semibold">Tư vấn mặt bằng</p><p
                         className="text-xs text-teal-50">Sẵn sàng hỗ trợ bạn</p></div>
                     <button type="button" onClick={close} aria-label="Đóng cửa sổ chat"
-                            className="grid h-9 w-9 place-items-center rounded-full text-xl hover:bg-white/15">×
+                            className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15"><span className="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
                 </header>
                 <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">

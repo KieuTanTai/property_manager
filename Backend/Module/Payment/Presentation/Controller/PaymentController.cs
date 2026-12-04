@@ -159,6 +159,39 @@ namespace Payment.Presentation.Controller
             }
         }
 
+        /// <summary>Internal Contract integration: returns receipt data only for settled payments.</summary>
+        [RequireHttps]
+        [HttpGet("receipt/by-txn-ref/{txnRef}")]
+        public async Task<IActionResult> GetSuccessfulReceiptRecordAsync(
+            [FromRoute] string txnRef,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var transaction = await _paymentApplication.GetByTxnRefAsync(txnRef, cancellationToken);
+                if (transaction is null)
+                    return NotFound("Payment transaction not found.");
+                if (!transaction.IsSucceeded)
+                    return transaction.IsFinalized
+                        ? UnprocessableEntity($"Payment finished with status {transaction.PaymentStatus}.")
+                        : Conflict("Payment has not been confirmed yet.");
+
+                var record = await _paymentApplication.GetSuccessfulReceiptRecordAsync(txnRef,
+                    cancellationToken);
+                return record is null ? Conflict("Payment has not been confirmed yet.") : Ok(record);
+            }
+            catch (ArgumentException ex)
+            {
+                return ApiExceptionResponse.FromException(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogLayerError(_logPool, Module, Layer, ex,
+                    "Successful payment receipt lookup failed.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
         [RequireHttps]
         [HttpGet("by-invoice/{invoiceId:guid}")]
         public async Task<IActionResult> GetByInvoiceIdAsync(

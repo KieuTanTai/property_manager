@@ -7,14 +7,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.api.conversations.authentication import authenticated_account_id
-from backend.apps.consultation.premise_rag_service import PremiseRagService
+from backend.apps.consultation.instance import premise_consultation
 from backend.apps.services.chat.models import ConversationModel, MessageModel
 
 # Singleton application instance
 DEFAULT_LOGGER = logging.getLogger(__name__)
-_premise_consultation = PremiseRagService()
-
-
 class ConversationListView(APIView):
     def get(self, request):
         account_id, error = authenticated_account_id(request)
@@ -131,7 +128,7 @@ class MessageListView(APIView):
         )
         try:
             prior_messages = None
-            if not _premise_consultation.has_cached_conversation(conversation.conversations_id):
+            if not premise_consultation.has_cached_conversation(conversation.conversations_id):
                 prior_messages = [
                     {
                         "role": "user" if message.messages_is_user_send else "assistant",
@@ -141,7 +138,7 @@ class MessageListView(APIView):
                         messages_conversation=conversation,
                     ).exclude(messages_id=user_record.messages_id).order_by("messages_created_at", "messages_id")
                 ]
-            assistant_message, retrieval_hits = _premise_consultation.answer(
+            assistant_message, retrieval_hits = premise_consultation.answer(
                 content.strip(),
                 premises,
                 conversation_id=conversation.conversations_id,
@@ -170,8 +167,8 @@ class MessageListView(APIView):
             "assistant_message_id": assistant_record.messages_id,
             "assistant_message": assistant_message,
             "assistant": assistant_message,
-            "provider": "ollama",
-            "model": os.getenv("OLLAMA_MODEL", "qwen2.5:3b"),
+            "provider": "gemini",
+            "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
             "pipeline_type": "premise-rag",
             "retrieval_hits": retrieval_hits,
         }, status=status.HTTP_200_OK)

@@ -152,7 +152,7 @@ export function LoginModal({onClose, onLogin, audience, initialMode}: Props) {
                         onClick={close}
                         aria-label="Đóng đăng nhập"
                         className="absolute right-5 top-5 z-10 flex h-10 w-10 items-center justify-center rounded-full text-xl text-slate-400 transition duration-300 hover:bg-slate-100 hover:text-slate-700"
-                    >×
+                    ><span className="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
                     <div className="mx-auto w-full max-w-lg">
                         <div className="mb-6 pr-10 md:pr-8">

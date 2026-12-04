@@ -183,7 +183,7 @@ namespace Identity.Presentation.Controller
         {
             if (!HasPermission("IDENTITY_ROLE_ASSIGN"))
             {
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
@@ -244,7 +244,7 @@ namespace Identity.Presentation.Controller
         {
             if (!HasPermission("IDENTITY_PERMISSION_ASSIGN"))
             {
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
@@ -280,22 +280,24 @@ namespace Identity.Presentation.Controller
             [FromBody] RoleChangeRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_ROLE_UPDATE"))
+                return StatusCode(StatusCodes.Status403Forbidden);
             if (!IsValidId(roleId))
             {
                 return BadRequest("Role id is required.");
             }
-            if (!TryCreateRole(request, out _, out var error))
+            if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 150 || request.Description?.Length > 300
+                || request.PermissionIds is null || request.PermissionIds.Any(id => id == Guid.Empty))
             {
-                return BadRequest(error);
+                return BadRequest("Role name, description, or permission ids are invalid.");
             }
 
             var role = new RoleModel(roleId, request.Description, request.IsActive);
             role.SetRoleName(request.Name);
             try
             {
-                var result = await _authorizationApplication.UpdateRoleAsync(
-                    role, request.PermissionIds, cancellationToken);
-                return result == 0 ? BadRequest("Could not update role.") : Ok(result);
+                var result = await _authorizationApplication.UpdateRoleAsync(role, request.PermissionIds, cancellationToken);
+                return Ok(result);
             }
             catch (OperationCanceledException ex)
             {
@@ -317,7 +319,7 @@ namespace Identity.Presentation.Controller
         {
             if (!HasPermission("IDENTITY_ROLE_ASSIGN"))
             {
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             if (!IsValidAssociationRequest(accountId, request.Ids))
@@ -385,7 +387,7 @@ namespace Identity.Presentation.Controller
         {
             if (!HasPermission("IDENTITY_PERMISSION_ASSIGN"))
             {
-                return Forbid();
+                return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             if (!IsValidId(accountId) || request.Ids.Any(id => id == Guid.Empty))

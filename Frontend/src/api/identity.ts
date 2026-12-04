@@ -207,15 +207,14 @@ export const identityApi = {
             method: "PUT", body: JSON.stringify({ids: permissionIds}),
         })
     },
-    updateRolePermissions(role: RoleModel, permissionIds: string[]) {
-        return request<number>(`/authorization/roles/${encodeURIComponent(role.roleId)}`, {
-            method: "PUT",
-            body: JSON.stringify({
-                name: role.roleName,
-                description: role.roleDescription,
-                isActive: role.roleIsActive,
-                permissionIds
-            }),
+    updateRolePermissions(roleId: string, role: {
+        name: string;
+        description: string | null;
+        isActive: boolean;
+        permissionIds: string[];
+    }) {
+        return request<number>(`/authorization/roles/${encodeURIComponent(roleId)}`, {
+            method: "PUT", body: JSON.stringify(role),
         })
     },
     activateAccountByEmail(email: string) {

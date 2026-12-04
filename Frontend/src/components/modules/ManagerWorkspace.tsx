@@ -2,6 +2,7 @@ import {type SubmitEvent, useEffect, useState} from "react"
 import {identityApi} from "@/api/identity"
 import type {PermissionModel, RoleModel, UserProfileModel} from "@/types/identity"
 import {dateLabel} from "@/scripts/identity"
+import {formatDate, toDateInput} from "@/scripts/format"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import type {ManagerModule as Module, ManagerWorkspaceProps as Props} from "../../types/manager"
 import {AccountsModule} from "./AccountsModule"
@@ -14,7 +15,7 @@ import {RegulationsModule} from "./RegulationsModule"
 import {StatisticsModule} from "./StatisticsModule"
 import {TicketsModule} from "./TicketsModule"
 import {ViolationsModule} from "./ViolationsModule"
-import {Modal} from "./shared"
+import {DateInput, Modal} from "./shared"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 
 const NAV: {
@@ -204,7 +205,7 @@ export function ManagerWorkspace({
         setOwnProfileDraft({
             firstName: profile.userProfileFirstName ?? "",
             lastName: profile.userProfileLastName ?? "",
-            dateOfBirth: profile.userProfileDateOfBirth?.slice(0, 10) ?? "",
+            dateOfBirth: profile.userProfileDateOfBirth ? toDateInput(profile.userProfileDateOfBirth) : "",
             gender: profile.userProfileGender ?? "Unspecified",
             phoneNumber: profile.userProfilePhoneNumber ?? "",
             address: profile.userProfileAddress ?? "",
@@ -363,7 +364,7 @@ export function ManagerWorkspace({
                             trang chủ
                         </button>
                         <div className="text-xs text-gray-400"
-                             style={{fontFamily: "Open Sans, sans-serif"}}>{new Intl.DateTimeFormat("vi-VN").format(new Date())}</div>
+                             style={{fontFamily: "Open Sans, sans-serif"}}>{formatDate(new Date())}</div>
                         <div className="h-2 w-2 rounded-full bg-emerald-400" title="Hệ thống hoạt động bình thường"/>
                     </div>
                 </header>
@@ -460,13 +461,13 @@ export function ManagerWorkspace({
                                                                                                 firstName: event.target.value
                                                                                             }))}
                                                                                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
-                                        <label className="text-xs text-slate-600">Ngày sinh<input type="date"
-                                                                                                  value={ownProfileDraft.dateOfBirth}
-                                                                                                  onChange={(event) => setOwnProfileDraft((draft) => ({
-                                                                                                      ...draft,
-                                                                                                      dateOfBirth: event.target.value
-                                                                                                  }))}
-                                                                                                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                        <label className="text-xs text-slate-600">Ngày sinh<DateInput
+                                            value={ownProfileDraft.dateOfBirth}
+                                            onChange={(value) => setOwnProfileDraft((draft) => ({
+                                                ...draft,
+                                                dateOfBirth: value
+                                            }))}
+                                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
                                         <label className="text-xs text-slate-600">Điện thoại<input maxLength={10}
                                                                                                    value={ownProfileDraft.phoneNumber}
                                                                                                    onChange={(event) => setOwnProfileDraft((draft) => ({
@@ -506,7 +507,7 @@ export function ManagerWorkspace({
                                         <dt className="text-slate-500">Mã hồ sơ</dt>
                                         <dd className="break-all">{profile.userProfileId}</dd>
                                         <dt className="text-slate-500">Họ tên</dt>
-                                        <dd>{[profile.userProfileLastName, profile.userProfileFirstName].filter(Boolean).join(" ") || "—"}</dd>
+                                        <dd>{[profile.userProfileLastName, profile.userProfileFirstName].map((part) => part?.trim()).filter(Boolean).join(" ") || "—"}</dd>
                                         <dt className="text-slate-500">Ngày sinh</dt>
                                         <dd>{profile.userProfileDateOfBirth ? dateLabel(profile.userProfileDateOfBirth) : "—"}</dd>
                                         <dt className="text-slate-500">Giới tính</dt>
