@@ -44,7 +44,7 @@ namespace Premise.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache(configuration);
+            services.AddSharedHybridCache();
 
             #endregion
 

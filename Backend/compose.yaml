@@ -2,7 +2,14 @@ services:
   build:
     image: mcr.microsoft.com/dotnet/sdk:10.0.103
     working_dir: /workspace/Backend
-    command: dotnet build ../DemoProject.slnx --artifacts-path /artifacts --configuration Debug --maxcpucount:1
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        for project in Module/Gateway/Gateway.csproj Module/Identity/Identity.csproj
+        Module/Premise/Premise.csproj Module/Contract/Contract.csproj
+        Module/TicketAndNotification/TicketAndNotification.csproj Module/Payment/Payment.csproj;
+        do dotnet build "$$project" --artifacts-path /artifacts --configuration Debug --maxcpucount:1 || exit 1; done
     volumes:
       - ../:/workspace:ro
       - artifacts:/artifacts
@@ -29,13 +36,10 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
       IdentityTest: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD}
-      InternalGateway__ApiKey: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
-      REDIS_CACHE: redis:6379
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
     ports:
       - "7048:8443"
     depends_on:
-      redis:
-        condition: service_healthy
       mariadb:
         condition: service_healthy
       dev-certs:
@@ -63,12 +67,10 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
       IdentityTest: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD}
-      REDIS_CACHE: redis:6379
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
     ports:
       - "7255:8443"
     depends_on:
-      redis:
-        condition: service_healthy
       mariadb:
         condition: service_healthy
       dev-certs:
@@ -96,12 +98,10 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
       IdentityTest: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD}
-      REDIS_CACHE: redis:6379
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
     ports:
       - "7081:8443"
     depends_on:
-      redis:
-        condition: service_healthy
       mariadb:
         condition: service_healthy
       dev-certs:
@@ -129,12 +129,10 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
       IdentityTest: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD}
-      REDIS_CACHE: redis:6379
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
     ports:
       - "7092:8443"
     depends_on:
-      redis:
-        condition: service_healthy
       mariadb:
         condition: service_healthy
       dev-certs:
@@ -161,8 +159,7 @@ services:
       ASPNETCORE_URLS: https://+:8443
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
-      REDIS_CACHE: redis:6379
-      InternalGateway__ApiKey: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
       ModuleUrls__Identity: https://identity:8443
       ModuleUrls__Contract: https://contract:8443
       ModuleUrls__Premise: https://premise:8443
@@ -170,8 +167,6 @@ services:
     ports:
       - "7002:8443"
     depends_on:
-      redis:
-        condition: service_healthy
       dev-certs:
         condition: service_completed_successfully
       build:
@@ -224,19 +219,6 @@ services:
       - dev-certs:/certs
     restart: "no"
 
-  redis:
-    image: redis:latest
-    command: [ "redis-server", "--appendonly", "yes" ]
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   mariadb:
     image: mariadb:latest
     environment:
@@ -254,7 +236,6 @@ services:
 
 volumes:
   artifacts:
-  redis-data:
   mariadb-data:
   dev-certs:
   frontend-node-modules:

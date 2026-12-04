@@ -1,10 +1,16 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Premise.Infrastructure.DIContainer;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
+builder.Services.Configure<ForwardedHeadersOptions>(options => {
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddPremiseInfrastructureCollection(builder.Configuration, builder.Environment);
 builder.Services.AddPremiseApplicationCollection();
 builder.Services.AddControllers()
@@ -17,6 +23,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();

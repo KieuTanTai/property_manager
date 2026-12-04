@@ -87,6 +87,11 @@ const NAV: {
     },
 ]
 
+const getInitialModule = (): Module =>
+    new URLSearchParams(window.location.search).get("module") === "invoices"
+        ? "invoices"
+        : "dashboard"
+
 export function ManagerWorkspace({
                                      accountId,
                                      email,
@@ -97,7 +102,7 @@ export function ManagerWorkspace({
                                      onLogout,
                                      onHome
                                  }: Props) {
-    const [active, setActive] = useState<Module>("dashboard")
+    const [active, setActive] = useState<Module>(getInitialModule)
     const [isAccountDetailsOpen, setIsAccountDetailsOpen] = useState(false)
     const [profile, setProfile] = useState<UserProfileModel | null>(null)
     const [roles, setRoles] = useState<RoleModel[]>([])
@@ -132,6 +137,14 @@ export function ManagerWorkspace({
     const canViewOwnContracts = can(PERMISSIONS.contractReadOwn)
     const canViewOwnViolations = can(PERMISSIONS.contractViolationReadOwn)
     const accountInitial = email.charAt(0).toUpperCase()
+
+    useEffect(() => {
+        const url = new URL(window.location.href)
+        if (!url.searchParams.has("module") && !url.searchParams.has("invoiceTab")) return
+        url.searchParams.delete("module")
+        url.searchParams.delete("invoiceTab")
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
+    }, [])
 
     useEffect(() => {
         let active = true

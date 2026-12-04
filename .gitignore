@@ -101,6 +101,7 @@ Frontend/.cache/
 /qodana.yaml
 /.output.txt
 /docs/*
+!/docs/README-backend-aws.md
 /docs/api/
 # Keep the invoice violation billing schema requested for this change.
 !/docs/

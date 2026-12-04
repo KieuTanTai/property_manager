@@ -180,6 +180,12 @@ export const contractApi = {
             {method: "POST"},
         )
     },
+    onlinePaymentStatus(transactionReference: string, signal?: AbortSignal) {
+        return request<{ completed: boolean; failed?: boolean }>(
+            `/invoice/online-payment/status/${encodeURIComponent(transactionReference)}`,
+            {signal},
+        )
+    },
     receipts(signal?: AbortSignal) {
         return request<ReceiptModel[]>("/Receipt", {signal})
     },

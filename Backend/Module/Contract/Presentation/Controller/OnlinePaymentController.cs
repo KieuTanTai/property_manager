@@ -51,6 +51,7 @@ namespace Contract.Presentation.Controller
         }
 
         [HttpGet("return")]
+        [HttpGet("/api/invoice/payment-result")]
         public async Task<IActionResult> CompletePaymentAsync(
             [FromQuery(Name = "vnp_TxnRef")] string transactionReference,
             CancellationToken cancellationToken = default)
@@ -63,8 +64,8 @@ namespace Contract.Presentation.Controller
                 var completed = await application.CompletePaymentAsync(transactionReference,
                     cancellationToken);
                 return completed
-                    ? Redirect($"{_frontendBaseUrl}/?invoicePayment=success")
-                    : Redirect($"{_frontendBaseUrl}/?invoicePayment=pending");
+                    ? Redirect($"{_frontendBaseUrl}/manager?invoicePayment=success&module=invoices&invoiceTab=receipts")
+                    : Redirect($"{_frontendBaseUrl}/manager?invoicePayment=pending&txnRef={Uri.EscapeDataString(transactionReference)}&module=invoices&invoiceTab=receipts");
             }
             catch (KeyNotFoundException ex)
             {
@@ -74,7 +75,30 @@ namespace Contract.Presentation.Controller
             {
                 logger.LogLayerWarning(_logPool, Module, Layer,
                     $"VNPay returned a failed invoice payment: {ex.Message}");
-                return Redirect($"{_frontendBaseUrl}/?invoicePayment=failed");
+                return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
+            }
+            catch (Exception ex)
+            {
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        [HttpGet("status/{transactionReference}")]
+        public async Task<IActionResult> GetPaymentStatusAsync(
+            [FromRoute] string transactionReference,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(transactionReference))
+                return BadRequest("VNPay transaction reference is required.");
+            try
+            {
+                var completed = await application.CompletePaymentAsync(transactionReference,
+                    cancellationToken);
+                return Ok(new { Completed = completed });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Ok(new { Completed = false, Failed = true, Message = ex.Message });
             }
             catch (Exception ex)
             {
@@ -82,4 +106,5 @@ namespace Contract.Presentation.Controller
             }
         }
     }
+
 }

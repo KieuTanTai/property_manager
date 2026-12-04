@@ -41,7 +41,7 @@ namespace TicketAndNotification.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache(configuration);
+            services.AddSharedHybridCache();
             // RabbitMQ setup was archived at docs/archive/rabbitmq/ and is disabled.
 
             #endregion

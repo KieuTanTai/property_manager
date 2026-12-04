@@ -13,6 +13,9 @@ namespace Payment.Models.Payment
 
         public string CallbackUrl { get; init; } = string.Empty;
 
+        /// <summary>Browser return relay in Contract, which then redirects to the frontend.</summary>
+        public string CallerResultUrl { get; init; } = string.Empty;
+
         public string Version { get; init; } = "2.1.0";
 
         public string OrderType { get; init; } = "other";

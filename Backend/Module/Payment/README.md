@@ -64,11 +64,14 @@ the proxy and let the app read `X-Forwarded-Proto` (already supported).
 | `VNPAY:TmnCode` | yes | – |
 | `VNPAY:HashSecret` | yes | – |
 | `VNPAY:CallbackUrl` | yes | – |
+| `VNPAY:CallerResultUrl` | yes for invoice checkout | public Contract URL ending in `/api/invoice/payment-result` |
 | `VNPAY:BaseUrl` | no | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` |
 | `VNPAY:Version` | no | `2.1.0` |
 | `VNPAY:OrderType` | no | `other` |
 
 `TmnCode`, `HashSecret` and `CallbackUrl` are validated at startup — the app throws when missing.
+`CallerResultUrl` is the Contract relay target after VNPay returns; Contract then redirects to
+`Frontend:BaseUrl`.
 
 ### How to supply them
 
@@ -91,6 +94,7 @@ export ConnectionStrings__IdentityTest="server=127.0.0.1;port=3306;database=ms_i
 export VNPAY__TmnCode="<vnp_TmnCode>"
 export VNPAY__HashSecret="<vnp_HashSecret>"
 export VNPAY__CallbackUrl="https://<public-host>/api/payment/return"
+export VNPAY__CallerResultUrl="https://<contract-public-host>/api/invoice/payment-result"
 
 dotnet run --project Backend/Module/Payment/Payment.csproj --launch-profile https
 ```
@@ -326,10 +330,11 @@ Ack codes: `00` processed · `01` order not found · `04` invalid amount · `97`
 
 Contract starts online invoice payments through Payment's `POST /api/payment/create-url` endpoint.
 Configure `ModuleUrls:Payment` in the Contract service to the internal Payment base URL. Configure
-Payment's `VNPAY:CallbackUrl` as the public Contract URL ending in
-`/api/invoice/online-payment/return`; the VNPay IPN remains pointed at Payment's
-`/api/payment/ipn` endpoint. The return action waits for the signed IPN settlement before updating
-the invoice and creating its receipt in Contract.
+Payment's `VNPAY:CallbackUrl` as its public `/api/payment/return` endpoint and
+`VNPAY:CallerResultUrl` as the public Contract URL ending in `/api/invoice/payment-result`.
+Payment relays VNPay's browser query to Contract; the VNPay IPN remains pointed at Payment's
+`/api/payment/ipn` endpoint. Contract waits for the signed IPN settlement before updating the
+invoice and creating its receipt, then redirects to `Frontend:BaseUrl`.
 
 Apply `docs/sql/payment/20261204_payment_invoice_fk_and_outbox.sql` after `monthly_invoice` exists.
 It creates `payment_transaction` and the durable `payment_outbox` table used by recovery workers,

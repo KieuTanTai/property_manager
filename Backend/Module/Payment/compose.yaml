@@ -36,6 +36,7 @@ services:
       VNPAY__TmnCode: ${VNPAY_TMN_CODE:?set VNPAY_TMN_CODE in .env}
       VNPAY__HashSecret: ${VNPAY_HASH_SECRET:?set VNPAY_HASH_SECRET in .env}
       VNPAY__CallbackUrl: ${VNPAY_CALLBACK_URL:?set VNPAY_CALLBACK_URL in .env}
+      VNPAY__CallerResultUrl: ${VNPAY_CALLER_RESULT_URL:-}
 
       # Optional, these defaults match the code.
       VNPAY__BaseUrl: ${VNPAY_BASE_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}

@@ -12,10 +12,17 @@ namespace Payment.Presentation.Controller
     [Route("api/[controller]")]
     public class PaymentController(
         IPaymentApplication paymentApplication,
+        IConfiguration configuration,
+        VnpaySettingsModel vnpaySettings,
         ILogger<PaymentController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Payment", "Presentation/Controller")
     {
         private readonly IPaymentApplication _paymentApplication = paymentApplication;
+
+        private readonly string _frontendBaseUrl = (configuration["Frontend:BaseUrl"]
+            ?? "https://property-manager.amplify.app").TrimEnd('/');
+
+        private readonly string _callerResultUrl = vnpaySettings.CallerResultUrl.TrimEnd('/');
 
         private readonly ILogger<PaymentController> _logger = logger;
 
@@ -96,11 +103,16 @@ namespace Payment.Presentation.Controller
         {
             try
             {
-                var transaction = await _paymentApplication.GetReturnResultAsync(Request.Query,
-                    cancellationToken);
-                return transaction is null
-                    ? NotFound("Payment transaction not found.")
-                    : Ok(MapResponse(transaction));
+                if (!string.IsNullOrWhiteSpace(_callerResultUrl))
+                    return Redirect($"{_callerResultUrl}{Request.QueryString}");
+
+                var txnRef = Request.Query["vnp_TxnRef"].ToString();
+                if (string.IsNullOrWhiteSpace(txnRef))
+                    return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
+
+                // VNPay's browser return is informational only. Send the payer back to the UI;
+                // the UI polls Contract, which creates the receipt only after a successful IPN.
+                return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=pending&txnRef={Uri.EscapeDataString(txnRef)}&module=invoices&invoiceTab=receipts");
             }
             catch (Exception ex)
             {

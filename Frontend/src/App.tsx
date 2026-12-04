@@ -1,4 +1,5 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react"
+import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
 import {PublicHome} from "./components/public/PublicHome"
@@ -64,8 +65,8 @@ export default function App() {
     const [authMode, setAuthMode] = useState<"login" | "register">("login")
     const [invoicePaymentNotice, setInvoicePaymentNotice] = useState(() => {
         const result = new URLSearchParams(window.location.search).get("invoicePayment")
-        if (result === "success") return "Thanh toán thành công. Hóa đơn đã được cập nhật."
-        if (result === "pending") return "VNPay đang xác nhận giao dịch. Vui lòng tải lại hóa đơn sau ít phút."
+        if (result === "success") return "Thanh toán thành công. Phiếu thu đã được cập nhật."
+        if (result === "pending") return "VNPay đang xác nhận giao dịch. Phiếu thu sẽ xuất hiện sau khi xác nhận hoàn tất."
         if (result === "failed") return "Thanh toán chưa thành công. Hóa đơn vẫn chưa được thanh toán."
         return ""
     })
@@ -93,7 +94,38 @@ export default function App() {
     useEffect(() => {
         const url = new URL(window.location.href)
         if (!url.searchParams.has("invoicePayment")) return
+        const isPendingPayment = url.searchParams.get("invoicePayment") === "pending"
+        const transactionReference = url.searchParams.get("txnRef")
+        if (isPendingPayment && transactionReference) {
+            const controller = new AbortController()
+            let stopped = false
+            const poll = async () => {
+                for (let attempt = 0; attempt < 60 && !stopped; attempt++) {
+                    try {
+                        const status = await contractApi.onlinePaymentStatus(transactionReference, controller.signal)
+                        if (status.completed) {
+                            const successUrl = new URL(window.location.href)
+                            successUrl.searchParams.set("invoicePayment", "success")
+                            successUrl.searchParams.delete("txnRef")
+                            window.location.replace(successUrl.toString())
+                            return
+                        }
+                        if (status.failed) break
+                    } catch {
+                        if (controller.signal.aborted) return
+                    }
+                    await new Promise((resolve) => window.setTimeout(resolve, 2000))
+                }
+                stopped = true
+            }
+            void poll()
+            return () => {
+                stopped = true
+                controller.abort()
+            }
+        }
         url.searchParams.delete("invoicePayment")
+        url.searchParams.delete("txnRef")
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
     }, [])
 

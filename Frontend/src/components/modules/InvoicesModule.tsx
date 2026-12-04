@@ -43,7 +43,11 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const [isSaving, setIsSaving] = useState(false)
     const [isLoadingContractPremises, setIsLoadingContractPremises] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [activeTab, setActiveTab] = useState<InvoiceTab>("invoices")
+    const [activeTab, setActiveTab] = useState<InvoiceTab>(() =>
+        canReadReceipts && new URLSearchParams(window.location.search).get("invoiceTab") === "receipts"
+            ? "receipts"
+            : "invoices",
+    )
     const [filter, setFilter] = useState<InvoiceStatus | "all">("all")
     const [selected, setSelected] = useState<MonthlyInvoice | null>(null)
     const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null)
