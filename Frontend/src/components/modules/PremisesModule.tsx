@@ -36,6 +36,7 @@ import {ProductsTab} from "../premises/ProductsTab"
 import {ImageAttachments} from "./ImageAttachments"
 import {type BusinessTypeRequest, premiseApi, type PremiseRequest, type ProductRequest,} from "@/api/premise"
 import {hasPermission, PERMISSIONS} from "@/utils/authorization"
+import {PremiseLocationMap} from "../public/PremiseLocationMap"
 
 function toPremiseStatus(status: string): PremiseStatus {
     switch (status.toLowerCase()) {
@@ -1835,10 +1836,9 @@ export function PremisesModule({
                     title={`${selectedPremise.name}`}
                     onClose={() => setModal(null)}
                     wide
-                    compact
                     panelClassName={premiseStatusSurface[selectedPremise.status]}
                 >
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(15rem,0.9fr)_minmax(0,1fr)]">
                         <div className="space-y-3">
                             {premiseMedia.some(
                                 (media) => media.premiseMediaPremiseId === selectedPremise.id,
@@ -1972,6 +1972,7 @@ export function PremisesModule({
                                 <p className="text-sm text-gray-600">{selectedPremise.description}</p>
                             </div>
                         </div>
+                        <PremiseLocationMap location={selectedPremise.location} name={selectedPremise.name}/>
                         <section className="min-w-0 max-h-[calc(100vh-12rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/70 bg-white/70 p-4">
                             <div className="mb-3">
                                 <h4 className="text-xs font-semibold text-gray-800">Ngành hàng và sản phẩm được
