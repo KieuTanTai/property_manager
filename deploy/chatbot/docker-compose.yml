@@ -13,23 +13,10 @@ services:
       timeout: 5s
       retries: 5
 
-  ollama:
-    image: ollama/ollama:latest
-    restart: unless-stopped
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    healthcheck:
-      test: [ "CMD", "ollama", "list" ]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-
   backend:
     build:
-      context: ../..
-      dockerfile: deploy/chatbot/Dockerfile
+      context: ../../chatbot
+      dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
       - ../../chatbot/.env
@@ -40,7 +27,7 @@ services:
       REDIS_ENDPOINT: redis://redis:6379
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
-      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
       DB_HOST: host.docker.internal
       IDENTITY_INTERNAL_AUTHORIZATION_URL: https://host.docker.internal:7048/internal/auth/authorize
       IDENTITY_TLS_SKIP_VERIFY: "1"
@@ -52,8 +39,6 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      ollama:
-        condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -66,8 +51,8 @@ services:
 
   celery:
     build:
-      context: ../..
-      dockerfile: deploy/chatbot/Dockerfile
+      context: ../../chatbot
+      dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
       - ../../chatbot/.env
@@ -76,15 +61,13 @@ services:
       REDIS_ENDPOINT: redis://redis:6379
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
-      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
       TMPDIR: /shared-tmp
       TMP: /shared-tmp
       TEMP: /shared-tmp
     depends_on:
       redis:
         condition: service_healthy
-      ollama:
-        condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -96,5 +79,4 @@ services:
 
 volumes:
   redis_data:
-  ollama_data:
   shared_tmp:

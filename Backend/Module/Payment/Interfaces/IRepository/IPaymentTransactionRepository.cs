@@ -6,7 +6,7 @@ using Shared.Persistence.Record;
 namespace Payment.Interfaces.IRepository
 {
     public interface IPaymentTransactionRepository
-        : IBaseReadRepository<PaymentTransactionModel, Guid>, IBasePostRepository<PaymentTransactionModel>
+        : IBaseReadRepository<PaymentTransactionModel, Guid>, IBaseUpsertRepository<PaymentTransactionModel>
     {
         Task<PaymentTransactionModel?> GetByTxnRefAsync(string txnRef,
             CancellationToken cancellationToken = default);

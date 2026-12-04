@@ -2,7 +2,6 @@
 **/obj
 **/.vs
 **/.idea
-**/.git
 **/logs
 **/.env
 **/.env.*
@@ -12,5 +11,3 @@
 **/*.pfx
 **/*.key
 **/*-key.pem
-**/node_modules
-k8s

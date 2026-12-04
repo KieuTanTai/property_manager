@@ -130,8 +130,22 @@ class MessageListView(APIView):
             messages_content=content.strip(),
         )
         try:
+            prior_messages = None
+            if not _premise_consultation.has_cached_conversation(conversation.conversations_id):
+                prior_messages = [
+                    {
+                        "role": "user" if message.messages_is_user_send else "assistant",
+                        "content": message.messages_content,
+                    }
+                    for message in MessageModel.objects.filter(
+                        messages_conversation=conversation,
+                    ).exclude(messages_id=user_record.messages_id).order_by("messages_created_at", "messages_id")
+                ]
             assistant_message, retrieval_hits = _premise_consultation.answer(
-                content.strip(), premises
+                content.strip(),
+                premises,
+                conversation_id=conversation.conversations_id,
+                prior_messages=prior_messages,
             )
         except Exception as exc:
             DEFAULT_LOGGER.exception(
@@ -156,8 +170,8 @@ class MessageListView(APIView):
             "assistant_message_id": assistant_record.messages_id,
             "assistant_message": assistant_message,
             "assistant": assistant_message,
-            "provider": "gemini",
-            "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            "provider": "ollama",
+            "model": os.getenv("OLLAMA_MODEL", "qwen2.5:3b"),
             "pipeline_type": "premise-rag",
             "retrieval_hits": retrieval_hits,
         }, status=status.HTTP_200_OK)

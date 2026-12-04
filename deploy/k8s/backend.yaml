@@ -12,9 +12,6 @@ data:
   ModuleUrls__Contract: https://contract:8443
   ModuleUrls__Premise: https://premise:8443
   ModuleUrls__TicketAndNotification: https://ticket-and-notification:8443
-  #   RabbitMq__HostName: REPLACE_WITH_RABBITMQ_HOST  # RabbitMQ integration archived in docs/archive/rabbitmq/
-  #   RabbitMq__Port: "5672"  # RabbitMQ integration archived in docs/archive/rabbitmq/
-  #   RabbitMq__VirtualHost: /  # RabbitMQ integration archived in docs/archive/rabbitmq/
   EmailSettings__SmtpServer: REPLACE_WITH_SMTP_HOST
   EmailSettings__SmtpPort: "587"
   Cors__AllowedOrigins__0: https://REPLACE_WITH_FRONTEND_HOST

@@ -1,41 +1,30 @@
 import {useEffect, useRef, useState} from "react"
-import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
+import {ChatbotApiError, chatbotApi} from "@/api/chatbot"
+import type {ChatMessage} from "@/api/chatbot"
 import type {PublicPremise} from "@/api/premise"
 import type {UserSession} from "@/types/session"
 import {usePopupTransition} from "../modules/shared"
 
-type ChatMessage = { id: string; role: "assistant" | "user"; content: string }
-type Conversation = { conversation_id?: string | number; id?: string | number }
-type MessagesResponse = { messages?: Array<{ id?: string | number; role?: string; content?: string }> }
-
 const STORAGE_KEY = "premise-consultation.conversation-id"
-const API_BASE = (import.meta.env.VITE_CHATBOT_API_BASE_URL || "/chatbot-api/api").replace(/\/$/, "")
 
-class ChatbotApiError extends Error {
-    constructor(message: string, readonly status: number) {
-        super(message)
-    }
-}
-
-function messageFromApi(message: NonNullable<MessagesResponse["messages"]>[number], index: number): ChatMessage | null {
-    if (!message.content || (message.role !== "assistant" && message.role !== "user")) return null
-    return {id: String(message.id ?? `message-${index}`), role: message.role, content: message.content}
-}
-
-async function api<T>(path: string, init?: RequestInit, accessToken?: string): Promise<T> {
-    let response: Response
-    try {
-        response = await fetch(`${API_BASE}${path}`, {
-            ...init,
-            headers: {"Content-Type": "application/json", ...(accessToken ? {Authorization: `Bearer ${accessToken}`} : {}), ...init?.headers},
-        })
-    } catch {
-        throw new ChatbotApiError(networkErrorMessage("chatbot"), 503)
-    }
-    if (!response.ok) {
-        throw new ChatbotApiError(apiErrorMessage(response.status, await response.text(), "Chatbot request failed."), response.status)
-    }
-    return await response.json() as Promise<T>
+function AssistantMessage({content}: {content: string}) {
+    // Render the common inline Markdown styles produced by chat models as React nodes,
+    // so model output is never interpreted as HTML.
+    const parts = content.split(/(\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*(?!\*)[^*]+\*(?!\*)|(?<!_)_(?!_)[^_]+_(?!_)|`[^`]+`)/g)
+    return <span className="whitespace-pre-wrap wrap-break-word">
+        {parts.map((part, index) => {
+            if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) {
+                return <strong key={index}>{part.slice(2, -2)}</strong>
+            }
+            if ((part.startsWith("*") && part.endsWith("*")) || (part.startsWith("_") && part.endsWith("_"))) {
+                return <em key={index}>{part.slice(1, -1)}</em>
+            }
+            if (part.startsWith("`") && part.endsWith("`")) {
+                return <code key={index} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]">{part.slice(1, -1)}</code>
+            }
+            return part
+        })}
+    </span>
 }
 
 export function ConsultationChatWidget({premises, session, onLoginRequired}: {
@@ -80,7 +69,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                 let id = localStorage.getItem(storageKey) || ""
                 if (id) {
                     try {
-                        await api(`/conversations/${encodeURIComponent(id)}/`, undefined, session.accessToken)
+                        await chatbotApi.getConversation(id, session.accessToken)
                     } catch (cause) {
                         if (!(cause instanceof ChatbotApiError) || cause.status !== 404) throw cause
                         localStorage.removeItem(storageKey)
@@ -88,21 +77,14 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     }
                 }
                 if (!id) {
-                    const created = await api<Conversation>("/conversations/", {
-                        method: "POST",
-                        body: JSON.stringify({
-                            title: "Tư vấn mặt bằng",
-                            provider: "mistral",
-                            model: "mistral-small-latest"
-                        }),
-                    }, session.accessToken)
+                    const created = await chatbotApi.createConversation(session.accessToken)
                     id = String(created.conversation_id ?? created.id ?? "")
                     if (!id) throw new Error("Chatbot không trả về mã hội thoại.")
                     localStorage.setItem(storageKey, id)
                 }
-                const history = await api<MessagesResponse>(`/conversations/${encodeURIComponent(id)}/messages/?limit=100`, undefined, session.accessToken)
+                const history = await chatbotApi.getMessages(id, session.accessToken)
                 setConversationId(id)
-                setMessages((history.messages || []).map(messageFromApi).filter((item): item is ChatMessage => item !== null))
+                setMessages(history)
                 setError("")
             } catch (cause) {
                 setError(cause instanceof Error ? cause.message : "Không thể kết nối chatbot.")
@@ -123,24 +105,19 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
 
     const sendMessage = async () => {
         const content = draft.trim()
-        if (!content || !conversationId || isSending) return
+        if (!content || !conversationId || !session || !premises || isSending) return
         setDraft("")
         setError("")
         setMessages((current) => [...current, {id: `local-${Date.now()}`, role: "user", content}])
         setIsSending(true)
         try {
-            const result = await api<{ assistant?: string; assistant_message?: string }>(
-                `/conversations/${encodeURIComponent(conversationId)}/messages/`,
-                {
-                    method: "POST", body: JSON.stringify({
-                        user_input: content,
-                        premises,
-                        provider_name: "mistral",
-                        model_name: "mistral-small-latest",
-                        pipeline_type: "base",
-                    })
-                }, session?.accessToken,
-            )
+            const result = await chatbotApi.sendMessage(conversationId, {
+                user_input: content,
+                premises,
+                provider_name: "mistral",
+                model_name: "mistral-small-latest",
+                pipeline_type: "base",
+            }, session.accessToken)
             const answer = result.assistant || result.assistant_message
             if (!answer) throw new Error("Chatbot chưa trả về nội dung tư vấn.")
             setMessages((current) => [...current, {id: `assistant-${Date.now()}`, role: "assistant", content: answer}])
@@ -180,7 +157,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                         className="mx-auto mt-10 max-w-65 text-center text-sm text-slate-500">{conversationId ? "Xin chào! Bạn cần tư vấn về mặt bằng nào?" : "Đang kết nối với trợ lý tư vấn…"}</div>}
                     {messages.map((message) => <div key={message.id}
                                                     className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                        <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-teal-700 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"}`}>{message.content}</p>
+                        <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-teal-700 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"}`}>{message.role === "assistant" ? <AssistantMessage content={message.content}/> : message.content}</p>
                     </div>)}
                     {premises === null &&
                         <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Đang tải dữ liệu mặt bằng
@@ -201,12 +178,16 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     void sendMessage()
                 }} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3">
                     <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey) {
+                        if (event.key === "ArrowUp" || event.key === "PageUp") {
+                            event.preventDefault()
+                            const latestUserMessage = [...messages].reverse().find((message) => message.role === "user")
+                            if (latestUserMessage) setDraft(latestUserMessage.content)
+                        } else if (event.key === "Enter" && !event.shiftKey) {
                             event.preventDefault();
                             event.currentTarget.form?.requestSubmit()
                         }
                     }} rows={1} placeholder="Nhập câu hỏi của bạn…" aria-label="Tin nhắn"
-                              className="max-h-28 min-h-11 flex-1 resize-y rounded-2xl border border-slate-200 px-3.5 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"/>
+                              className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"/>
                     <button type="submit"
                             disabled={!session || !draft.trim() || !conversationId || premises === null || isSending}
                             aria-label="Gửi tin nhắn"
