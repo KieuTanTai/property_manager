@@ -15,7 +15,7 @@ export type PremiseRequest = {
     premiseName: string
     premiseBasePrice: number
     premiseLocationId: string
-    premiseStatus: "Available" | "Reserved" | "Pending" | "Rented" | "Maintenance"
+    premiseStatus: "Available" | "Reserved" | "Pending" | "Rented" | "Maintenance" | "Deleted"
     premisePosition: number
     premiseFloor: number
     premiseArea: string
@@ -46,7 +46,7 @@ export type PublicPremise = {
     floor: number
     position: number
     area: string
-    status: "available" | "reserved" | "pending" | "rented" | "maintenance"
+    status: "available" | "reserved" | "pending" | "rented" | "maintenance" | "deleted"
     locationId: string
     location: string
     description: string
@@ -56,6 +56,7 @@ export type PublicPremise = {
     leasableArea?: string
     storeCount?: string
     parkingCapacity?: string
+    basePrice: number
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

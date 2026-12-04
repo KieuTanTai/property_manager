@@ -15,6 +15,8 @@ const PREMISE_STATUS_TABS = [
     {key: "rented", label: "Đang thuê"},
     {key: "reserved", label: "Đã đặt cọc"},
     {key: "pending", label: "Chờ ký"},
+    {key: "maintenance", label: "Bảo trì"},
+    {key: "deleted", label: "Đã xóa"}
 ] as const
 
 type PremiseStatusTab = (typeof PREMISE_STATUS_TABS)[number]["key"]
@@ -760,7 +762,7 @@ export function PublicHome({
                                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
                                     <option value="">Chưa chọn</option>
                                     {availablePremises.map((premise) => <option key={premise.id}
-                                                                                value={premise.id}>{premise.name} · {premise.area} ·
+                                                                                value={premise.id}>{premise.name} · {formatArea(premise.area)} ·
                                         Tầng {premise.floor}</option>)}</select></label>
                                 <label className="block sm:col-span-2"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Nội dung cần tư vấn</span><textarea
