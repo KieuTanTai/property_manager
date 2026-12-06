@@ -75,7 +75,18 @@ def get_celery_app():
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-fallback-secret-key")
 DEBUG = os.getenv("DEBUG", "0") == "1"
 
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+# Validate configured hostnames and VPC IP hosts in AllowedHostMiddleware. Django needs
+# the wildcard here so it does not reject dynamic ECS task IPs before that middleware runs.
+APP_ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+ALLOWED_PRIVATE_HOST_NETWORKS = [
+    network.strip()
+    for network in os.getenv(
+        "ALLOWED_PRIVATE_HOST_NETWORKS",
+        "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    ).split(",")
+    if network.strip()
+]
+ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -86,6 +97,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "app.middleware.AllowedHostMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
