@@ -17,6 +17,8 @@ builder.Services.AddControllers()
 
 var app = builder.Build();
 
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
 // TLS terminates at the AWS load balancer in production. The load balancer must enforce HTTPS.
 if (app.Environment.IsDevelopment())
 {

@@ -27,6 +27,8 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
 app.UseForwardedHeaders();
 
 // No UseHttpsRedirection on purpose: the VNPAY IPN/Callback endpoints are reached through a

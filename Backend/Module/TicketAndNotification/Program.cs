@@ -28,6 +28,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
