@@ -65,7 +65,7 @@ const NAV: {
         id: "tickets",
         label: "Yêu cầu",
         icon: "confirmation_number",
-        canView: (permissions, roles) => hasAnyPermissionForRole(permissions, roles, PERMISSIONS.ticketReadList, PERMISSIONS.ticketReadOwn, PERMISSIONS.ticketViolationCreate)
+        canView: (permissions, roles) => roles.length > 0 || hasAnyPermissionForRole(permissions, roles, PERMISSIONS.ticketReadList, PERMISSIONS.ticketReadOwn, PERMISSIONS.ticketViolationCreate)
     },
     {
         id: "notifications",
@@ -389,7 +389,8 @@ export function ManagerWorkspace({
                     {currentActive === "violations" &&
                         <ViolationsModule accountId={accountId} readOnly={!can("CONTRACT_VIOLATION_UPDATE")}
                                           ownOnly={canViewOwnViolations && !can(PERMISSIONS.contractViolationRead)}/>}
-                    {currentActive === "tickets" && <TicketsModule accountId={accountId} ownOnly={!canReadAllTickets}
+                    {currentActive === "tickets" && <TicketsModule accountId={accountId} roleCodes={roleCodes}
+                                                                   ownOnly={!canReadAllTickets}
                                                                    canCreateViolation={can(PERMISSIONS.ticketViolationCreate)}
                                                                    canReadOwn={canReadOwnTickets}/>}
                     {currentActive === "notifications" &&

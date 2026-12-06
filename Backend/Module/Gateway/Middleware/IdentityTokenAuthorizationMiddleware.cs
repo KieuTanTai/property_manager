@@ -87,7 +87,98 @@ namespace Gateway.Middleware
             context.Request.Headers["X-Authenticated-Account-Id"] = accountId;
             context.Request.Headers["X-Internal-Gateway-Key"] = gatewayApiKey;
             context.Items[AuthenticatedAccountIdItemKey] = accountId;
+
+            if (HttpMethods.IsPost(context.Request.Method)
+                && IsTicketCreationEndpoint(context.Request.Path))
+            {
+                var claims = ReadTokenClaims(accessToken);
+                if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
+                {
+                    await RejectAsync(context, StatusCodes.Status403Forbidden,
+                        "An assigned role is required to create tickets.");
+                    return;
+                }
+
+                if (await RequestContainsViolationTicketAsync(context.Request)
+                    && (!claims.TryGetValue("permissions", out var permissions)
+                        || !permissions.Contains("TICKET_VIOLATION_CREATE", StringComparer.OrdinalIgnoreCase)))
+                {
+                    await RejectAsync(context, StatusCodes.Status403Forbidden,
+                        "TICKET_VIOLATION_CREATE permission is required.");
+                    return;
+                }
+            }
+
             await _next(context);
+        }
+
+        private static bool IsTicketCreationEndpoint(PathString path)
+        {
+            return path.Equals("/api/ticket", StringComparison.OrdinalIgnoreCase)
+                   || path.Equals("/api/ticket/batch", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static Dictionary<string, List<string>> ReadTokenClaims(string accessToken)
+        {
+            var parts = accessToken.Split('.');
+            if (parts.Length != 3)
+            {
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            using var document = JsonDocument.Parse(Convert.FromBase64String(PadBase64Url(parts[1])));
+            var claims = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.Array)
+                {
+                    claims[property.Name] = property.Value.EnumerateArray()
+                        .Where(value => value.ValueKind == JsonValueKind.String)
+                        .Select(value => value.GetString()!)
+                        .ToList();
+                }
+                else if (property.Value.ValueKind == JsonValueKind.String)
+                {
+                    claims[property.Name] = [property.Value.GetString()!];
+                }
+            }
+
+            return claims;
+        }
+
+        private static async Task<bool> RequestContainsViolationTicketAsync(HttpRequest request)
+        {
+            request.EnableBuffering();
+            try
+            {
+                using var document = await JsonDocument.ParseAsync(request.Body,
+                    cancellationToken: request.HttpContext.RequestAborted);
+                request.Body.Position = 0;
+
+                return document.RootElement.ValueKind switch
+                {
+                    JsonValueKind.Object => IsViolationTicket(document.RootElement),
+                    JsonValueKind.Array => document.RootElement.EnumerateArray().Any(IsViolationTicket),
+                    _ => false
+                };
+            }
+            catch (JsonException)
+            {
+                request.Body.Position = 0;
+                return false;
+            }
+        }
+
+        private static bool IsViolationTicket(JsonElement ticket)
+        {
+            if (!ticket.TryGetProperty("type", out var type))
+            {
+                return false;
+            }
+
+            return type.ValueKind == JsonValueKind.String
+                ? string.Equals(type.GetString(), "Violation", StringComparison.OrdinalIgnoreCase)
+                : type.ValueKind == JsonValueKind.Number && type.TryGetInt32(out var value) && value == 2;
         }
 
         private static string? TryGetAccountId(string accessToken)

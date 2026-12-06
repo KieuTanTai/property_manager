@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import DisallowedHost
+from django.http import JsonResponse
 from django.http.request import validate_host
 
 
@@ -19,6 +20,11 @@ class AllowedHostMiddleware:
         )
 
     def __call__(self, request):
+        # ALB health checks use the target's dynamic private IP as Host. This endpoint
+        # is host independent, so answer before Django's normal host validation runs.
+        if request.method == "GET" and request.path_info in {"/api/health", "/health"}:
+            return JsonResponse({"status": "ok"})
+
         raw_host = request.META.get("HTTP_HOST", "")
         try:
             hostname = urlsplit(f"//{raw_host}").hostname
