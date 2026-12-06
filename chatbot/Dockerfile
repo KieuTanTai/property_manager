@@ -17,4 +17,6 @@ RUN mkdir -p /app/storage/media /app/backend/metadata/faiss_memory /app/backend/
     /app/backend/metadata/images /app/backend/metadata/temp /app/docs/logs /shared-tmp \
     && chmod -R 755 /app
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl --fail --silent --show-error http://127.0.0.1:8000/health || exit 1
 CMD ["gunicorn", "app.asgi:application", "--bind", "0.0.0.0:8000", "--workers", "1", "--worker-class", "uvicorn.workers.UvicornWorker", "--access-logfile", "-", "--error-logfile", "-"]
