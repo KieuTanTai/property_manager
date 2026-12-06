@@ -252,7 +252,7 @@ export function ViolationsModule({
                     key: "status",
                     header: "Trạng thái",
                     render: (item) => <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${item.resolved ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{item.resolved ? "Đã xử lý" : "Chưa xử lý"}</span>
+                        className={`inline-flex w-full min-w-[120px] max-w-[140px] justify-center rounded-full px-2.5 py-1 text-center text-xs font-medium ${item.resolved ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{item.resolved ? "Đã xử lý" : "Chưa xử lý"}</span>
                 },
             ]}
         />

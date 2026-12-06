@@ -809,6 +809,7 @@ export function StatisticsModule() {
                             isHaveStt={false}
                             paginationResetKey={`${accountSearch}:${accountStatusFilter}:${accountRoleFilter}`}
                             loading={accountsLoading}
+                            searchable={false}
                             emptyMessage={accountsError
                                 ? "Không thể tải dữ liệu tài khoản."
                                 : accounts.length

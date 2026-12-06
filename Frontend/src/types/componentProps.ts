@@ -49,6 +49,8 @@ export type BaseTableProps<T> = {
     rowClassName?: (row: T, index: number) => string
     onRowClick?: (row: T) => void
     rowTitle?: string
+    searchable?: boolean
+    searchPlaceholder?: string
 }
 
 export type AvatarUploaderProps = {
@@ -60,13 +62,18 @@ export type AvatarUploaderProps = {
 export type AccountsModuleProps = { currentAccountId: string; roleCodes?: string[]; permissionCodes?: string[] }
 export type PremisesModuleProps = { roleCodes?: string[]; permissionCodes?: string[] }
 export type InvoicesModuleProps = { roleCodes?: string[]; permissionCodes?: string[]; accountId?: string; ownOnly?: boolean }
-export type RegulationsModuleProps = { readOnly?: boolean }
+export type RegulationsModuleProps = {
+    canCreate?: boolean
+    canUpdate?: boolean
+    canRevoke?: boolean
+}
 export type TicketsModuleProps = {
     accountId?: string
     customerMode?: boolean
     ownOnly?: boolean
     canReadOwn?: boolean
     canCreateViolation?: boolean
+    notificationsAll?: boolean
     roleCodes?: string[]
 }
 export type StatCardProps = { label: string; value: string | number; sub?: string; color: string }

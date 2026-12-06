@@ -26,6 +26,7 @@ type PremiseStatusTab = (typeof PREMISE_STATUS_TABS)[number]["key"]
 const formatArea = (value: string) => value.replace(/m²?$/i, " m²")
 const formatPrice = (value: number) => `${Math.round(value).toLocaleString("vi-VN")} ₫`
 const PRICE_STEP = 100_000
+const PREMISES_PAGE_SIZE = 12
 const parseArea = (value: string) => {
     const match = value.replace(",", ".").match(/[0-9]+(?:\.[0-9]+)?/)
     return match ? Number(match[0]) : null
@@ -255,7 +256,7 @@ export function PublicHome({
     const visiblePremises = statusTab === "all"
         ? searchedPremises
         : searchedPremises.filter((premise) => premise.status === statusTab)
-    const pageCount = Math.max(1, Math.ceil(visiblePremises.length / APP_SETTINGS.pagination.defaultPageSize))
+    const pageCount = Math.max(1, Math.ceil(visiblePremises.length / PREMISES_PAGE_SIZE))
     const currentPage = Math.min(page, pageCount)
     useEffect(() => setPageInput(String(currentPage)), [currentPage])
     const commitPageInput = () => {
@@ -266,8 +267,8 @@ export function PublicHome({
         setIsEditingPage(false)
     }
     const pagedPremises = visiblePremises.slice(
-        (currentPage - 1) * APP_SETTINGS.pagination.defaultPageSize,
-        currentPage * APP_SETTINGS.pagination.defaultPageSize,
+        (currentPage - 1) * PREMISES_PAGE_SIZE,
+        currentPage * PREMISES_PAGE_SIZE,
     )
 
     const openPremise = (premise: PublicPremise) => {
@@ -319,12 +320,12 @@ export function PublicHome({
     }
 
     return (
-        <div className="min-h-screen bg-[#f7f8fa] text-slate-900">
-            <header className="sticky top-0 z-40 border-b border-white/10 bg-[#111b2e]/95 text-white backdrop-blur">
+        <div className="public-home min-h-screen bg-[#f4f8f6] text-slate-900">
+            <header className="sticky top-0 z-40 border-b border-white/10 bg-[#142422]/95 text-white shadow-lg shadow-emerald-950/10 backdrop-blur">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
                     <a href="#top" className="flex items-center gap-3" aria-label="ManagerSpace trang chủ">
                         <span
-                            className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500 text-sm font-bold">M</span>
+                            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 to-sky-400 text-white shadow-lg shadow-teal-900/20"><span className="material-symbols-outlined" aria-hidden="true">apartment</span></span>
                         <span>
               <span className="block text-sm font-semibold tracking-wide">ManagerSpace</span>
               <span className="block text-[11px] text-slate-400">Mặt bằng kinh doanh</span>
@@ -375,12 +376,12 @@ export function PublicHome({
             </header>
 
             <main id="top">
-                <section className="relative isolate overflow-hidden bg-[#111b2e] text-white">
+                <section className="relative isolate overflow-hidden bg-[#142422] text-white">
                     <div className="absolute inset-0 -z-10 opacity-35">
                         <img src={heroMedia[0]?.url} alt=""
                              className="h-full w-full object-cover"/>
                         <div
-                            className="absolute inset-0 bg-linear-to-r from-[#111b2e] via-[#111b2e]/90 to-[#111b2e]/35"/>
+                            className="absolute inset-0 bg-linear-to-r from-[#142422] via-[#142422]/90 to-[#142422]/35"/>
                     </div>
                     <div
                         className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-[1.1fr_0.9fr] md:py-28 lg:px-8">
@@ -655,7 +656,7 @@ export function PublicHome({
                         </div>
                     ) : visiblePremises.length ? (
                         <div key={`${statusTab}-${currentPage}`}
-                             className="ui-switch-enter mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                             className="ui-switch-enter mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                             {pagedPremises.map((premise) => {
                                 const media = premise.media
                                 const canRequestConsultation = premise.status === "available"
@@ -667,7 +668,7 @@ export function PublicHome({
                                         className={`group flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 ${premiseStatusSurface[premise.status]} text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-2xl hover:shadow-slate-900/10 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25`}
                                     >
                                         <div
-                                            className="relative aspect-16/10 w-full shrink-0 overflow-hidden bg-slate-100">
+                                            className="relative aspect-16/9 w-full shrink-0 overflow-hidden bg-slate-100">
                                             {media[0] ? (
                                                 <img
                                                     src={media[0].url}
@@ -686,15 +687,15 @@ export function PublicHome({
                                             {media.length > 1 && <span
                                                 className="absolute bottom-3 right-3 rounded-full bg-slate-950/65 px-2.5 py-1 text-xs text-white">{media.length} ảnh</span>}
                                         </div>
-                                        <div className="flex flex-1 flex-col p-5">
-                                            <div className="min-h-18">
-                                                <h3 className="text-xl font-semibold leading-7 text-slate-950">
+                                        <div className="flex flex-1 flex-col p-4">
+                                            <div className="min-h-16">
+                                                <h3 className="text-lg font-semibold leading-6 text-slate-950">
                                                     Mặt bằng {premise.name}
                                                 </h3>
-                                                <p className="mt-1 min-h-10 text-sm leading-5 text-slate-500">{premise.location}</p>
+                                                <p className="mt-1 min-h-9 text-xs leading-5 text-slate-500">{premise.location}</p>
                                             </div>
                                             <div
-                                                className="mt-5 flex min-h-19 gap-5 border-y border-slate-100 py-4 text-sm">
+                                                className="mt-3 flex min-h-16 gap-4 border-y border-slate-100 py-3 text-sm">
                                                 <div><p className="text-xs text-slate-400">Diện tích</p><p
                                                     className="mt-1 font-semibold text-slate-800">{formatArea(premise.area)}</p><p className="mt-1 text-xs font-semibold text-blue-700">Từ {Number(premise.basePrice).toLocaleString("vi-VN")} ₫/tháng</p>
                                                 </div>
@@ -702,9 +703,9 @@ export function PublicHome({
                                                     className="mt-1 font-semibold text-slate-800">Tầng {premise.floor} ·
                                                     Vị trí {premise.position}</p></div>
                                             </div>
-                                            <p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">{premise.description}</p>
+                                            <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-slate-600">{premise.description}</p>
                                             <span
-                                                className={`mt-auto flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition duration-200 ${
+                                                className={`mt-auto flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition duration-200 ${
                                                     canRequestConsultation ? "bg-linear-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 group-hover:shadow-md group-hover:shadow-blue-600/25" : "bg-white text-slate-700 ring-1 ring-slate-200 group-hover:bg-slate-50"
                                                 }`}>
                                                 {canRequestConsultation ? "Xem chi tiết và liên hệ" : "Xem chi tiết mặt bằng"}

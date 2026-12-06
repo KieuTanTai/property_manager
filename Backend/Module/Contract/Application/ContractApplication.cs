@@ -78,13 +78,30 @@ namespace Contract.Application
             CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Updating contract.");
+            var current = await _contractRepository.GetByIdAsync(contract.ContractId, cancellationToken);
+            if (current is null)
+            {
+                throw new ArgumentException("Contract was not found.", nameof(contract.ContractId));
+            }
+
+            var currentAssociations = await _contractRegulationRepository.GetByContractIdAsync(
+                contract.ContractId, cancellationToken);
+            var currentRegulationIds = currentAssociations
+                .Select(association => association.RegulationId)
+                .ToHashSet();
+            ValidateContractUpdate(current, contract, regulationIds, currentRegulationIds);
+
+            var isEndedStatus = contract.ContractStatus is
+                EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated;
+            var shouldUpdateRegulations = !isEndedStatus && regulationIds is not null
+                                          && !currentRegulationIds.SetEquals(regulationIds);
+
             await _contractRepository.UpdateAsync(contract, cancellationToken);
 
-            // Null means leave associations unchanged; an empty collection removes all regulations.
             IReadOnlyList<RegulationModel>? regulations = null;
-            if (regulationIds is not null)
+            if (shouldUpdateRegulations)
             {
-                regulations = await ResolveRegulationsAsync(regulationIds, false, cancellationToken);
+                regulations = await ResolveRegulationsAsync(regulationIds!, false, cancellationToken);
                 await _contractRegulationRepository.DeleteByContractIdAsync(contract.ContractId, cancellationToken);
                 if (regulations.Count > 0)
                 {
@@ -107,10 +124,8 @@ namespace Contract.Application
             if (premiseStatus is not null)
                 await _premiseSyncClient.SetPremisesStatusAsync(contract.ContractId, premiseStatus, cancellationToken);
 
-            if (regulations is not null)
-            {
-                contract.SetContractRegulations(regulations);
-            }
+            contract.SetContractRegulations(regulations ?? await ResolveRegulationsAsync(
+                currentRegulationIds, false, cancellationToken));
             _logger.LogLayerInformation(_logPool, Module, Layer, "Contract updated.");
             return contract;
         }
@@ -192,6 +207,80 @@ namespace Contract.Application
         #endregion
 
         #region PRIVATE
+
+        private static void ValidateContractUpdate(
+            ContractModel current,
+            ContractModel requested,
+            IReadOnlyCollection<Guid>? requestedRegulationIds,
+            HashSet<Guid> currentRegulationIds)
+        {
+            if (requested.ContractAccountId == Guid.Empty
+                || requested.ContractAccountId != current.ContractAccountId)
+            {
+                throw new ArgumentException("Contract account id is required and cannot be changed.");
+            }
+            if (requested.ContractDeposit <= 0 || requested.ContractRentalPrice <= 0)
+            {
+                throw new ArgumentException("Contract deposit and rental price must be greater than zero.");
+            }
+            if (current.ContractStatus is EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated)
+            {
+                throw new ArgumentException("Canceled, expired, or terminated contracts cannot be modified.");
+            }
+
+            var isEndedStatus = requested.ContractStatus is
+                EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated;
+            if (isEndedStatus)
+            {
+                if (requested.ContractDeposit != current.ContractDeposit
+                    || requested.ContractRentalPrice != current.ContractRentalPrice
+                    || requested.ContractPremiseReturnDate != current.ContractPremiseReturnDate)
+                {
+                    throw new ArgumentException("Contract details cannot change when setting an ended status.");
+                }
+                if (requestedRegulationIds is not null
+                    && !currentRegulationIds.SetEquals(requestedRegulationIds))
+                {
+                    throw new ArgumentException("Contract regulations cannot change when setting an ended status.");
+                }
+            }
+            else if (requested.ContractPremiseReturnDate <= DateTime.UtcNow)
+            {
+                throw new ArgumentException("Contract premise return date must be in the future.");
+            }
+
+            var transitionAllowed = current.ContractStatus switch
+            {
+                EContractStatus.PendingApproval => requested.ContractStatus is
+                    EContractStatus.PendingApproval or EContractStatus.PendingSignature or EContractStatus.Canceled,
+                EContractStatus.PendingSignature => requested.ContractStatus is
+                    EContractStatus.PendingSignature or EContractStatus.Signed or EContractStatus.Canceled,
+                EContractStatus.Signed => requested.ContractStatus is EContractStatus.Signed or EContractStatus.Terminated
+                    || requested.ContractStatus == EContractStatus.Expired
+                    && DateTime.UtcNow.Date >= current.ContractPremiseReturnDate.Date,
+                _ => false
+            };
+            if (!transitionAllowed)
+            {
+                throw new ArgumentException(
+                    $"Contract cannot transition from '{current.ContractStatus}' to '{requested.ContractStatus}'.");
+            }
+
+            if (requested.ContractStatus != EContractStatus.Terminated
+                || (requested.ContractTerminationDate.HasValue
+                    && requested.ContractTerminationDate.Value <= DateTime.UtcNow))
+            {
+                if (requested.ContractStatus == EContractStatus.Expired
+                    && DateTime.UtcNow.Date <= current.ContractPremiseReturnDate.Date)
+                {
+                    throw new ArgumentException("A contract can only expire after its confirmed premise return date.");
+                }
+            }
+            else
+            {
+                throw new ArgumentException("A termination date at or before the current time is required.");
+            }
+        }
 
         private async Task<IReadOnlyList<RegulationModel>> ResolveRegulationsAsync(
             IReadOnlyCollection<Guid>? regulationIds, bool useAllWhenEmpty, CancellationToken cancellationToken)

@@ -28,7 +28,7 @@ function StatusBadge({status}: { status: PremiseStatus }) {
     }
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${map[status].cls}`}
+            className={`inline-flex w-full min-w-[120px] max-w-[140px] items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${map[status].cls}`}
         >
       {map[status].label}
     </span>

@@ -735,7 +735,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 headerClassName: "px-4 py-3 text-center font-medium",
                                 cellClassName: "px-4 py-3 text-center",
                                 render: (invoice) => <span
-                                    className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600">{details.filter((detail) => detail.invoiceDetailInvoiceId === invoice.invoiceId).length}</span>
+                                    className="rounded  px-2 py-1 text-xs font-semibold text-blue-500">{details.filter((detail) => detail.invoiceDetailInvoiceId === invoice.invoiceId).length}</span>
                             },
                             {
                                 key: "status",
@@ -1121,7 +1121,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     <p className="text-xs text-gray-400 mb-1">Ngày đến hạn</p>
                                     <p className="text-sm">{formatDate(selected.invoiceDueDate)}</p>
                                 </div>
-                                <div className="bg-blue-50 rounded-lg p-3">
+                                <div className="bg-gray-50 rounded-lg p-3">
                                     <p className="text-xs text-blue-400 mb-1">Tổng hóa đơn</p>
                                     <p className="text-sm font-mono font-bold text-blue-700">
                                         {selected.invoiceTotalAmount === null

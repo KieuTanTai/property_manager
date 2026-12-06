@@ -53,7 +53,7 @@ const NAV: {
         id: "regulations",
         label: "Quy định",
         icon: "gavel",
-        canView: (permissions, roles) => hasAnyPermissionForRole(permissions, roles, PERMISSIONS.contractRegulationRead, PERMISSIONS.contractRegulationReadOwn)
+        canView: (_permissions, roles) => roles.length > 0
     },
     {
         id: "violations",
@@ -71,7 +71,8 @@ const NAV: {
         id: "notifications",
         label: "Thông báo",
         icon: "notifications",
-        canView: (permissions, roles) => hasPermission(permissions, PERMISSIONS.notificationReadOwn, roles)
+        canView: (permissions, roles, management) =>
+            hasPermission(permissions, PERMISSIONS.notificationReadOwn, roles) || management
     },
     {
         id: "premises",
@@ -92,6 +93,14 @@ const getInitialModule = (): Module =>
         ? "invoices"
         : "dashboard"
 
+type WorkspaceTheme = "light" | "dim" | "dark"
+const WORKSPACE_THEME_KEY = "managerspace.workspace-theme"
+const workspaceThemes: {id: WorkspaceTheme; label: string; icon: string}[] = [
+    {id: "light", label: "Sáng", icon: "light_mode"},
+    {id: "dim", label: "Dịu", icon: "contrast"},
+    {id: "dark", label: "Tối", icon: "dark_mode"},
+]
+
 export function ManagerWorkspace({
                                      accountId,
                                      email,
@@ -103,6 +112,10 @@ export function ManagerWorkspace({
                                      onHome
                                  }: Props) {
     const [active, setActive] = useState<Module>(getInitialModule)
+    const [workspaceTheme, setWorkspaceTheme] = useState<WorkspaceTheme>(() => {
+        const saved = localStorage.getItem(WORKSPACE_THEME_KEY)
+        return saved === "dim" || saved === "dark" ? saved : "light"
+    })
     const [isAccountDetailsOpen, setIsAccountDetailsOpen] = useState(false)
     const [profile, setProfile] = useState<UserProfileModel | null>(null)
     const [roles, setRoles] = useState<RoleModel[]>([])
@@ -130,13 +143,35 @@ export function ManagerWorkspace({
     const isManagementRole = hasRole(roleCodes, "ADMIN", "MANAGER")
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
+    const hasRegulationPermissions = hasAnyPermissionForRole(
+        permissionCodes,
+        [],
+        PERMISSIONS.contractRegulationCreate,
+        PERMISSIONS.contractRegulationUpdate,
+        PERMISSIONS.contractRegulationRevoke
+    )
+    const canManageRegulations = hasRole(roleCodes, "CUSTOMER", "MANAGER", "ADMIN")
+    const canCreateRegulations = hasRegulationPermissions
+        ? hasPermission(permissionCodes, PERMISSIONS.contractRegulationCreate)
+        : canManageRegulations
+    const canUpdateRegulations = hasRegulationPermissions
+        ? hasPermission(permissionCodes, PERMISSIONS.contractRegulationUpdate)
+        : canManageRegulations
+    const canRevokeRegulations = hasRegulationPermissions
+        ? hasPermission(permissionCodes, PERMISSIONS.contractRegulationRevoke)
+        : canManageRegulations
     const nav = NAV.filter((item) => item.canView(permissionCodes, roleCodes, isManagementRole))
     const currentActive = nav.some((item) => item.id === active) ? active : nav[0]?.id
     const canReadAllTickets = can(PERMISSIONS.ticketReadList)
     const canReadOwnTickets = can(PERMISSIONS.ticketReadOwn)
+    const hasExplicitNotificationReadOwn = hasPermission(permissionCodes, PERMISSIONS.notificationReadOwn)
     const canViewOwnContracts = can(PERMISSIONS.contractReadOwn)
     const canViewOwnViolations = can(PERMISSIONS.contractViolationReadOwn)
     const accountInitial = email.charAt(0).toUpperCase()
+
+    useEffect(() => {
+        localStorage.setItem(WORKSPACE_THEME_KEY, workspaceTheme)
+    }, [workspaceTheme])
 
     useEffect(() => {
         const url = new URL(window.location.href)
@@ -300,13 +335,13 @@ export function ManagerWorkspace({
         permissionCodes.some((code) => code.toUpperCase() === permission.permissionCode.toUpperCase()))
 
     return (
-        <div className="flex h-dvh overflow-hidden" style={{fontFamily: "Open Sans, sans-serif"}}>
-            <aside className="sticky top-0 flex h-dvh w-56 shrink-0 flex-col" style={{background: "#0f1629"}}>
+        <div className="manager-workspace flex h-dvh overflow-hidden" data-theme={workspaceTheme} style={{fontFamily: "Open Sans, sans-serif"}}>
+            <aside className="manager-sidebar sticky top-0 flex h-dvh w-64 shrink-0 flex-col">
                 <div className="border-b px-5 py-5" style={{borderColor: "rgba(255,255,255,0.06)"}}>
                     <div className="flex items-center gap-2.5">
                         <div
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500 text-xs font-bold text-white"
-                            style={{fontFamily: "Open Sans, sans-serif"}}>M
+                            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 to-sky-400 text-white shadow-lg shadow-teal-900/20"
+                            style={{fontFamily: "Open Sans, sans-serif"}}><span className="material-symbols-outlined" aria-hidden="true">apartment</span>
                         </div>
                         <div>
                             <div className="text-sm font-semibold leading-tight text-white"
@@ -323,7 +358,7 @@ export function ManagerWorkspace({
                             <button
                                 key={item.id}
                                 onClick={() => setActive(item.id)}
-                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all ${currentActive === item.id ? "bg-blue-600 text-white" : "hover:bg-white/5"}`}
+                                className={`manager-nav-item flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all ${currentActive === item.id ? "is-active" : ""}`}
                                 style={{color: currentActive === item.id ? "#fff" : "rgba(255,255,255,0.55)"}}
                             >
                                 <span className="material-symbols-outlined w-4 text-center text-[18px] leading-none"
@@ -357,13 +392,23 @@ export function ManagerWorkspace({
                 </div>
             </aside>
 
-            <main className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                <header
-                    className="flex shrink-0 items-center justify-between border-b border-gray-100 bg-white px-8 py-3">
-                    <div className="text-xs text-gray-400">{nav.find((item) => item.id === currentActive)?.label}</div>
-                    <div className="flex items-center gap-4">
+            <main className="manager-main flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <header className="manager-topbar flex shrink-0 items-center justify-between px-6 py-3 lg:px-9">
+                    <div className="flex items-center gap-3 text-sm font-semibold">
+                        <span className="material-symbols-outlined text-teal-600" aria-hidden="true">{nav.find((item) => item.id === currentActive)?.icon}</span>
+                        {nav.find((item) => item.id === currentActive)?.label}
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="manager-theme-switch flex items-center rounded-xl p-1" role="group" aria-label="Chế độ hiển thị">
+                            {workspaceThemes.map((theme) => <button key={theme.id} type="button"
+                                aria-label={`Chế độ ${theme.label.toLowerCase()}`} aria-pressed={workspaceTheme === theme.id}
+                                title={theme.label} onClick={() => setWorkspaceTheme(theme.id)}
+                                className={`manager-theme-option flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${workspaceTheme === theme.id ? "is-active" : ""}`}>
+                                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">{theme.icon}</span><span className="hidden sm:inline">{theme.label}</span>
+                            </button>)}
+                        </div>
                         <button type="button" onClick={onHome}
-                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Về
+                                className="manager-home-button rounded-xl px-3.5 py-2 text-xs font-semibold">Về
                             trang chủ
                         </button>
                         <div className="text-xs text-gray-400"
@@ -371,7 +416,7 @@ export function ManagerWorkspace({
                         <div className="h-2 w-2 rounded-full bg-emerald-400" title="Hệ thống hoạt động bình thường"/>
                     </div>
                 </header>
-                <div className="min-h-0 flex-1 overflow-y-auto p-8">
+                <div className="manager-content min-h-0 flex-1 overflow-y-auto p-5 lg:p-8">
                     {currentActive === "dashboard" && <Dashboard/>}
                     {currentActive === "statistics" && <StatisticsModule/>}
                     {currentActive === "premises" &&
@@ -385,7 +430,9 @@ export function ManagerWorkspace({
                         <InvoicesModule roleCodes={roleCodes} permissionCodes={permissionCodes} accountId={accountId}
                                         ownOnly={can(PERMISSIONS.invoiceReadOwn) && !can(PERMISSIONS.invoiceReadList)}/>}
                     {currentActive === "regulations" && <RegulationsModule
-                        readOnly={!canAny(PERMISSIONS.contractRegulationCreate, PERMISSIONS.contractRegulationUpdate, PERMISSIONS.contractRegulationRevoke)}/>}
+                        canCreate={canCreateRegulations}
+                        canUpdate={canUpdateRegulations}
+                        canRevoke={canRevokeRegulations}/>}
                     {currentActive === "violations" &&
                         <ViolationsModule accountId={accountId} readOnly={!can("CONTRACT_VIOLATION_UPDATE")}
                                           ownOnly={canViewOwnViolations && !can(PERMISSIONS.contractViolationRead)}/>}
@@ -394,7 +441,8 @@ export function ManagerWorkspace({
                                                                    canCreateViolation={can(PERMISSIONS.ticketViolationCreate)}
                                                                    canReadOwn={canReadOwnTickets}/>}
                     {currentActive === "notifications" &&
-                        <TicketsModule accountId={accountId} customerMode ownOnly={!isManagementRole}
+                        <TicketsModule key={`notifications-${accountId}`} accountId={accountId} customerMode ownOnly={!isManagementRole}
+                                       notificationsAll={isManagementRole && !hasExplicitNotificationReadOwn}
                                        roleCodes={roleCodes}
                                        canReadOwn={canReadOwnTickets}/>}
                     {currentActive === "accounts" &&

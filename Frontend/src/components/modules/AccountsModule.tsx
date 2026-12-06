@@ -109,6 +109,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     const [permissionIds, setPermissionIds] = useState<string[]>([])
     const [roleEditForm, setRoleEditForm] = useState({name: "", description: "", isActive: true})
     const [isEditingRolePermissions, setIsEditingRolePermissions] = useState(false)
+    const [isRoleReadOnly, setIsRoleReadOnly] = useState(false)
     const [showCreate, setShowCreate] = useState(false)
     const [createForm, setCreateForm] = useState({email: "", password: "", roleId: ""})
     const [loading, setLoading] = useState(true)
@@ -271,9 +272,10 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
         if (succeeded) setIsEditingRolePermissions(false)
     }
 
-    const editRolePermissions = (role: RoleModel) => {
+    const openRoleDetails = (role: RoleModel, readOnly: boolean) => {
         setSelectedRoleId(role.roleId)
         setPermissionIds(role.permissions.map((permission) => permission.permissionId))
+        setIsRoleReadOnly(readOnly)
         setRoleEditForm({
             name: role.roleName,
             description: role.roleDescription ?? "",
@@ -470,6 +472,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                             rows={visibleAccounts}
                             getRowKey={(account) => account.accountId}
                             loading={loading}
+                            searchable={false}
                             emptyMessage="Không có tài khoản phù hợp."
                             tableClassName="w-full min-w-190 text-left text-sm"
                             paginationResetKey={`${status}:${search}:${roleFilter}`}
@@ -509,7 +512,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                                     headerClassName: "px-5 py-3 text-left font-semibold",
                                     cellClassName: "px-5 py-3.5",
                                     render: (account) => <span
-                                        className={`rounded-md px-2 py-1 text-xs font-semibold ${account.accountIsActive ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{account.accountIsActive ? "Hoạt động" : "Vô hiệu hóa"}</span>
+                                        className={`inline-flex w-full min-w-[120px] max-w-[140px] justify-center rounded-md px-2 py-1 text-center text-xs font-semibold ${account.accountIsActive ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{account.accountIsActive ? "Hoạt động" : "Vô hiệu hóa"}</span>
                                 },
                             ]}
                         />
@@ -519,7 +522,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 }
 
                 {subTab === "roles" && <BaseTable
-                    rows={roles}
+                    rows={[...roles].sort((left, right) => left.roleCode.localeCompare(right.roleCode, "en", {sensitivity: "base"}))}
                     getRowKey={(role) => role.roleId}
                     loading={loading}
                     emptyMessage="Chưa có vai trò."
@@ -529,14 +532,16 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                         {key: "description", header: "Mô tả", render: (role) => role.roleDescription || "—"},
                         {key: "permissions", header: "Số quyền", render: (role) => role.permissions.length},
                         {key: "status", header: "Trạng thái", render: (role) => role.roleIsActive ? "Hoạt động" : "Ngừng hoạt động"},
-                        {key: "actions", header: "Thao tác", render: (role) => canEditRoleDefinitions && role.roleCode.toLowerCase() !== "admin"
-                            ? <button type="button" className={`${buttonCls} border border-blue-200 text-blue-700 hover:bg-blue-50`} onClick={() => editRolePermissions(role)}>Chỉnh sửa</button>
-                            : <span className="text-slate-400">Chỉ xem</span>},
+                        {key: "actions", header: "Thao tác", render: (role) => {
+                            const canEditRole = canEditRoleDefinitions && role.roleCode.toLowerCase() !== "admin"
+                            return <button type="button" className={`manager-role-action ${buttonCls} inline-flex min-w-32 items-center justify-center gap-2 rounded-xl border font-semibold shadow-sm transition ${canEditRole ? "is-edit" : "is-view"}`}
+                                           onClick={() => openRoleDetails(role, !canEditRole)}><span className="material-symbols-outlined text-base" aria-hidden="true">{canEditRole ? "edit" : "visibility"}</span>{canEditRole ? "Chỉnh sửa" : "Xem chi tiết"}</button>
+                        }},
                     ]}
                 />}
 
                 {subTab === "permissions" && <BaseTable
-                    rows={permissions}
+                    rows={[...permissions].sort((left, right) => left.permissionCode.localeCompare(right.permissionCode, "en", {sensitivity: "base"}))}
                     getRowKey={(permission) => permission.permissionId}
                     loading={loading}
                     emptyMessage="Chưa có quyền."
@@ -550,14 +555,14 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 />}
             </main>
 
-            {isEditingRolePermissions && selectedRole && <Modal title={`Chỉnh sửa vai trò · ${selectedRole.roleName}`} onClose={() => setIsEditingRolePermissions(false)} wide>
+            {isEditingRolePermissions && selectedRole && <Modal title={`${isRoleReadOnly ? "Chi tiết" : "Chỉnh sửa"} vai trò · ${selectedRole.roleName}`} onClose={() => setIsEditingRolePermissions(false)} wide panelClassName="manager-role-modal">
                 <div className="mb-5 grid gap-x-4 sm:grid-cols-2">
                     <FormField label="Tên vai trò">
-                        <input className={inputCls} maxLength={150} required value={roleEditForm.name}
+                        <input className={inputCls} maxLength={150} required disabled={isRoleReadOnly} value={roleEditForm.name}
                                onChange={(event) => setRoleEditForm((current) => ({...current, name: event.target.value}))}/>
                     </FormField>
                     <FormField label="Trạng thái">
-                        <select className={selectCls} value={roleEditForm.isActive ? "active" : "inactive"}
+                        <select className={selectCls} disabled={isRoleReadOnly} value={roleEditForm.isActive ? "active" : "inactive"}
                                 onChange={(event) => setRoleEditForm((current) => ({...current, isActive: event.target.value === "active"}))}>
                             <option value="active">Hoạt động</option>
                             <option value="inactive">Ngừng hoạt động</option>
@@ -565,7 +570,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                     </FormField>
                     <div className="sm:col-span-2">
                         <FormField label="Mô tả">
-                            <textarea className={inputCls} rows={3} maxLength={300} value={roleEditForm.description}
+                            <textarea className={inputCls} rows={3} maxLength={300} disabled={isRoleReadOnly} value={roleEditForm.description}
                                       onChange={(event) => setRoleEditForm((current) => ({...current, description: event.target.value}))}/>
                         </FormField>
                     </div>
@@ -575,13 +580,13 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                         <p className="text-sm text-slate-700">{permissionIds.length} quyền được chọn · {newRolePermissionIds.length} thêm · {removedRolePermissionIds.length} xóa</p>
                         <p className="mt-1 text-xs text-slate-500">Xanh lá: quyền đang có · xanh dương: quyền mới · đỏ: quyền sẽ xóa.</p>
                     </div>
-                    <button type="button" className="text-sm font-medium text-blue-700" disabled={saving || permissions.length === 0}
+                    {!isRoleReadOnly && <button type="button" className="text-sm font-medium text-blue-700" disabled={saving || permissions.length === 0}
                             onClick={() => setPermissionIds(permissionIds.length === permissions.length ? [] : permissions.map((permission) => permission.permissionId))}>
                         {permissionIds.length === permissions.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-                    </button>
+                    </button>}
                 </div>
                 <div className="max-h-[60vh] space-y-1 overflow-y-auto rounded-lg border border-slate-100 p-2">
-                    {permissions.map((permission) => {
+                    {[...permissions].sort((left, right) => left.permissionCode.localeCompare(right.permissionCode, "en", {sensitivity: "base"})).map((permission) => {
                         const isAlreadyAssigned = existingRolePermissionIds.has(permission.permissionId)
                         const isChecked = permissionIds.includes(permission.permissionId)
                         const rowClass = isAlreadyAssigned && isChecked
@@ -591,8 +596,8 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                                 : isChecked
                                     ? "border-blue-200 bg-blue-50"
                                     : "border-transparent hover:bg-slate-50"
-                        return <label key={permission.permissionId} className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 ${rowClass}`}>
-                            <input type="checkbox" className={`mt-0.5 ${isAlreadyAssigned && isChecked ? "accent-emerald-600" : isAlreadyAssigned ? "accent-red-600" : "accent-blue-600"}`} disabled={saving}
+                        return <label key={permission.permissionId} className={`flex ${isRoleReadOnly ? "cursor-default" : "cursor-pointer"} items-start gap-2 rounded-md border p-2 ${rowClass}`}>
+                            <input type="checkbox" className={`mt-0.5 ${isAlreadyAssigned && isChecked ? "accent-emerald-600" : isAlreadyAssigned ? "accent-red-600" : "accent-blue-600"}`} disabled={saving || isRoleReadOnly}
                                    checked={isChecked}
                                    onChange={(event) => setPermissionIds((ids) => event.target.checked ? [...ids, permission.permissionId] : ids.filter((id) => id !== permission.permissionId))}/>
                             <span className="min-w-0"><span className="block text-sm font-medium text-slate-800">{permission.permissionName}</span><span className="text-xs text-slate-500">{permission.permissionCode}</span></span>
@@ -604,7 +609,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
                     <button type="button" className={`${buttonCls} border border-slate-200`} disabled={saving} onClick={() => setIsEditingRolePermissions(false)}>Hủy</button>
-                    <button type="button" className={`${buttonCls} bg-blue-600 text-white`} disabled={saving || !roleEditForm.name.trim() || !hasRoleChanges} onClick={() => void saveRolePermissions()}>{saving ? "Đang lưu…" : "Lưu vai trò"}</button>
+                    {!isRoleReadOnly && <button type="button" className={`${buttonCls} bg-blue-600 text-white`} disabled={saving || !roleEditForm.name.trim() || !hasRoleChanges} onClick={() => void saveRolePermissions()}>{saving ? "Đang lưu…" : "Lưu vai trò"}</button>}
                 </div>
             </Modal>}
 

@@ -59,6 +59,7 @@ export function TicketsModule({
                                   ownOnly = false,
                                   canReadOwn = false,
                                   canCreateViolation = false,
+                                  notificationsAll = false,
                                   roleCodes = []
                               }: TicketsModuleProps) {
     const canCreateTicket = !customerMode && roleCodes.length > 0
@@ -246,7 +247,10 @@ export function TicketsModule({
         let isCurrent = true
         setLoadingNotifications(true)
         setNotificationLoadError(null)
-        void ticketApi.notificationsByRecipient(accountId).then((items) => {
+        const loadNotifications = notificationsAll
+            ? ticketApi.notifications()
+            : ticketApi.notificationsByRecipient(accountId)
+        void loadNotifications.then((items) => {
             if (isCurrent) {
                 setNotifications([...items].sort((left, right) =>
                     Date.parse(right.notificationCreatedAt) - Date.parse(left.notificationCreatedAt)))
@@ -261,7 +265,7 @@ export function TicketsModule({
         return () => {
             isCurrent = false
         }
-    }, [accountId, customerMode, notificationReload])
+    }, [accountId, customerMode, notificationReload, notificationsAll])
 
     useEffect(() => {
         if (modal !== "notification") return

@@ -1,5 +1,6 @@
 import type {SubmitEvent} from "react"
-import {useCallback, useEffect, useRef, useState} from "react"
+import {useCallback, useEffect, useMemo, useRef, useState} from "react"
+import debounce from "lodash.debounce"
 import {APP_SETTINGS} from "@/config/appSettings"
 import type {PremiseStatus} from "@/types/premise"
 import type {ContractStatus, InvoiceStatus, TicketType} from "@/types/modules.ts"
@@ -111,7 +112,7 @@ export function PremiseStatusBadge({status}: PremiseStatusBadgeProps) {
     const {label, cls} = map[status]
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}
+            className={`inline-flex w-full min-w-30 max-w-35 items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${cls}`}
         >
       {label}
     </span>
@@ -134,7 +135,7 @@ export function ContractStatusBadge({status}: ContractStatusBadgeProps) {
         },
         Canceled: {
             label: "Đã hủy",
-            cls: "bg-gray-100 text-gray-500 border border-gray-200",
+            cls: "contract-status-canceled bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200",
         },
         Expired: {
             label: "Hết hạn",
@@ -148,7 +149,7 @@ export function ContractStatusBadge({status}: ContractStatusBadgeProps) {
     const {label, cls} = map[status]
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}
+            className={`inline-flex w-full min-w-30 max-w-35 items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${cls}`}
         >
       {label}
     </span>
@@ -173,7 +174,7 @@ export function InvoiceStatusBadge({status}: InvoiceStatusBadgeProps) {
     const {label, cls} = map[status]
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}
+            className={`inline-flex w-full min-w-30 max-w-35 items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${cls}`}
         >
       {label}
     </span>
@@ -224,20 +225,31 @@ export function BaseTable<T>({
                                  rowClassName,
                                  onRowClick,
                                  rowTitle,
+                                 searchable = true,
+                                 searchPlaceholder = "Tìm trong danh sách...",
                              }: BaseTableProps<T>) {
     const [requestedPage, setRequestedPage] = useState(1)
     const [isEditingPage, setIsEditingPage] = useState(false)
     const [pageInput, setPageInput] = useState("1")
-    const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+    const [search, setSearch] = useState("")
+    const [debouncedSearch, setDebouncedSearch] = useState("")
+    const updateDebouncedSearch = useMemo(() => debounce(setDebouncedSearch, APP_SETTINGS.debounceDelayMs), [])
+    useEffect(() => () => updateDebouncedSearch.cancel(), [updateDebouncedSearch])
+    const filteredRows = useMemo(() => {
+        const query = debouncedSearch.trim().toLocaleLowerCase("vi")
+        if (!query) return rows
+        return rows.filter((row) => JSON.stringify(row).toLocaleLowerCase("vi").includes(query))
+    }, [debouncedSearch, rows])
+    const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize))
     const page = Math.min(requestedPage, pageCount)
-    const pageRows = rows.slice((page - 1) * pageSize, page * pageSize)
-    const canPaginate = rows.length > pageSize
-    const emptyRowCount = Math.max(0, pageSize - pageRows.length - (loading || rows.length === 0 ? 1 : 0))
+    const pageRows = filteredRows.slice((page - 1) * pageSize, page * pageSize)
+    const canPaginate = filteredRows.length > pageSize
+    const emptyRowCount = Math.max(0, pageSize - pageRows.length - (loading || filteredRows.length === 0 ? 1 : 0))
 
     useEffect(() => {
         setRequestedPage(1)
         setIsEditingPage(false)
-    }, [paginationResetKey])
+    }, [paginationResetKey, debouncedSearch])
     useEffect(() => {
         if (requestedPage !== page) setRequestedPage(page)
     }, [page, requestedPage])
@@ -253,21 +265,35 @@ export function BaseTable<T>({
         setIsEditingPage(false)
     }
 
-    return <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white ">
+    return <div className="space-y-3">
+        {searchable && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <label className="relative block w-full max-w-sm">
+                <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-slate-400" aria-hidden="true">search</span>
+                <input type="search" value={search} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+                       onChange={(event) => { setSearch(event.target.value); updateDebouncedSearch(event.target.value) }}
+                       className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"/>
+            </label>
+            <span className="text-xs text-slate-500">{filteredRows.length} kết quả</span>
+        </div>}
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className={tableClassName}>
             <thead className="bg-slate-50 text-xs text-slate-500">
             <tr>
                 {isHaveStt && <th className="w-14 px-4 py-3 text-center font-medium">STT</th>}
-                {columns.map((column) => <th key={column.key}
-                                             className={column.headerClassName ?? "px-4 py-3 text-left font-medium"}>{column.header}</th>)}
+                {columns.map((column) => {
+                    const align = (/text-(right|center|left)/.exec(`${column.cellClassName ?? ""} ${column.headerClassName ?? ""}`)?.[1] ?? "left") as "left" | "center" | "right"
+                    return <th key={column.key}
+                               style={{textAlign: align}}
+                               className={column.headerClassName ?? "px-4 py-3 font-medium"}>{column.header}</th>
+                })}
             </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-            {loading ? <tr className="h-[72px]">
+            {loading ? <tr className="h-18">
                 <td colSpan={columns.length + (isHaveStt ? 1 : 0)}
-                    className="h-[72px] px-4 py-3 text-center text-slate-500">Đang tải...
+                    className="h-18 px-4 py-3 text-center text-slate-500">Đang tải...
                 </td>
-            </tr> : rows.length ? pageRows.map((row, index) =>
+            </tr> : filteredRows.length ? pageRows.map((row, index) =>
                 <tr key={getRowKey(row)} onClick={() => onRowClick?.(row)}
                     onKeyDown={onRowClick ? (event) => {
                         if (event.key === "Enter" || event.key === " ") {
@@ -276,26 +302,30 @@ export function BaseTable<T>({
                         }
                     } : undefined}
                     tabIndex={onRowClick ? 0 : undefined} title={rowTitle}
-                    className={`h-[72px] ${rowClassName?.(row, index) ?? ""} ${onRowClick ? "cursor-pointer" : ""}`}>
+                    className={`h-18 ${rowClassName?.(row, index) ?? ""} ${onRowClick ? "cursor-pointer" : ""}`}>
                     {isHaveStt &&
-                        <td className="h-[72px] px-4 py-3 text-center tabular-nums text-slate-400">
+                        <td className="h-18 px-4 py-3 text-center tabular-nums text-slate-400">
                             <div className="max-h-12 overflow-hidden">{sttStart + (page - 1) * pageSize + index}</div>
                         </td>}
-                    {columns.map((column) => <td key={column.key}
-                                                 className={`h-[72px] ${column.cellClassName ?? "px-4 py-3"}`}>
-                        <div className="max-h-12 overflow-hidden">{column.render(row, index)}</div>
-                    </td>)}
-                </tr>) : <tr className="h-[72px]">
+                    {columns.map((column) => {
+                        const isLongField = /id|email|code/i.test(String(column.key))
+                        const align = (/text-(right|center|left)/.exec(`${column.cellClassName ?? ""} ${column.headerClassName ?? ""}`)?.[1] ?? "left") as "left" | "center" | "right"
+                        return <td key={column.key}
+                                   style={{textAlign: align, ...(isLongField ? {width: 180, maxWidth: 180} : {})}}
+                                   className={`h-18 ${column.cellClassName ?? "px-4 py-3"}`}>
+                        <div className={`max-h-12 overflow-hidden ${isLongField ? "max-w-45 truncate" : ""}`}>{column.render(row, index)}</div>
+                    </td>})}
+                </tr>) : <tr className="h-18">
                 <td colSpan={columns.length + (isHaveStt ? 1 : 0)}
-                    className="h-[72px] px-4 py-3 text-center text-slate-500">{emptyMessage}</td>
+                    className="h-18 px-4 py-3 text-center text-slate-500">{emptyMessage}</td>
             </tr>}
-            {!loading && rows.length === 0 && Array.from({length: Math.max(0, pageSize - 1)}, (_, index) =>
-                <tr key={`empty-${index}`} aria-hidden="true" className="h-[72px]">
-                    <td colSpan={columns.length + (isHaveStt ? 1 : 0)} className="h-[72px]"/>
+            {!loading && filteredRows.length === 0 && Array.from({length: Math.max(0, pageSize - 1)}, (_, index) =>
+                <tr key={`empty-${index}`} aria-hidden="true" className="h-18">
+                    <td colSpan={columns.length + (isHaveStt ? 1 : 0)} className="h-18"/>
                 </tr>)}
-            {(loading || rows.length > 0) && Array.from({length: emptyRowCount}, (_, index) =>
-                <tr key={`placeholder-${index}`} aria-hidden="true" className="h-[72px]">
-                    <td colSpan={columns.length + (isHaveStt ? 1 : 0)} className="h-[72px]"/>
+            {(loading || filteredRows.length > 0) && Array.from({length: emptyRowCount}, (_, index) =>
+                <tr key={`placeholder-${index}`} aria-hidden="true" className="h-18">
+                    <td colSpan={columns.length + (isHaveStt ? 1 : 0)} className="h-18"/>
                 </tr>)}
             </tbody>
         </table>
@@ -352,6 +382,7 @@ export function BaseTable<T>({
                 </nav>
             </>}
         </footer>
+        </div>
     </div>
 }
 

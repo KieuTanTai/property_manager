@@ -13,7 +13,7 @@ const EMPTY_FORM: RegulationForm = {
     active: true,
 }
 
-export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
+export function RegulationsModule({canCreate = false, canUpdate = false, canRevoke = false}: RegulationsModuleProps) {
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
@@ -41,13 +41,14 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
     }, [])
 
     const openAdd = () => {
+        if (!canCreate) return
         setSelected(null)
         setForm(EMPTY_FORM)
         setModal("add")
     }
 
     const startEditing = () => {
-        if (!selected) return
+        if (!selected || !canUpdate) return
         setForm({
             name: selected.regulationName,
             description: selected.regulationDescription ?? "",
@@ -76,6 +77,7 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
     const saveRegulation = async () => {
         const name = form.name.trim()
         if (!name) return
+        if (modal === "add" ? !canCreate : !canUpdate) return
 
         const description = form.description.trim() || null
         const fineAmount = form.fineAmount === "" ? null : Number(form.fineAmount)
@@ -106,7 +108,7 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
     }
 
     const deleteRegulation = async () => {
-        if (!selected || !window.confirm(`Ngừng áp dụng quy định “${selected.regulationName}”?`)) return
+        if (!canRevoke || !selected || !window.confirm(`Ngừng áp dụng quy định “${selected.regulationName}”?`)) return
         setSaving(true)
         setError(null)
         try {
@@ -136,7 +138,7 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
                     + " quy định đang áp dụng"
                 }
             >
-                {!readOnly && <button
+                {canCreate && <button
                     onClick={openAdd}
                     className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
                 >
@@ -180,13 +182,15 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
                     {
                         key: "fine",
                         header: "Mức phạt",
-                        headerClassName: "px-4 py-3 text-right font-medium",
-                        cellClassName: "whitespace-nowrap px-4 py-3 text-right font-mono text-xs font-semibold text-gray-700",
+                        headerClassName: "min-w-36 px-6 py-3 text-right font-medium",
+                        cellClassName: "whitespace-nowrap px-6 py-3 pr-8 text-right font-mono text-xs font-semibold text-gray-700",
                         render: (item) => item.regulationFineAmount === null ? "—" : fmt(item.regulationFineAmount)
                     },
                     {
                         key: "active",
                         header: "Trạng thái",
+                        headerClassName: "min-w-44 px-6 py-3 pl-8 text-left font-medium",
+                        cellClassName: "min-w-44 px-6 py-3 pl-8",
                         render: (item) => <span
                             className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold ${item.regulationIsActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
                         <span
@@ -298,7 +302,7 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
                                 </div>
                             </div>
                             <div className="flex justify-end gap-2 pt-1">
-                                {!readOnly && <button
+                                {canRevoke && <button
                                     onClick={deleteRegulation}
                                     disabled={saving || !selected.regulationIsActive}
                                     className="mr-auto px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50"
@@ -311,7 +315,7 @@ export function RegulationsModule({readOnly = false}: RegulationsModuleProps) {
                                 >
                                     Đóng
                                 </button>
-                                {!readOnly && <button
+                                {canUpdate && <button
                                     onClick={startEditing}
                                     className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                                 >
