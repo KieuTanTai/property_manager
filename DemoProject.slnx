@@ -31,7 +31,7 @@
         <File Path="Frontend/.gitattributes" />
         <File Path="Frontend\Dockerfile" />
         <File Path="Frontend\Dockerfile.dockerignore" />
-        <File Path="Frontend\nginx.conf" />
+        <File Path="Frontend\nginx.conf.template" />
     </Folder>
     <Folder Name="/Frontend/mjs/">
         <File Path="Frontend\mjs\create-dev-certificate.mjs" />
