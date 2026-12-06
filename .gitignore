@@ -118,3 +118,4 @@ Frontend/.cache/
 /docs/md/
 /docs/sql/
 /docs/README-backend-aws.md
+/push-ecr.fish
