@@ -35,6 +35,9 @@ app.UseCors("Frontend");
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<NotificationHub>(NotificationHub.Route);
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 app.Run();

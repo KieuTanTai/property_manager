@@ -36,6 +36,9 @@ app.UseForwardedHeaders();
 // would break IPN processing. [RequireHttps] is kept on the client-facing endpoints instead.
 app.UseAuthorization();
 app.MapControllers();
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 app.Run();
