@@ -29,7 +29,8 @@ namespace TicketAndNotification.Infrastructure.Persistence.Configurations
             entity.Property(ticket => ticket.TicketType)
                 .HasColumnName("ticket_type")
                 .HasConversion<string>()
-                .HasDefaultValue(ETicketType.Feedback)
+                .HasDefaultValueSql(nameof(ETicketType.Feedback).ToLowerInvariant())
+                .ValueGeneratedNever()
                 .IsRequired();
 
             entity.Property(ticket => ticket.TicketIsResolved)

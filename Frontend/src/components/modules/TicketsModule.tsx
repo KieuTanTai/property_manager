@@ -37,6 +37,12 @@ const ticketLabel: Record<TicketType, string> = {
     Violation: "Tố cáo",
     Feedback: "Phản hồi"
 }
+const ticketTypeBadgeClass: Record<TicketType, string> = {
+    Review: "bg-sky-50 text-sky-700 ring-sky-200",
+    Complaint: "bg-amber-50 text-amber-800 ring-amber-200",
+    Violation: "bg-rose-50 text-rose-700 ring-rose-200",
+    Feedback: "bg-violet-50 text-violet-700 ring-violet-200",
+}
 const notificationLabel: Record<NotificationType, string> = {Violation: "Vi phạm", Ticket: "Yêu cầu", Other: "Khác"}
 const notificationRoleLabel: Record<NotificationRecipientRole, string> = {
     Admin: "Admin",
@@ -314,12 +320,19 @@ export function TicketsModule({
     const createTicket = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const selectedImages = ticketImages
+        const submittedType = new FormData(event.currentTarget).get("type")
+        if (typeof submittedType !== "string" || !ticketTypes.includes(submittedType as TicketType)) {
+            setError("Vui lòng chọn loại yêu cầu hợp lệ.")
+            return
+        }
+        const selectedContent = ticketForm.content
+        const selectedAccountId = ticketForm.accountId
         const done = await run(async () => {
             const imageDataUrls: string[] = await Promise.all(selectedImages.map((file) => compressImageToDataUrl(file, "standard")))
             const created = await ticketApi.createTicket({
-                accountId: ticketForm.accountId,
-                content: ticketForm.content,
-                type: ticketForm.type
+                accountId: selectedAccountId,
+                content: selectedContent,
+                type: submittedType as TicketType
             })
             let ticketMedias = created.ticketMedias ?? []
             if (selectedImages.length > 0) {
@@ -540,7 +553,7 @@ export function TicketsModule({
                 <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
                         <div className="mb-2 flex flex-wrap items-center gap-2"><span
-                            className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">{ticketLabel[ticket.ticketType]}</span><span
+                            className={`rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${ticketTypeBadgeClass[ticket.ticketType]}`}>{ticketLabel[ticket.ticketType]}</span><span
                             className="font-mono text-xs text-slate-400">{ticket.ticketId}</span><span
                             className="text-xs text-slate-500">Người yêu cầu: {accountDisplayName(ticket.ticketAccountId)}</span></div>
                         <p className="whitespace-pre-wrap text-sm text-slate-800">{ticket.ticketContent}</p><p
@@ -549,13 +562,16 @@ export function TicketsModule({
                     </div>
                     {ticket.ticketIsResolved ?
                         <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Đã xử lý</span> :
-                        !ownOnly && <button className={`${button} bg-blue-600 text-white`} disabled={saving}
-                                            onClick={() => void run(async () => {
-                                                const updated = await ticketApi.updateTicket(ticket, true)
-                                                setTickets((current) => current.map((item) => item.ticketId === updated.ticketId
-                                                    ? {...updated, ticketMedias: item.ticketMedias}
-                                                    : item))
-                                            }, "Đã xử lý ticket.")}>Đánh dấu xử lý</button>}</div>
+                        <div className="flex flex-col items-end gap-2">
+                            <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Chưa xử lý</span>
+                            {!ownOnly && <button className={`${button} bg-blue-600 text-white`} disabled={saving}
+                                                 onClick={() => void run(async () => {
+                                                     const updated = await ticketApi.updateTicket(ticket, true)
+                                                     setTickets((current) => current.map((item) => item.ticketId === updated.ticketId
+                                                         ? {...updated, ticketMedias: item.ticketMedias}
+                                                         : item))
+                                                 }, "Đã xử lý ticket.")}>Đánh dấu xử lý</button>}
+                        </div>}</div>
                 {ticket.ticketMedias.length > 0 &&
                     <div className="mt-3 flex flex-wrap gap-2">{ticket.ticketMedias.map((media, index) => <button
                         key={media.ticketMediaId} type="button" onClick={() => setImageToView({
@@ -809,11 +825,12 @@ export function TicketsModule({
                     <input className={inputCls} disabled readOnly value={ticketForm.accountId}
                            placeholder="Đang lấy tài khoản của bạn..."/>
                 </FormField>
-                <FormField label="Loại ticket"><select className={selectCls} value={ticketForm.type}
-                                                       onChange={(event) => setTicketForm({
-                                                           ...ticketForm,
+                <FormField label="Loại ticket"><select className={selectCls} name="type" required
+                                                       value={ticketForm.type}
+                                                       onChange={(event) => setTicketForm((current) => ({
+                                                           ...current,
                                                            type: event.target.value as TicketType
-                                                       })}>{ticketTypes.filter((type) => type !== "Violation" || canCreateViolation).map((type) =>
+                                                       }))}>{ticketTypes.filter((type) => type !== "Violation" || canCreateViolation).map((type) =>
                     <option key={type}
                             value={type}>{ticketLabel[type]}</option>)}</select></FormField>
                 <FormField label="Nội dung"><textarea className={inputCls} required maxLength={255} rows={4}

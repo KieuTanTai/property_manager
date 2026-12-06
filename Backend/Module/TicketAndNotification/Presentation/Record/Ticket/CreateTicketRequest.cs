@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Shared.Enum;
 
 namespace TicketAndNotification.Presentation.Record.Ticket
@@ -9,5 +10,7 @@ namespace TicketAndNotification.Presentation.Record.Ticket
         [Required]
         [MaxLength(255)]
         string Content,
-        ETicketType Type = ETicketType.Feedback);
+        [Required]
+        [property: JsonPropertyName("type")]
+        string? Type);
 }

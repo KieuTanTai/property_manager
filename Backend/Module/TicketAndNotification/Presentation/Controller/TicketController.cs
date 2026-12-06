@@ -34,6 +34,11 @@ namespace TicketAndNotification.Presentation.Controller
             return BadRequest(exception.Message);
         }
 
+        private static bool TryParseTicketType(string? value, out ETicketType type)
+        {
+            return Enum.TryParse(value, true, out type) && Enum.IsDefined(type);
+        }
+
         #region GET
 
         [HttpGet]
@@ -171,9 +176,14 @@ namespace TicketAndNotification.Presentation.Controller
             [FromBody] CreateTicketRequest request,
             CancellationToken cancellationToken = default)
         {
+            if (!TryParseTicketType(request.Type, out var type))
+            {
+                return BadRequest("Ticket type is invalid.");
+            }
+
             try
             {
-                var ticket = new TicketModel(request.AccountId, request.Content, request.Type);
+                var ticket = new TicketModel(request.AccountId, request.Content, type);
                 var result = await _ticketApplication.AddAsync(ticket, cancellationToken);
                 return Ok(result);
             }
@@ -193,10 +203,18 @@ namespace TicketAndNotification.Presentation.Controller
                 return BadRequest("Ticket collection cannot be empty.");
             }
 
+            if (requests.Any(request => !TryParseTicketType(request.Type, out _)))
+            {
+                return BadRequest("Ticket type is invalid.");
+            }
+
             try
             {
                 var tickets = requests.Select(request =>
-                    new TicketModel(request.AccountId, request.Content, request.Type));
+                {
+                    TryParseTicketType(request.Type, out var type);
+                    return new TicketModel(request.AccountId, request.Content, type);
+                });
                 var affectRows = await _ticketApplication.AddRangeAsync(tickets, cancellationToken);
                 return Ok(affectRows);
             }
