@@ -1,6 +1,12 @@
 <Solution>
     <Folder Name="/Backend/">
         <File Path="Backend\compose.yaml" />
+        <File Path="Backend\Dockerfile.contract" />
+        <File Path="Backend\Dockerfile.gateway" />
+        <File Path="Backend\Dockerfile.identity" />
+        <File Path="Backend\Dockerfile.payment" />
+        <File Path="Backend\Dockerfile.premise" />
+        <File Path="Backend\Dockerfile.ticket-and-notification" />
         <File Path="Backend\global.json" />
         <Project Path="Backend/Shared/Shared.csproj" />
     </Folder>
