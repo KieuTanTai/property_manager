@@ -92,7 +92,6 @@ export const contractApi = {
         violationContent: string;
         violationPenaltyAmount: number;
         violationDate: string;
-        violationDueDate: string
     }) {
         return request<ContractViolationModel>("/Violation", {method: "POST", body: JSON.stringify(body)})
     },
@@ -101,7 +100,6 @@ export const contractApi = {
         violationContent: string;
         violationPenaltyAmount: number;
         violationDate: string;
-        violationDueDate: string
     }) {
         return request<ContractViolationModel>(`/Violation/${id}`, {method: "PUT", body: JSON.stringify(body)})
     },
@@ -140,8 +138,6 @@ export const contractApi = {
     createInvoice(body: {
         invoiceId: string
         contractId: string
-        paymentDate: string
-        dueDate: string
         totalAmount: number
         status: MonthlyInvoiceModel["invoiceStatus"]
         details: Array<{
@@ -156,8 +152,6 @@ export const contractApi = {
     },
     updateInvoice(invoiceId: string, body: {
         contractId: string
-        paymentDate: string
-        dueDate: string
         totalAmount: number
         status: MonthlyInvoiceModel["invoiceStatus"]
         details?: Array<{
@@ -192,7 +186,7 @@ export const contractApi = {
     createReceipt(body: {
         invoiceId: string
         createdByAccountId: string
-        paymentMethod: "VnPay" | "Bank" | "Cash"
+        paymentMethod: ReceiptModel["receiptPaymentMethod"]
         amount: number
         paymentDate: string
         transactionReference: string | null
@@ -203,9 +197,7 @@ export const contractApi = {
         return request<ReceiptModel>("/Receipt", {method: "POST", body: JSON.stringify(body)})
     },
     updateReceipt(receiptId: string, invoiceId: string, body: {
-        paymentDate: string
-        amount: number
-        transactionInfo: string | null
+        paymentMethod: ReceiptModel["receiptPaymentMethod"]
     }) {
         return request<ReceiptModel>(
             `/Receipt/${encodeURIComponent(receiptId)}/invoice/${encodeURIComponent(invoiceId)}`,

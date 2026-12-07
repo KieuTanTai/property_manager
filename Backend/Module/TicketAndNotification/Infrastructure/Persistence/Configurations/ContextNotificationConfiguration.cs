@@ -24,7 +24,7 @@ namespace TicketAndNotification.Infrastructure.Persistence.Configurations
             entity.Property(notification => notification.NotificationType)
                 .HasColumnName("notification_type")
                 .HasConversion<string>()
-                .HasDefaultValue(ENotificationType.Other)
+                .HasDefaultValueSql(nameof(ENotificationType.Other).ToLowerInvariant())
                 .ValueGeneratedNever()
                 .IsRequired();
 

@@ -26,11 +26,10 @@ namespace Contract.Infrastructure.Persistence.Configurations
 
             entity.Property(receipt => receipt.ReceiptPaymentMethod)
                 .HasColumnName("receipt_payment_method")
-                .HasConversion(
-                    method => SnakeCaseEnum.ToSnakeCase(method),
-                    method => SnakeCaseEnum.FromSnakeCase<EReceiptPaymentMethod>(method))
+                .HasConversion<string>()
+                .HasDefaultValueSql(nameof(EReceiptPaymentMethod.Cash).ToLowerInvariant())
                 .HasMaxLength(10)
-                .HasDefaultValueSql("'cash'")
+                .ValueGeneratedNever()
                 .IsRequired();
 
             entity.Property(receipt => receipt.ReceiptAmount)

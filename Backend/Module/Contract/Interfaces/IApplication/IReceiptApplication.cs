@@ -35,7 +35,7 @@ namespace Contract.Interfaces.IApplication
         Task<ReceiptModel> AddReceiptAsync(ReceiptModel receipt,
             CancellationToken cancellationToken = default);
 
-        Task<ReceiptModel> UpdateReceiptAsync(Guid receiptId, Guid invoiceId, DateTime paymentDate, decimal amount, string? transactionInfo,
+        Task<ReceiptModel> UpdateReceiptAsync(Guid receiptId, Guid invoiceId, EReceiptPaymentMethod paymentMethod,
             CancellationToken cancellationToken = default);
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 using Shared.DIContainer;
 using Shared.Interfaces;
 using Shared.Logging;
@@ -54,7 +55,8 @@ namespace TicketAndNotification.Infrastructure.DIContainer
 
             #region SIGNALR
 
-            services.AddSignalR();
+            services.AddSignalR().AddJsonProtocol(options =>
+                options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             services.AddScoped<INotificationRealtimePublisher, SignalRNotificationPublisher>();
 
             #endregion

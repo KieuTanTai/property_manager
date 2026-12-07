@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Shared.Enum;
 
 namespace Contract.Presentation.Record.Receipt
@@ -15,7 +16,5 @@ namespace Contract.Presentation.Record.Receipt
         [MaxLength(100)] string? BankName = null);
 
     public sealed record RecordReceiptUpdateRequest(
-        [Required] DateTime PaymentDate,
-        [Range(typeof(decimal), "0.01", "79228162514264337593543950335")] decimal Amount,
-        [MaxLength(250)] string? TransactionInfo = null);
+        [property: JsonRequired] EReceiptPaymentMethod PaymentMethod);
 }

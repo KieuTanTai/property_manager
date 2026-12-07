@@ -244,12 +244,12 @@ namespace Contract.Infrastructure.Repository.ReceiptRepository
                 "Receipt staged for update.");
         }
 
-        public async Task<ReceiptModel> UpdatePaymentDetailsAsync(Guid receiptId, Guid invoiceId,
-            DateTime paymentDate, decimal amount, string? transactionInfo,
+        public async Task<ReceiptModel> UpdatePaymentMethodAsync(Guid receiptId, Guid invoiceId,
+            EReceiptPaymentMethod paymentMethod,
             CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer,
-                $"Preparing payment detail update for receipt {receiptId}.");
+                $"Preparing payment method update for receipt {receiptId}.");
 
             var receipt = await _db.Receipts.FirstOrDefaultAsync(
                 item => item.ReceiptId == receiptId, cancellationToken);
@@ -271,11 +271,9 @@ namespace Contract.Infrastructure.Repository.ReceiptRepository
                 throw exception;
             }
 
-            receipt.SetPaymentDate(paymentDate);
-            receipt.SetAmount(amount);
-            receipt.SetTransactionInfo(transactionInfo);
+            receipt.SetPaymentMethod(paymentMethod);
             _logger.LogLayerInformation(_logPool, Module, Layer,
-                $"Receipt payment details staged for update: {receiptId}.");
+                $"Receipt payment method staged for update: {receiptId}.");
             return receipt;
         }
 

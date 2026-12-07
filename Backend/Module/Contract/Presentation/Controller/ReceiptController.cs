@@ -69,7 +69,7 @@ namespace Contract.Presentation.Controller
             try
             {
                 var result = await _receiptApplication.UpdateReceiptAsync(receiptId, invoiceId,
-                    request.PaymentDate, request.Amount, request.TransactionInfo, cancellationToken);
+                    request.PaymentMethod, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Receipt updated: {result.ReceiptId}.");
                 return Ok(result);

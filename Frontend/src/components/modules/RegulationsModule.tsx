@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts.ts"
 import type {RegulationModel} from "@/types/contracts"
-import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm} from "./shared"
-import {fmt, formatDateTime, isIntegerAmountInput} from "@/scripts/format.ts"
+import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, MoneyInput, ProcessingForm} from "./shared"
+import {fmt, formatDateTime} from "@/scripts/format.ts"
 import type {RegulationForm} from "@/types/regulations.ts"
 import type {RegulationsModuleProps} from "@/types/componentProps"
 
@@ -360,16 +360,10 @@ export function RegulationsModule({canCreate = false, canUpdate = false, canRevo
                             </FormField>
                             <FormField label="Mức phạt (không bắt buộc)">
                                 <div className="relative">
-                                    <input
+                                    <MoneyInput
                                         className={`${inputCls} pr-14`}
-                                        type="number"
-                                        min="0"
-                                        step="1"
                                         value={form.fineAmount}
-                                        onChange={(event) => {
-                                            if (isIntegerAmountInput(event.target.value))
-                                                setForm({...form, fineAmount: event.target.value})
-                                        }}
+                                        onValueChange={(fineAmount) => setForm({...form, fineAmount})}
                                         placeholder="Để trống nếu không áp dụng mức phạt"
                                     />
                                     <span

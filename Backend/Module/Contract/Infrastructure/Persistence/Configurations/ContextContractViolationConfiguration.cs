@@ -39,8 +39,7 @@ namespace Contract.Infrastructure.Persistence.Configurations
             entity.Property(violation => violation.ViolationDueDate)
                 .HasColumnName("violation_due_date")
                 .HasColumnType("timestamp")
-                .HasDefaultValueSql("(CURRENT_TIMESTAMP + INTERVAL 7 DAY)")
-                .ValueGeneratedOnAdd()
+                .ValueGeneratedNever()
                 .IsRequired();
 
             entity.Property(violation => violation.ViolationIsResolved)

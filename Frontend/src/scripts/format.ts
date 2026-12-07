@@ -10,6 +10,11 @@ export const formatCompactNumber = (value: number) =>
 
 export const isIntegerAmountInput = (value: string) => /^\d*$/.test(value)
 
+export const formatIntegerAmountInput = (value: string | number | null | undefined) => {
+    const digits = String(value ?? "").replace(/\D/g, "")
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+}
+
 export const PREMISE_AREA_PATTERN = /^[0-9]+(?:\.[0-9]+)?$/
 
 export const normalizePremiseArea = (value: string) =>

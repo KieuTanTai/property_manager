@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react"
-import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, selectCls,} from "./shared"
+import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, MoneyInput, selectCls,} from "./shared"
 import type {InvoiceStatus} from "@/types/modules.ts"
 import type {InvoiceDetail, InvoiceTab, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {contractApi} from "@/api/contracts"
@@ -10,7 +10,7 @@ import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
 import type {ContractPremiseOption, PremiseModel} from "@/types/premise"
 import type {AccountProfileOption} from "@/types/identity"
 import {createUuidV7} from "@/scripts/ids.ts"
-import {formatDate, formatDateTime, fmt, isIntegerAmountInput, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
+import {formatDate, formatDateTime, fmt, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {formatProfileFullName} from "@/scripts/identity"
 import {allocateContractRent} from "@/scripts/invoices"
@@ -20,6 +20,22 @@ const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
     cash: "Tiền mặt",
     vnpay: "VNPAY",
     bank: "Chuyển khoản",
+}
+
+const paymentMethodValues = {
+    cash: "Cash",
+    vnpay: "VnPay",
+    bank: "Bank",
+} as const
+
+function defaultInvoiceDueDate(paymentDate: string) {
+    const [year, month, day] = paymentDate.split("-").map(Number)
+    if (!year || !month || !day) return ""
+    const dueDate = new Date(year, month - 1, 1)
+    dueDate.setMonth(dueDate.getMonth() + 1)
+    const lastDayOfMonth = new Date(dueDate.getFullYear(), dueDate.getMonth() + 1, 0).getDate()
+    dueDate.setDate(Math.min(day, lastDayOfMonth) + 5)
+    return toLocalDateInput(dueDate)
 }
 
 export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: InvoicesModuleProps) {
@@ -56,7 +72,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     )
     const [receiptModal, setReceiptModal] = useState(false)
     const [isEditing, setIsEditing] = useState(false)
-    const [receiptIsEditing, setReceiptIsEditing] = useState(false)
+    const [receiptEditPaymentMethod, setReceiptEditPaymentMethod] = useState<ReceiptPaymentMethod | null>(null)
     const [invoiceForm, setInvoiceForm] = useState({
         contractId: "",
         paymentDate: today(),
@@ -87,11 +103,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         garbageFee: string
     }>>({})
     const [createPremiseIds, setCreatePremiseIds] = useState<string[]>([])
-    const [receiptEditForm, setReceiptEditForm] = useState({
-        paymentDate: "",
-        amount: "",
-        transactionInfo: "",
-    })
     const loadControllerRef = useRef<AbortController | null>(null)
 
     const ownContractIds = new Set(contracts.filter((contract) => contract.contractAccountId === accountId).map((contract) => contract.contractId))
@@ -208,12 +219,11 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     }
 
     const openAddInvoice = () => {
-        const dueDate = new Date()
-        dueDate.setDate(dueDate.getDate() + 30)
+        const paymentDate = today()
         setInvoiceForm({
             contractId: "",
-            paymentDate: today(),
-        dueDate: toLocalDateInput(dueDate),
+            paymentDate,
+            dueDate: defaultInvoiceDueDate(paymentDate),
             totalAmount: "",
             status: "unpaid",
         })
@@ -289,8 +299,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             const created = await contractApi.createInvoice({
                 invoiceId: createUuidV7(),
                 contractId: invoiceForm.contractId,
-                paymentDate: invoiceForm.paymentDate,
-                dueDate: invoiceForm.dueDate,
                 totalAmount,
                 status: "Unpaid",
                 details: invoiceDetails,
@@ -326,8 +334,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         await runMutation(async () => {
             await contractApi.updateInvoice(selected.invoiceId, {
                 contractId: invoiceForm.contractId,
-                paymentDate: invoiceForm.paymentDate,
-                dueDate: invoiceForm.dueDate,
                 totalAmount: selected.invoiceTotalAmount ?? 0,
                 status: invoiceForm.status.replace(/^\w/, (letter) => letter.toUpperCase()) as MonthlyInvoiceModel["invoiceStatus"],
                 details: details.filter((detail) => detail.invoiceDetailInvoiceId === selected.invoiceId).map((detail) => ({
@@ -343,8 +349,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             setSelected({
                 ...selected,
                 invoiceContractId: invoiceForm.contractId,
-                invoicePaymentDate: invoiceForm.paymentDate,
-                invoiceDueDate: invoiceForm.dueDate,
                 invoiceStatus: invoiceForm.status
             })
             setIsEditing(false)
@@ -383,7 +387,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             await contractApi.createReceipt({
                 invoiceId: receiptForm.invoiceId,
                 createdByAccountId: receiptForm.createdByAccountId,
-                paymentMethod: receiptForm.paymentMethod === "vnpay" ? "VnPay" : receiptForm.paymentMethod === "bank" ? "Bank" : "Cash",
+                paymentMethod: paymentMethodValues[receiptForm.paymentMethod],
                 amount: Number(receiptForm.amount),
                 paymentDate: receiptForm.paymentDate,
                 transactionReference: receiptForm.transactionReference.trim() || null,
@@ -436,8 +440,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         await runMutation(async () => {
             await contractApi.updateInvoice(selected.invoiceId, {
                 contractId: selected.invoiceContractId,
-                paymentDate: selected.invoicePaymentDate,
-                dueDate: selected.invoiceDueDate,
                 totalAmount: total,
                 status: selected.invoiceStatus.replace(/^\w/, (letter) => letter.toUpperCase()) as MonthlyInvoiceModel["invoiceStatus"],
                 details: nextDetails.map((detail) => ({
@@ -456,39 +458,21 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
 
     const openReceipt = (receipt: Receipt) => {
         setSelectedReceipt(receipt)
-        setReceiptIsEditing(false)
-        setReceiptEditForm({
-            paymentDate: toDateInput(receipt.receiptPaymentDate),
-            amount: String(receipt.receiptAmount),
-            transactionInfo: receipt.receiptTransactionInfo ?? "",
-        })
-    }
-
-    const startEditingReceipt = () => {
-        if (!selectedReceipt) return
-        setReceiptEditForm({
-            paymentDate: toDateInput(selectedReceipt.receiptPaymentDate),
-            amount: String(selectedReceipt.receiptAmount),
-            transactionInfo: selectedReceipt.receiptTransactionInfo ?? "",
-        })
-        setReceiptIsEditing(true)
+        setReceiptEditPaymentMethod(null)
     }
 
     const updateReceipt = async () => {
-        if (!selectedReceipt || Number(receiptEditForm.amount) <= 0) return
+        if (!selectedReceipt || receiptEditPaymentMethod === null
+            || receiptEditPaymentMethod === selectedReceipt.receiptPaymentMethod) return
         await runMutation(async () => {
             const updated = await contractApi.updateReceipt(
                 selectedReceipt.receiptId,
                 selectedReceipt.receiptInvoiceId,
-                {
-                    paymentDate: receiptEditForm.paymentDate,
-                    amount: Number(receiptEditForm.amount),
-                    transactionInfo: receiptEditForm.transactionInfo.trim() || null,
-                },
+                {paymentMethod: paymentMethodValues[receiptEditPaymentMethod]},
             )
             await refreshData()
             setSelectedReceipt(toUiReceipt(updated))
-            setReceiptIsEditing(false)
+            setReceiptEditPaymentMethod(null)
         })
     }
 
@@ -835,12 +819,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </select>
                         </FormField>
                         <FormField label="Ngày lập">
-                            <DateInput className={inputCls} required value={invoiceForm.paymentDate}
-                                       onChange={(value) => setInvoiceForm({...invoiceForm, paymentDate: value})}/>
+                            <DateInput className={inputCls} required value={invoiceForm.paymentDate} disabled/>
                         </FormField>
-                        <FormField label="Ngày đến hạn">
-                            <DateInput className={inputCls} required value={invoiceForm.dueDate}
-                                       onChange={(value) => setInvoiceForm({...invoiceForm, dueDate: value})}/>
+                        <FormField label="Ngày đến hạn (1 tháng + 5 ngày)">
+                            <DateInput className={inputCls} required value={invoiceForm.dueDate} disabled/>
                         </FormField>
                     </div>
 
@@ -882,11 +864,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                 <p className="text-[10px] text-gray-400">{premise.premiseArea} · tầng {premise.premiseFloor}</p>
                                             </div>
                                             <div className="relative">
-                                                <input
+                                                <MoneyInput
                                                     className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed text-right disabled:opacity-50`}
-                                                    value={
-                                                        createRentByPremise[premiseId] ?? 0
-                                                    }
+                                                    value={createRentByPremise[premiseId] ?? 0}
                                                     disabled
                                                     readOnly
                                                 />
@@ -895,58 +875,52 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         VND
                       </span>
                                             </div>
-                                            <input
+                                            <MoneyInput
                                                 className={`${inputCls} text-right`}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={fees.electricityFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                onValueChange={(electricityFee) => {
                                                     setCreateDetailFees({
                                                         ...createDetailFees,
                                                         [premiseId]: {
                                                             ...fees,
-                                                            electricityFee: event.target.value,
+                                                            electricityFee,
                                                         },
                                                     })
                                                 }}
                                                 placeholder="Bắt buộc"
                                             />
-                                            <input
+                                            <MoneyInput
                                                 className={`${inputCls} text-right`}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={fees.waterFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                onValueChange={(waterFee) => {
                                                     setCreateDetailFees({
                                                         ...createDetailFees,
                                                         [premiseId]: {
                                                             ...fees,
-                                                            waterFee: event.target.value,
+                                                            waterFee,
                                                         },
                                                     })
                                                 }}
                                                 placeholder="Bắt buộc"
                                             />
-                                            <input
+                                            <MoneyInput
                                                 className={`${inputCls} text-right`}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={fees.garbageFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
+                                                onValueChange={(garbageFee) => {
                                                     setCreateDetailFees({
                                                         ...createDetailFees,
                                                         [premiseId]: {
                                                             ...fees,
-                                                            garbageFee: event.target.value,
+                                                            garbageFee,
                                                         },
                                                     })
                                                 }}
@@ -1035,12 +1009,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     />
                                 </FormField>
                                 <FormField label="Ngày lập">
-                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate}
-                                               onChange={(value) => setInvoiceForm({...invoiceForm, paymentDate: value})}/>
+                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate} disabled/>
                                 </FormField>
                                 <FormField label="Ngày đến hạn">
-                                    <DateInput className={inputCls} required value={invoiceForm.dueDate}
-                                               onChange={(value) => setInvoiceForm({...invoiceForm, dueDate: value})}/>
+                                    <DateInput className={inputCls} required value={invoiceForm.dueDate} disabled/>
                                 </FormField>
                                 <FormField label="Trạng thái">
                                     <select
@@ -1077,8 +1049,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </div>
                     ) : (
                         <div className="mb-6 border-b border-gray-100 pb-5">
-                            <div className="flex items-start justify-between mb-4">
-                                <div>
+                            <div className="mb-4 flex flex-nowrap items-start justify-between gap-3">
+                                <div className="min-w-0 flex-1">
                                     <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">
                                         Mã hóa đơn
                                     </p>
@@ -1086,11 +1058,11 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                         {selected.invoiceId}
                                     </p>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
                                     <InvoiceStatusBadge status={selected.invoiceStatus}/>
                                     {canUpdateInvoice && <button
                                         onClick={startEditing}
-                                        className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                                        className="shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
                                     >
                                         Chỉnh sửa
                                     </button>}
@@ -1288,9 +1260,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                         </FormField>
                                         <FormField label="Tiền thuê">
                                             <div className="relative">
-                                                <input
+                                                <MoneyInput
                                                     className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed`}
                                                     value={detailRent}
+                                                    disabled
                                                     readOnly
                                                 />
                                                 <span
@@ -1300,54 +1273,33 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                             </div>
                                         </FormField>
                                         <FormField label="Tiền điện">
-                                            <input
+                                            <MoneyInput
                                                 className={inputCls}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={detailForm.electricityFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
-                                                    setDetailForm({
-                                                        ...detailForm,
-                                                        electricityFee: event.target.value,
-                                                    })
-                                                }}
+                                                onValueChange={(electricityFee) => setDetailForm({...detailForm, electricityFee})}
                                             />
                                         </FormField>
                                         <FormField label="Tiền nước">
-                                            <input
+                                            <MoneyInput
                                                 className={inputCls}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={detailForm.waterFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
-                                                    setDetailForm({
-                                                        ...detailForm,
-                                                        waterFee: event.target.value,
-                                                    })
-                                                }}
+                                                onValueChange={(waterFee) => setDetailForm({...detailForm, waterFee})}
                                             />
                                         </FormField>
                                         <FormField label="Phí rác">
-                                            <input
+                                            <MoneyInput
                                                 className={inputCls}
-                                                type="number"
                                                 min="0"
                                                 step="1"
                                                 required
                                                 value={detailForm.garbageFee}
-                                                onChange={(event) => {
-                                                    if (!isIntegerAmountInput(event.target.value)) return
-                                                    setDetailForm({
-                                                        ...detailForm,
-                                                        garbageFee: event.target.value,
-                                                    })
-                                                }}
+                                                onValueChange={(garbageFee) => setDetailForm({...detailForm, garbageFee})}
                                             />
                                         </FormField>
                                     </div>
@@ -1454,11 +1406,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </select>
                         </FormField>
                         <FormField label="Số tiền">
-                            <input
+                            <MoneyInput
                                 className={inputCls}
-                                type="number"
-                                min="0"
-                                step="1"
                                 disabled
                                 value={receiptForm.amount}
                             />
@@ -1565,34 +1514,21 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </FormField>
                         <FormField label="Phương thức">
                             <select className={`${selectCls} disabled:bg-gray-50 disabled:text-gray-500`}
-                                    value={selectedReceipt.receiptPaymentMethod} disabled>
+                                    value={receiptEditPaymentMethod ?? selectedReceipt.receiptPaymentMethod}
+                                    disabled={receiptEditPaymentMethod === null || isSaving}
+                                    onChange={(event) => setReceiptEditPaymentMethod(event.target.value as ReceiptPaymentMethod)}>
                                 {Object.entries(paymentMethodLabels).map(([value, label]) => (
                                     <option key={value} value={value}>{label}</option>
                                 ))}
                             </select>
                         </FormField>
                         <FormField label="Số tiền">
-                            <div className="relative">
-                                <input
-                                    className={`${inputCls} pr-14 disabled:bg-gray-50 disabled:text-gray-500`}
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    value={receiptEditForm.amount}
-                                    disabled={!receiptIsEditing}
-                                    onChange={(event) => {
-                                        if (isIntegerAmountInput(event.target.value))
-                                            setReceiptEditForm({...receiptEditForm, amount: event.target.value})
-                                    }}
-                                />
-                                <span
-                                    className="absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-gray-400 pointer-events-none">VND</span>
-                            </div>
+                            <input className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
+                                   value={fmt(selectedReceipt.receiptAmount)} disabled/>
                         </FormField>
                         <FormField label="Ngày thanh toán">
-                            <DateInput className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
-                                       value={receiptEditForm.paymentDate} disabled={!receiptIsEditing}
-                                       onChange={(value) => setReceiptEditForm({...receiptEditForm, paymentDate: value})}/>
+                            <input className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
+                                   value={formatDate(selectedReceipt.receiptPaymentDate)} disabled/>
                         </FormField>
                         <FormField label="Mã tham chiếu">
                             <input className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
@@ -1607,16 +1543,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                    value={selectedReceipt.receiptBankName ?? "—"} disabled/>
                         </FormField>
                         <FormField label="Thông tin giao dịch">
-                            <input
-                                className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
-                                maxLength={250}
-                                value={receiptEditForm.transactionInfo}
-                                disabled={!receiptIsEditing}
-                                onChange={(event) => setReceiptEditForm({
-                                    ...receiptEditForm,
-                                    transactionInfo: event.target.value
-                                })}
-                            />
+                            <input className={`${inputCls} disabled:bg-gray-50 disabled:text-gray-500`}
+                                   value={selectedReceipt.receiptTransactionInfo ?? ""} disabled/>
                         </FormField>
                         <FormField label="Ngày tạo">
                             <input className={inputCls}
@@ -1628,23 +1556,17 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </FormField>
                     </div>
                     <div className="flex justify-end gap-2 mt-5">
-                        {receiptIsEditing ? (
+                        {receiptEditPaymentMethod !== null ? (
                             <>
                                 <button
-                                    onClick={() => {
-                                        setReceiptEditForm({
-                                            paymentDate: toDateInput(selectedReceipt.receiptPaymentDate),
-                                            amount: String(selectedReceipt.receiptAmount),
-                                            transactionInfo: selectedReceipt.receiptTransactionInfo ?? "",
-                                        })
-                                        setReceiptIsEditing(false)
-                                    }}
+                                    onClick={() => setReceiptEditPaymentMethod(null)}
+                                    disabled={isSaving}
                                     className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
                                 >Hủy
                                 </button>
                                 <button
                                     onClick={updateReceipt}
-                                    disabled={isSaving || !receiptEditForm.paymentDate || Number(receiptEditForm.amount) <= 0}
+                                    disabled={isSaving || receiptEditPaymentMethod === selectedReceipt.receiptPaymentMethod}
                                     className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
                                 >Lưu thay đổi
                                 </button>
@@ -1657,7 +1579,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 >Đóng
                                 </button>
                                 {canCreateReceipt && <button
-                                    onClick={startEditingReceipt}
+                                    onClick={() => setReceiptEditPaymentMethod(selectedReceipt.receiptPaymentMethod)}
                                     className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                                 >Chỉnh sửa
                                 </button>}

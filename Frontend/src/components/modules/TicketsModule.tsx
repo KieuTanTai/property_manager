@@ -99,6 +99,10 @@ export function TicketsModule({
     const [notificationContent, setNotificationContent] = useState("")
     const [notificationType, setNotificationType] = useState<NotificationType>("Other")
     const [selectedRecipientRoles, setSelectedRecipientRoles] = useState<NotificationRecipientRole[]>([])
+    const [selectedRecipientAccountIds, setSelectedRecipientAccountIds] = useState<string[]>([])
+    const [excludedRecipientAccountIds, setExcludedRecipientAccountIds] = useState<string[]>([])
+    const [recipientSearch, setRecipientSearch] = useState("")
+    const [recipientRoleFilter, setRecipientRoleFilter] = useState<NotificationRecipientRole | "all">("all")
     const [accountsByRecipientRole, setAccountsByRecipientRole] = useState<Partial<Record<NotificationRecipientRole, AccountProfileOption[]>>>({})
     const [loadingRecipientAccounts, setLoadingRecipientAccounts] = useState(false)
     const [recipientAccountsError, setRecipientAccountsError] = useState<string | null>(null)
@@ -346,9 +350,36 @@ export function TicketsModule({
                 item.notificationId === updated.notificationId ? updated : item))
         }, "Đã đánh dấu thông báo đã đọc.")
     }
-    const recipientAccountIds = [...new Set(selectedRecipientRoles.flatMap((role) =>
-        accountsByRecipientRole[role]?.map((account) => account.accountId) ?? [],
-    ))]
+    const recipientAccounts = useMemo(() => {
+        const byAccountId = new Map<string, { account: AccountProfileOption; roles: NotificationRecipientRole[] }>()
+        for (const role of allowedRecipientRoles) {
+            for (const account of accountsByRecipientRole[role] ?? []) {
+                const existing = byAccountId.get(account.accountId)
+                if (existing) existing.roles.push(role)
+                else byAccountId.set(account.accountId, {account, roles: [role]})
+            }
+        }
+        return [...byAccountId.values()]
+    }, [accountsByRecipientRole, allowedRecipientRoles])
+    const normalizedRecipientSearch = recipientSearch.trim().toLocaleLowerCase()
+    const filteredRecipientAccounts = recipientAccounts.filter(({account, roles}) => {
+        if (recipientRoleFilter !== "all" && !roles.includes(recipientRoleFilter)) return false
+        if (!normalizedRecipientSearch) return true
+        const profile = account.userProfile
+        const searchable = [
+            account.accountEmail,
+            account.accountId,
+            profile?.userProfileId,
+            profile?.userProfileFirstName,
+            profile?.userProfileLastName,
+        ].filter(Boolean).join(" ").toLocaleLowerCase()
+        return searchable.includes(normalizedRecipientSearch)
+    })
+    const recipientAccountIds = [...new Set([
+        ...selectedRecipientRoles.flatMap((role) => accountsByRecipientRole[role]?.map((account) => account.accountId) ?? [])
+            .filter((id) => !excludedRecipientAccountIds.includes(id)),
+        ...selectedRecipientAccountIds,
+    ])]
     const createNotification = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!accountId || recipientAccountIds.length === 0) return
@@ -371,6 +402,10 @@ export function TicketsModule({
             setNotificationContent("")
             setNotificationType("Other")
             setSelectedRecipientRoles([])
+            setSelectedRecipientAccountIds([])
+            setExcludedRecipientAccountIds([])
+            setRecipientSearch("")
+            setRecipientRoleFilter("all")
             setModal(null)
         }
     }
@@ -455,6 +490,10 @@ export function TicketsModule({
                                                   setNotificationContent("")
                                                   setNotificationType("Other")
                                                   setSelectedRecipientRoles([])
+                                                  setSelectedRecipientAccountIds([])
+                                                  setExcludedRecipientAccountIds([])
+                                                  setRecipientSearch("")
+                                                  setRecipientRoleFilter("all")
                                                   setModal("notification")
                                               }}>
                 Tạo thông báo
@@ -753,6 +792,69 @@ export function TicketsModule({
                         <p className="mt-2 text-xs text-slate-500">
                             Tổng người nhận: {recipientAccountIds.length} tài khoản
                         </p>
+                        <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                    className={`${inputCls} min-w-0 flex-1`}
+                                    value={recipientSearch}
+                                    onChange={(event) => setRecipientSearch(event.target.value)}
+                                    placeholder="Tìm theo Gmail, mã hồ sơ hoặc tên"
+                                    aria-label="Tìm người nhận theo Gmail, mã hồ sơ hoặc tên"
+                                />
+                                <select
+                                    className={`${selectCls} sm:w-48`}
+                                    value={recipientRoleFilter}
+                                    onChange={(event) => setRecipientRoleFilter(event.target.value as NotificationRecipientRole | "all")}
+                                    aria-label="Lọc người nhận theo vai trò"
+                                >
+                                    <option value="all">Tất cả vai trò</option>
+                                    {allowedRecipientRoles.map((role) => <option key={role} value={role}>{notificationRoleLabel[role]}</option>)}
+                                </select>
+                            </div>
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs text-slate-500">Hoặc chọn người nhận riêng lẻ theo kết quả lọc.</p>
+                                <div className="flex gap-2">
+                                    <button type="button" className="text-xs font-semibold text-blue-700 hover:underline"
+                                            onClick={() => setSelectedRecipientAccountIds((current) => [...new Set([...current, ...filteredRecipientAccounts.map(({account}) => account.accountId)])])}
+                                            disabled={!filteredRecipientAccounts.length}>Chọn tất cả kết quả</button>
+                                    <button type="button" className="text-xs font-semibold text-slate-600 hover:underline"
+                                            onClick={() => setSelectedRecipientAccountIds([])}>Bỏ chọn cá nhân</button>
+                                </div>
+                            </div>
+                            {loadingRecipientAccounts ? (
+                                <p className="py-4 text-center text-sm text-slate-500">Đang tải người nhận...</p>
+                            ) : recipientAccountsError ? null : filteredRecipientAccounts.length === 0 ? (
+                                <p className="py-4 text-center text-sm text-slate-500">Không tìm thấy tài khoản phù hợp.</p>
+                            ) : <ul className="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+                                {filteredRecipientAccounts.map(({account, roles}) => {
+                                    const profile = account.userProfile
+                                    const name = [profile?.userProfileFirstName, profile?.userProfileLastName].filter(Boolean).join(" ")
+                                    const isRoleSelected = roles.some((role) => selectedRecipientRoles.includes(role))
+                                    const checked = (isRoleSelected && !excludedRecipientAccountIds.includes(account.accountId))
+                                        || selectedRecipientAccountIds.includes(account.accountId)
+                                    return <li key={account.accountId}>
+                                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
+                                            <input type="checkbox" checked={checked}
+                                                   onChange={(event) => {
+                                                       const isChecked = event.target.checked
+                                                       setSelectedRecipientAccountIds((current) => isChecked
+                                                           ? [...new Set([...current, account.accountId])]
+                                                           : current.filter((id) => id !== account.accountId))
+                                                       setExcludedRecipientAccountIds((current) => isChecked
+                                                           ? current.filter((id) => id !== account.accountId)
+                                                           : isRoleSelected ? [...new Set([...current, account.accountId])] : current)
+                                                   }}/>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate text-sm font-medium text-slate-800">{account.accountEmail}</span>
+                                                <span className="block truncate text-xs text-slate-500">{name || "Chưa có hồ sơ"} · Hồ sơ: {profile?.userProfileId ?? "Chưa liên kết"}</span>
+                                            </span>
+                                            <span className="shrink-0 text-xs text-slate-500">{roles.map((role) => notificationRoleLabel[role]).join(", ")}</span>
+                                        </label>
+                                    </li>
+                                })}
+                            </ul>}
+                            <p className="mt-2 text-xs text-slate-500">Đã chọn riêng: {selectedRecipientAccountIds.length} tài khoản</p>
+                        </div>
                     </fieldset>
                     <div className="flex justify-end gap-2">
                         <button type="button" className={`${button} border border-slate-200`}

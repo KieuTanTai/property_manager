@@ -38,7 +38,6 @@ namespace Contract.Presentation.Controller
                     violation.SetViolationPenaltyAmount(request.ViolationPenaltyAmount);
                 }
                 violation.SetViolationDate(violationDate);
-                violation.SetViolationDueDate(request.ViolationDueDate ?? violationDate.AddDays(7));
 
                 var affectedRows = await _violationApplication.AddViolationAsync(violation, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
@@ -87,7 +86,7 @@ namespace Contract.Presentation.Controller
             {
                 var violation = new ContractViolationModel(violationId, request.ContractId,
                     request.ViolationContent, request.ViolationPenaltyAmount,
-                    request.ViolationDate, request.ViolationDueDate, false);
+                    request.ViolationDate, false);
                 var affectedRows = await _violationApplication.UpdateViolationAsync(violation, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Violation updated: {violationId}.");

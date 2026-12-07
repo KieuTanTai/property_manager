@@ -1,5 +1,5 @@
-import type {SubmitEvent} from "react"
-import {useCallback, useEffect, useMemo, useRef, useState} from "react"
+import type {InputHTMLAttributes, SubmitEvent} from "react"
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react"
 import debounce from "lodash.debounce"
 import {APP_SETTINGS} from "@/config/appSettings"
 import type {PremiseStatus} from "@/types/premise"
@@ -16,6 +16,63 @@ import type {
     ProcessingFormProps,
     TicketTypeBadgeProps,
 } from "@/types/componentProps"
+import {formatIntegerAmountInput} from "@/scripts/format"
+
+type MoneyInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
+    value: string | number | null | undefined
+    onValueChange?: (value: string) => void
+}
+
+export function MoneyInput({value, onValueChange, className = inputCls, min, max, ...props}: MoneyInputProps) {
+    const inputRef = useRef<HTMLInputElement>(null)
+    const pendingCaretDigit = useRef<number | null>(null)
+    const formattedValue = formatIntegerAmountInput(value)
+
+    useLayoutEffect(() => {
+        const input = inputRef.current
+        const caretDigit = pendingCaretDigit.current
+        if (!input || caretDigit === null) return
+        let position = 0
+        let digits = 0
+        while (position < formattedValue.length && digits < caretDigit) {
+            if (/\d/.test(formattedValue[position])) digits++
+            position++
+        }
+        input.setSelectionRange(position, position)
+        pendingCaretDigit.current = null
+    }, [formattedValue])
+
+    useEffect(() => {
+        const input = inputRef.current
+        if (!input) return
+        const amount = formattedValue.replace(/\D/g, "")
+        const numericAmount = amount === "" ? null : Number(amount)
+        const minimum = min === undefined ? null : Number(min)
+        const maximum = max === undefined ? null : Number(max)
+        input.setCustomValidity(
+            numericAmount !== null && minimum !== null && numericAmount < minimum
+                ? `Số tiền phải từ ${formatIntegerAmountInput(minimum)} trở lên.`
+                : numericAmount !== null && maximum !== null && numericAmount > maximum
+                    ? `Số tiền không được vượt quá ${formatIntegerAmountInput(maximum)}.`
+                    : "",
+        )
+    }, [formattedValue, min, max])
+
+    return <input
+        {...props}
+        ref={inputRef}
+        type="text"
+        inputMode="numeric"
+        className={className}
+        value={formattedValue}
+        onChange={(event) => {
+            const cursor = event.currentTarget.selectionStart ?? event.currentTarget.value.length
+            const rawValue = event.currentTarget.value.replace(/\D/g, "")
+            pendingCaretDigit.current = event.currentTarget.value.slice(0, cursor).replace(/\D/g, "").length
+            onValueChange?.(rawValue)
+        }}
+    />
+}
 
 
 export function usePopupTransition(onClose: () => void, duration = 220) {

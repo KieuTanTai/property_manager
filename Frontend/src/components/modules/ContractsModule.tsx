@@ -20,6 +20,7 @@ import {
     DateInput,
     FormField,
     inputCls,
+    MoneyInput,
     Modal,
     ModulePageHeader,
     ProcessingForm,
@@ -27,7 +28,7 @@ import {
 } from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
 import {allowedContractStatuses, canManuallyUpdateExpiredContract, toDateInput} from "@/scripts/contracts.ts"
-import {formatDate, formatDateTime, fmt, isIntegerAmountInput} from "@/scripts/format.ts"
+import {formatDate, formatDateTime, fmt} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings.ts"
 
 const emptyForm: ContractForm = {
@@ -405,23 +406,11 @@ export function ContractsModule({
                                                                            ...form,
                                                                            premiseReturnDate: value
                                                                        })}/></FormField>
-                <FormField label="Tiền đặt cọc (VND)"><input className={inputCls} required type="number" min="1"
-                                                             step="1" disabled={edit && isTerminalStatus}
-                                                             value={form.deposit} onChange={(event) => {
-                    if (!isIntegerAmountInput(event.target.value)) return
-                    setForm({
-                        ...form,
-                        deposit: event.target.value
-                    })
-                }}/></FormField>
-                <FormField label="Giá thuê tổng (VND/tháng)"><input className={inputCls} required type="number" min="1" step="1" disabled={!edit || isTerminalStatus} readOnly={!edit || isTerminalStatus}
-                                                         value={form.rentalPrice} onChange={(event) => {
-                    if (!isIntegerAmountInput(event.target.value)) return
-                    setForm({
-                        ...form,
-                        rentalPrice: event.target.value
-                    })
-                }}/></FormField>
+                <FormField label="Tiền đặt cọc (VND)"><MoneyInput className={inputCls} required min="1"
+                                                             disabled={edit && isTerminalStatus}
+                                                             value={form.deposit} onValueChange={(deposit) => setForm({...form, deposit})}/></FormField>
+                <FormField label="Giá thuê tổng (VND/tháng)"><MoneyInput className={inputCls} required min="1" disabled={!edit || isTerminalStatus} readOnly={!edit || isTerminalStatus}
+                                                         value={form.rentalPrice} onValueChange={(rentalPrice) => setForm({...form, rentalPrice})}/></FormField>
             </div>
             {edit &&
                 <div className="grid gap-x-4 sm:grid-cols-2"><FormField label="Trạng thái"><select className={selectCls}

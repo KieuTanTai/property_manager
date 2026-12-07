@@ -3,6 +3,7 @@ import {
     FormField,
     inputCls,
     Modal,
+    MoneyInput,
     ModulePageHeader,
     PremiseStatusBadge,
     premiseStatusSurface,
@@ -1788,7 +1789,7 @@ export function PremisesModule({
                         </select>
                     </FormField>
                     <FormField label="Giá thuê cơ bản (VND/tháng)">
-                        <input className={inputCls} type="number" min="0" step="1000" required value={form.basePrice} onChange={(event) => setForm({...form, basePrice: event.target.value})}/>
+                        <MoneyInput className={inputCls} min="0" step="1000" required value={form.basePrice} onValueChange={(basePrice) => setForm({...form, basePrice})}/>
                     </FormField>
                     <FormField label="Trạng thái">
                         <select

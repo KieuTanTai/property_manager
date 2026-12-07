@@ -8,6 +8,8 @@ namespace Contract.Models.Contract
         {
             ContractId = contractId;
             ViolationContent = violationContent;
+            ViolationDate = DateTime.Now;
+            ViolationDueDate = ViolationDate.AddMonths(1);
         }
 
         public ContractViolationModel(
@@ -16,7 +18,6 @@ namespace Contract.Models.Contract
             string violationContent,
             decimal? violationPenaltyAmount,
             DateTime violationDate,
-            DateTime violationDueDate,
             bool violationIsResolved)
         {
             ViolationId = violationId;
@@ -24,7 +25,7 @@ namespace Contract.Models.Contract
             ViolationContent = violationContent;
             ViolationPenaltyAmount = violationPenaltyAmount;
             ViolationDate = violationDate;
-            ViolationDueDate = violationDueDate;
+            ViolationDueDate = violationDate.AddMonths(1);
             ViolationIsResolved = violationIsResolved;
         }
 
@@ -40,7 +41,7 @@ namespace Contract.Models.Contract
 
         public DateTime ViolationDate { get; private set; } = DateTime.Now;
 
-        public DateTime ViolationDueDate { get; private set; } = DateTime.Now.AddDays(7);
+        public DateTime ViolationDueDate { get; private set; } = DateTime.Now.AddMonths(1);
 
         public bool ViolationIsResolved { get; private set; }
 
@@ -59,11 +60,7 @@ namespace Contract.Models.Contract
         public void SetViolationDate(DateTime violationDate)
         {
             ViolationDate = violationDate;
-        }
-
-        public void SetViolationDueDate(DateTime violationDueDate)
-        {
-            ViolationDueDate = violationDueDate;
+            ViolationDueDate = violationDate.AddMonths(1);
         }
 
         public void SetViolationIsResolved(bool violationIsResolved)

@@ -251,7 +251,6 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             existedViolation.SetViolationContent(entity.ViolationContent);
             existedViolation.SetViolationPenaltyAmount(entity.ViolationPenaltyAmount);
             existedViolation.SetViolationDate(entity.ViolationDate);
-            existedViolation.SetViolationDueDate(entity.ViolationDueDate);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Contract violation staged for update.");
         }

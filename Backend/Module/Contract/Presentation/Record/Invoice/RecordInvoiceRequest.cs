@@ -14,16 +14,12 @@ namespace Contract.Presentation.Record.Invoice
     public sealed record RecordInvoiceRequest(
         [Required] Guid InvoiceId,
         [Required] Guid ContractId,
-        [Required] DateTime PaymentDate,
-        [Required] DateTime DueDate,
         [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal? TotalAmount,
         EInvoiceStatus Status,
         [Required] [MinLength(1)] IReadOnlyCollection<RecordInvoiceDetailRequest> Details);
 
     public sealed record RecordInvoiceUpdateRequest(
         [Required] Guid ContractId,
-        [Required] DateTime PaymentDate,
-        [Required] DateTime DueDate,
         [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal? TotalAmount,
         EInvoiceStatus Status,
         IReadOnlyCollection<RecordInvoiceDetailRequest>? Details = null);

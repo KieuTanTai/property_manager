@@ -59,7 +59,7 @@ export type ReceiptModel = {
     receiptId: string
     receiptInvoiceId: string
     receiptCreatedByAccountId: string
-    receiptPaymentMethod: "vnpay" | "bank" | "cash"
+    receiptPaymentMethod: "VnPay" | "Bank" | "Cash"
     receiptAmount: number
     receiptPaymentDate: string
     receiptTransactionReference: string | null

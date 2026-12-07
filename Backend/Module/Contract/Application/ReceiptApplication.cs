@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Contract.Interfaces.IApplication;
 using Contract.Interfaces.IRepository;
 using Contract.Models.Invoice;
@@ -69,13 +68,19 @@ namespace Contract.Application
 
         #region UPDATE
 
-        public async Task<ReceiptModel> UpdateReceiptAsync(Guid receiptId, Guid invoiceId, DateTime paymentDate, decimal amount, string? transactionInfo,
+        public async Task<ReceiptModel> UpdateReceiptAsync(Guid receiptId, Guid invoiceId,
+            EReceiptPaymentMethod paymentMethod,
             CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Updating receipt.");
-            ThrowIfInvalidReceiptUpdate(receiptId, invoiceId, paymentDate, amount, transactionInfo);
+            ThrowIfEmpty(receiptId, nameof(receiptId));
+            ThrowIfEmpty(invoiceId, nameof(invoiceId));
+            if (!Enum.IsDefined(paymentMethod))
+            {
+                throw new ArgumentException("Receipt payment method is invalid.", nameof(paymentMethod));
+            }
 
-            var invoice = await _invoiceRepository.GetTrackedByIdAsync(invoiceId, cancellationToken);
+            var invoice = await _invoiceRepository.GetByIdAsync(invoiceId, cancellationToken);
             if (invoice is null)
             {
                 throw new ArgumentException("Invoice was not found.", nameof(invoiceId));
@@ -85,13 +90,9 @@ namespace Contract.Application
                 throw new InvalidOperationException(
                     "Cannot update receipt for an invoice that is not marked as paid.");
             }
-            if (invoice.InvoiceTotalAmount is not {} invoiceAmount || amount != invoiceAmount)
-                throw new ArgumentException("Receipt amount must match the invoice total amount.", nameof(amount));
-
-            var updatedReceipt = await _receiptRepository.UpdatePaymentDetailsAsync(
-                receiptId, invoiceId, paymentDate, amount, transactionInfo, cancellationToken);
-            invoice.SetPaymentDate(paymentDate);
-            await SaveChangesOrThrowAsync("update receipt", cancellationToken);
+            var updatedReceipt = await _receiptRepository.UpdatePaymentMethodAsync(
+                receiptId, invoiceId, paymentMethod, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Receipt updated: {updatedReceipt.ReceiptId} for invoice {updatedReceipt.ReceiptInvoiceId}.");
             return updatedReceipt;
@@ -252,35 +253,6 @@ namespace Contract.Application
             if (receipt.ReceiptTransactionReference?.Length > 100 || receipt.ReceiptGatewayTransactionNumber?.Length > 100 || receipt.ReceiptTransactionInfo?.Length > 250 || receipt.ReceiptBankName?.Length > 100)
             {
                 throw new ArgumentException("One or more receipt fields exceed their maximum length.", nameof(receipt));
-            }
-        }
-
-        private static void ThrowIfInvalidReceiptUpdate(Guid receiptId, Guid invoiceId,
-            DateTime paymentDate, decimal amount, string? transactionInfo)
-        {
-            ThrowIfEmpty(receiptId, nameof(receiptId));
-            ThrowIfEmpty(invoiceId, nameof(invoiceId));
-
-            if (amount <= 0)
-            {
-                throw new ArgumentException("Receipt amount must be greater than zero.", nameof(amount));
-            }
-            if (paymentDate <= DateTime.MinValue || paymentDate >= DateTime.MaxValue || paymentDate > DateTime.Now)
-            {
-                throw new ArgumentException("Payment date is invalid.", nameof(paymentDate));
-            }
-            if (transactionInfo?.Length > 250)
-            {
-                throw new ArgumentException("Transaction info must not exceed 250 characters.", nameof(transactionInfo));
-            }
-            if (transactionInfo is not null
-                && !Regex.IsMatch(
-                    transactionInfo, @"^[\p{L}\p{N} -]*$",
-                    RegexOptions.CultureInvariant))
-            {
-                throw new ArgumentException(
-                    "Transaction info may contain only letters, numbers, spaces, and hyphens.",
-                    nameof(transactionInfo));
             }
         }
 

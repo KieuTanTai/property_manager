@@ -7,8 +7,8 @@ namespace Contract.Interfaces.IRepository
 {
     public interface IReceiptRepository : IBaseReadRepository<ReceiptModel, Guid>, IBaseUpsertRepository<ReceiptModel>
     {
-        Task<ReceiptModel> UpdatePaymentDetailsAsync(Guid receiptId, Guid invoiceId,
-            DateTime paymentDate, decimal amount, string? transactionInfo,
+        Task<ReceiptModel> UpdatePaymentMethodAsync(Guid receiptId, Guid invoiceId,
+            EReceiptPaymentMethod paymentMethod,
             CancellationToken cancellationToken = default);
 
         Task<ReceiptModel?> GetByInvoiceIdAsync(Guid invoiceId,

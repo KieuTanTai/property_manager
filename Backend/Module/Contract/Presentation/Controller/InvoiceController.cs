@@ -32,8 +32,10 @@ namespace Contract.Presentation.Controller
             _logger.LogLayerDebug(_logPool, Module, Layer, "Invoice creation request received.");
             try
             {
+                var paymentDate = DateTime.Now;
                 var invoice = new MonthlyInvoiceModel(request.InvoiceId, request.ContractId,
-                    request.PaymentDate, request.DueDate, request.TotalAmount, request.Status);
+                    paymentDate, paymentDate.AddMonths(1).AddDays(5),
+                    request.TotalAmount, request.Status);
                 var details = request.Details.Select(detail => CreateDetail(request.InvoiceId, detail)).ToList();
                 var result = await _invoiceApplication.AddInvoiceAsync(invoice, details, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
@@ -78,8 +80,13 @@ namespace Contract.Presentation.Controller
 
             try
             {
+                var persistedInvoice = await _invoiceApplication.GetByInvoiceIdAsync(
+                    invoiceId, false, false, cancellationToken);
+                if (persistedInvoice is null) return NotFound("Invoice was not found.");
+
                 var invoice = new MonthlyInvoiceModel(invoiceId, request.ContractId,
-                    request.PaymentDate, request.DueDate, request.TotalAmount, request.Status);
+                    persistedInvoice.InvoicePaymentDate, persistedInvoice.InvoiceDueDate,
+                    request.TotalAmount, request.Status);
                 var details = request.Details?.Select(detail => CreateDetail(invoiceId, detail)).ToList();
                 var result = await _invoiceApplication.UpdateInvoiceAsync(invoice, details, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,

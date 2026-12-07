@@ -33,7 +33,7 @@ namespace Contract.Models.Invoice
 
         public DateTime InvoicePaymentDate { get; private set; } = DateTime.Now;
 
-        public DateTime InvoiceDueDate { get; private set; } = DateTime.Now.AddDays(30);
+        public DateTime InvoiceDueDate { get; private set; } = DateTime.Now.AddMonths(1).AddDays(5);
 
         public decimal? InvoiceTotalAmount { get; private set; }
 

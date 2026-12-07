@@ -4,9 +4,9 @@ import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import type {ContractModel, ContractViolationModel} from "@/types/contracts"
 import type {AccountProfileOption} from "@/types/identity"
-import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls} from "./shared"
+import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, MoneyInput, ProcessingForm, selectCls} from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
-import {formatDate, fmt, isIntegerAmountInput, today, toLocalDateInput} from "@/scripts/format.ts"
+import {formatDate, fmt, today, toLocalDateInput} from "@/scripts/format.ts"
 import type {Violation} from "@/types/modules.ts"
 import {filterViolationsForAccount, mapContractViolationToView} from "@/scripts/violations.ts"
 import type {ViolationFilter, ViolationForm, ViolationsModuleProps} from "@/types/violations.ts"
@@ -19,6 +19,16 @@ const emptyForm: ViolationForm = {
     penaltyAmount: 0,
     date: "",
     dueDate: ""
+}
+
+function getDefaultViolationDueDate(violationDate: string) {
+    const [year, month, day] = violationDate.split("-").map(Number)
+    if (!year || !month || !day) return ""
+    const dueDate = new Date(year, month - 1, 1)
+    dueDate.setMonth(dueDate.getMonth() + 1)
+    const lastDayOfDueMonth = new Date(dueDate.getFullYear(), dueDate.getMonth() + 1, 0).getDate()
+    dueDate.setDate(Math.min(day, lastDayOfDueMonth))
+    return toLocalDateInput(dueDate)
 }
 
 export function ViolationsModule({
@@ -120,7 +130,6 @@ export function ViolationsModule({
                     violationContent: form.content.trim(),
                     violationPenaltyAmount: Number(form.penaltyAmount),
                     violationDate: form.date,
-                    violationDueDate: form.dueDate,
                 })
                 const updated = mapContractViolationToView(result, getTenant(result.contractId))
                 const preservedStatus = selected.resolved
@@ -132,7 +141,6 @@ export function ViolationsModule({
                     violationContent: form.content.trim(),
                     violationPenaltyAmount: Number(form.penaltyAmount),
                     violationDate: form.date,
-                    violationDueDate: form.dueDate,
                 })
                 const created = mapContractViolationToView(result, getTenant(result.contractId))
                 setViolations((current) => [created, ...current])
@@ -163,12 +171,13 @@ export function ViolationsModule({
 
     const openAdd = () => {
         setSelected(null)
+        const violationDate = today()
         setForm({
             ...emptyForm,
             contractId: contracts[0]?.contractId ?? "",
             tenant: contracts[0]?.contractAccountId ?? "",
-            date: today(),
-            dueDate: toLocalDateInput(new Date(Date.now() + 7 * 86400000))
+            date: violationDate,
+            dueDate: getDefaultViolationDueDate(violationDate),
         })
         setIsEditing(true)
         setModal("add")
@@ -270,24 +279,22 @@ export function ViolationsModule({
                     }}>{contracts.map((contract) => <option key={contract.contractId}
                                                             value={contract.contractId}>{getTenant(contract.contractId)}</option>)}</select></FormField>}
                 <FormField label="Ngày vi phạm"><DateInput required className={inputCls} value={form.date}
-                                                            disabled={disabled} onChange={(value) => setForm({...form, date: value})}/></FormField>
-                <FormField label="Hạn xử lý"><DateInput required className={inputCls} value={form.dueDate}
-                                                          disabled={disabled} onChange={(value) => setForm({...form, dueDate: value})}/></FormField>
+                                                            disabled={disabled} onChange={(value) => setForm((current) => ({
+                                                                ...current,
+                                                                date: value,
+                                                                dueDate: getDefaultViolationDueDate(value),
+                                                            }))}/></FormField>
+                <FormField label="Hạn xử lý (tự động sau 1 tháng)"><DateInput required className={inputCls} value={form.dueDate}
+                                                          disabled/></FormField>
                 <FormField label="Nội dung vi phạm"><textarea required maxLength={150} rows={3} className={inputCls}
                                                               value={form.content} disabled={disabled}
                                                               onChange={(event) => setForm({
                                                                   ...form,
                                                                   content: event.target.value
                                                               })}/></FormField>
-                <FormField label="Tiền phạt (₫)"><input type="number" min="0" step="1" className={inputCls}
+                <FormField label="Tiền phạt (₫)"><MoneyInput min="0" className={inputCls}
                                                         value={form.penaltyAmount} disabled={disabled}
-                                                        onChange={(event) => {
-                                                            if (!isIntegerAmountInput(event.target.value)) return
-                                                            setForm({
-                                                                ...form,
-                                                                penaltyAmount: event.target.value === "" ? 0 : Number(event.target.value)
-                                                            })
-                                                        }}/></FormField>
+                                                        onValueChange={(value) => setForm({...form, penaltyAmount: value === "" ? 0 : Number(value)})}/></FormField>
                 {modal === "view" && <FormField label="Trạng thái"><input className={inputCls}
                                                                            value={selected?.resolved ? "Đã xử lý" : "Chưa xử lý"}
                                                                            disabled /></FormField>}

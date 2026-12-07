@@ -22,6 +22,11 @@ const notificationTypeLabel: Record<NonNullable<RealtimeNotificationPayload["not
     Ticket: "Yêu cầu",
     Other: "Khác",
 }
+function normalizeNotificationType(value: unknown): keyof typeof notificationTypeLabel {
+    if (value === "Violation" || value === 0 || value === "0") return "Violation"
+    if (value === "Ticket" || value === 1 || value === "1") return "Ticket"
+    return "Other"
+}
 
 type ManagerSession = UserSession
 const canAccessWorkspace = (roleCodes: string[]) => roleCodes.some((role) => role.trim() !== "")
@@ -213,9 +218,10 @@ export default function App() {
         if (!session) return
         return subscribeToNotifications((payload) => {
             const createdAt = payload.notificationCreatedAt ?? new Date().toISOString()
-            const type = payload.notificationType ?? "Other"
+            const type = normalizeNotificationType(payload.notificationType)
             publishAppToast({
                 kind: "notification",
+                notificationType: type,
                 title: "Bạn có thông báo mới",
                 content: payload.notificationContent ?? "Bạn vừa nhận một thông báo mới.",
                 meta: `${notificationTypeLabel[type]} · ${new Date(createdAt).toLocaleString("vi-VN")}`,
