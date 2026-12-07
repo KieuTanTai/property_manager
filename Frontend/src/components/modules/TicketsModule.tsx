@@ -2,7 +2,7 @@ import type {SubmitEvent} from "react"
 import {useEffect, useMemo, useState} from "react"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {identityApi} from "@/api/identity"
-import {subscribeToNotifications} from "@/api/notificationHub"
+import {subscribeToAppToasts} from "@/utils/appToast"
 import {accountName} from "@/scripts/identity"
 import {formatDateTime} from "@/scripts/format"
 import type {AccountProfileOption, UserProfileModel} from "@/types/identity"
@@ -10,7 +10,6 @@ import type {
     NotificationModel,
     NotificationRecipientRole,
     NotificationType,
-    RealtimeNotification,
     TicketImageViewerState,
     TicketModel,
     TicketType,
@@ -96,7 +95,6 @@ export function TicketsModule({
     const [ticketLoadError, setTicketLoadError] = useState<string | null>(null)
     const [notificationLoadError, setNotificationLoadError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
-    const [realtimeNotification, setRealtimeNotification] = useState<RealtimeNotification | null>(null)
     const [loadingNotifications, setLoadingNotifications] = useState(customerMode)
     const [notificationContent, setNotificationContent] = useState("")
     const [notificationType, setNotificationType] = useState<NotificationType>("Other")
@@ -146,22 +144,10 @@ export function TicketsModule({
 
     useEffect(() => {
         if (!accountId) return
-        return subscribeToNotifications((payload) => {
-            setRealtimeNotification({
-                id: payload.notificationId ?? "",
-                content: payload.notificationContent ?? "Bạn vừa nhận một thông báo mới.",
-                type: payload.notificationType ?? "Other",
-                createdAt: payload.notificationCreatedAt ?? new Date().toISOString(),
-            })
-            setNotificationReload((current) => current + 1)
-        }, setNotificationLoadError)
+        return subscribeToAppToasts((toast) => {
+            if (toast.kind === "notification") setNotificationReload((current) => current + 1)
+        })
     }, [accountId])
-
-    useEffect(() => {
-        if (!realtimeNotification) return
-        const timer = window.setTimeout(() => setRealtimeNotification(null), 7000)
-        return () => window.clearTimeout(timer)
-    }, [realtimeNotification])
 
     useEffect(() => {
         if (modal !== "tickets") {
@@ -446,38 +432,6 @@ export function TicketsModule({
     }
 
     return <div>
-        {realtimeNotification && <aside
-            role="status"
-            aria-live="polite"
-            className="fixed right-6 top-20 z-[70] w-[min(380px,calc(100vw-3rem))] rounded-xl border border-blue-200 bg-white p-4 shadow-2xl"
-        >
-            <div className="flex items-start gap-3">
-                <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
-                    <span className="material-symbols-outlined text-xl" aria-hidden="true">notifications_active</span>
-                </div>
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-bold text-slate-900">Bạn có thông báo mới</p>
-                        <button
-                            type="button"
-                            aria-label="Đóng thông báo popup"
-                            onClick={() => setRealtimeNotification(null)}
-                            className="text-lg leading-none text-slate-400 hover:text-slate-700"
-                        >
-                            &times;
-                        </button>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-700">{realtimeNotification.content}</p>
-                    <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-                        <span className="rounded-md bg-violet-50 px-2 py-1 font-semibold text-violet-700">
-                            {notificationLabel[realtimeNotification.type]}
-                        </span>
-                        <span>{formatDateTime(realtimeNotification.createdAt)}</span>
-                    </div>
-                </div>
-            </div>
-        </aside>}
         <ModulePageHeader
             title={customerMode ? "Thông báo của tôi" : "Yêu cầu"}
             description={customerMode

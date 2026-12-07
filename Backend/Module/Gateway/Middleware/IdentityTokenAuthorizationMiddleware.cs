@@ -201,10 +201,9 @@ namespace Gateway.Middleware
             var isManagementRole = HasRole(roles, "MANAGER") || HasRole(roles, "ADMIN");
             var requiredPermission = GetBusinessCatalogPermission(context.Request.Method,
                 context.Request.Path);
-            var hasCatalogPermissions = permissions.Any(IsBusinessCatalogPermission);
             var authorized = isManagementRole
-                             && (!hasCatalogPermissions || (requiredPermission is not null
-                                 && HasPermission(permissions, requiredPermission)));
+                             && requiredPermission is not null
+                             && HasPermission(permissions, requiredPermission);
 
             if (authorized) return true;
             await RejectAsync(context, StatusCodes.Status403Forbidden,
@@ -322,15 +321,6 @@ namespace Gateway.Middleware
                 or "PREMISE_LOCATION_REVOKE"
                 or "PREMISE_STATUS_UPDATE"
                 or "PREMISE_MEDIA_DELETE_HARD";
-        }
-
-        private static bool IsBusinessCatalogPermission(string permission)
-        {
-            return permission.ToUpperInvariant() is "PREMISE_BUSINESS_CREATE"
-                or "PREMISE_BUSINESS_ASSIGN"
-                or "PREMISE_BUSINESS_REVOKE"
-                or "PREMISE_WHITELIST_CREATE"
-                or "PREMISE_WHITELIST_REVOKE";
         }
 
         private static string? GetBusinessCatalogPermission(string method, PathString path)

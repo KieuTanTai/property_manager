@@ -4,6 +4,10 @@ import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
 import {PublicHome} from "./components/public/PublicHome"
 import {ConsultationChatWidget} from "./components/public/ConsultationChatWidget"
+import {AppToastHost} from "./components/shared/AppToastHost"
+import {subscribeToNotifications} from "@/api/notificationHub"
+import {publishAppToast} from "@/utils/appToast"
+import type {RealtimeNotificationPayload} from "@/types/tickets"
 import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
 
@@ -13,6 +17,11 @@ const MANAGER_PATH = "/manager"
 const SESSION_KEY = "managerspace.session"
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const SESSION_CHECK_INTERVAL_MS = 15 * 1000
+const notificationTypeLabel: Record<NonNullable<RealtimeNotificationPayload["notificationType"]>, string> = {
+    Violation: "Vi phạm",
+    Ticket: "Yêu cầu",
+    Other: "Khác",
+}
 
 type ManagerSession = UserSession
 const canAccessWorkspace = (roleCodes: string[]) => roleCodes.some((role) => role.trim() !== "")
@@ -200,6 +209,20 @@ export default function App() {
         if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
     }, [session])
 
+    useEffect(() => {
+        if (!session) return
+        return subscribeToNotifications((payload) => {
+            const createdAt = payload.notificationCreatedAt ?? new Date().toISOString()
+            const type = payload.notificationType ?? "Other"
+            publishAppToast({
+                kind: "notification",
+                title: "Bạn có thông báo mới",
+                content: payload.notificationContent ?? "Bạn vừa nhận một thông báo mới.",
+                meta: `${notificationTypeLabel[type]} · ${new Date(createdAt).toLocaleString("vi-VN")}`,
+            })
+        }, (message) => console.warn(message))
+    }, [session?.sessionInstanceId])
+
     const openManager = () => {
         navigate(MANAGER_PATH)
         if (session?.roleCodes.length === 0)
@@ -240,10 +263,7 @@ export default function App() {
 
     return (
         <>
-            {invoicePaymentNotice && <div role="status" className="fixed left-1/2 top-4 z-[200] flex w-[min(92vw,42rem)] -translate-x-1/2 items-center justify-between gap-4 rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-xl">
-                <span>{invoicePaymentNotice}</span>
-                <button type="button" onClick={() => setInvoicePaymentNotice("")} className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-slate-100" aria-label="Đóng thông báo"><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
-            </div>}
+            <AppToastHost paymentNotice={invoicePaymentNotice}/>
             {isManagerRoute && session && canAccessWorkspace(session.roleCodes) ? (
                 <Suspense
                     fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Đang tải

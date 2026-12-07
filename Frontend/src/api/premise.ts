@@ -153,6 +153,18 @@ export const premiseApi = {
             `/Premise/${encodeURIComponent(premiseId)}/business-types`,
         )
     },
+    addBusinessTypeToPremise(premiseId: string, businessTypeId: string) {
+        return request<void>(`/Premise/${encodeURIComponent(premiseId)}/business-types`, {
+            method: "POST",
+            body: JSON.stringify({businessTypeId}),
+        })
+    },
+    removeBusinessTypeFromPremise(premiseId: string, businessTypeId: string) {
+        return request<void>(
+            `/Premise/${encodeURIComponent(premiseId)}/business-types/${encodeURIComponent(businessTypeId)}`,
+            {method: "DELETE"},
+        )
+    },
     createPremise(body: PremiseRequest) {
         return request<PremiseModel>("/Premise", {method: "POST", body: JSON.stringify(body)})
     },

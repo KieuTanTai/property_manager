@@ -395,6 +395,25 @@ html {
     animation: popup-panel-out 220ms ease-in both;
 }
 
+.toast-lifetime {
+    animation: toast-lifetime 7s linear both;
+}
+
+.toast-progress {
+    background: linear-gradient(90deg, #38bdf8 0%, #6366f1 35%, #a855f7 68%, #f472b6 100%);
+    animation: toast-progress 7s linear both;
+}
+
+@keyframes toast-lifetime {
+    0%, 97.14% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes toast-progress {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
 @keyframes popup-backdrop-in {
     from {
         opacity: 0;
@@ -440,6 +459,11 @@ html {
     .popup-backdrop-exit,
     .popup-panel-enter,
     .popup-panel-exit {
+        animation-duration: 1ms !important;
+    }
+
+    .toast-lifetime,
+    .toast-progress {
         animation-duration: 1ms !important;
     }
 }

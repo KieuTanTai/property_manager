@@ -25,6 +25,7 @@ namespace TicketAndNotification.Infrastructure.Persistence.Configurations
                 .HasColumnName("notification_type")
                 .HasConversion<string>()
                 .HasDefaultValue(ENotificationType.Other)
+                .ValueGeneratedNever()
                 .IsRequired();
 
             entity.Property(notification => notification.NotificationContent)

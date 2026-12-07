@@ -196,9 +196,8 @@ export function PremisesModule({
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const isCustomer = hasRole(roleCodes, "CUSTOMER")
     const canManageBusinessCatalog = hasRole(roleCodes, "MANAGER", "ADMIN")
-    const hasBusinessTypePermissions = permissionCodes.some((code) =>
-        [PERMISSIONS.premiseBusinessCreate, "PREMISE_BUSINESS_ASSIGN", PERMISSIONS.premiseBusinessRevoke]
-            .some((permission) => code.toUpperCase() === permission.toUpperCase()))
+    const hasExplicitPermission = (permission: string) =>
+        permissionCodes.some((code) => code.toUpperCase() === permission.toUpperCase())
     const hasWhitelistPermissions = permissionCodes.some((code) =>
         [PERMISSIONS.premiseWhitelistCreate, PERMISSIONS.premiseWhitelistRevoke]
             .some((permission) => code.toUpperCase() === permission.toUpperCase()))
@@ -207,10 +206,10 @@ export function PremisesModule({
     const canCreateLocation = can(PERMISSIONS.premiseLocationCreate)
     const canUpdateLocation = can(PERMISSIONS.premiseLocationUpdate)
     const canDeleteLocation = can(PERMISSIONS.premiseLocationRevoke)
-    const canCreateBusinessType = canManageBusinessCatalog
-        && (!hasBusinessTypePermissions || can(PERMISSIONS.premiseBusinessCreate))
-    const canToggleBusinessType = canManageBusinessCatalog
-        && (!hasBusinessTypePermissions || can(PERMISSIONS.premiseBusinessRevoke))
+    const canCreateBusinessType = canManageBusinessCatalog && hasExplicitPermission(PERMISSIONS.premiseBusinessCreate)
+    const canAssignPremiseBusinessType = canManageBusinessCatalog && hasExplicitPermission(PERMISSIONS.premiseBusinessAssign)
+    const canRevokePremiseBusinessType = canManageBusinessCatalog && hasExplicitPermission(PERMISSIONS.premiseBusinessRevoke)
+    const canToggleBusinessType = canManageBusinessCatalog && hasExplicitPermission(PERMISSIONS.premiseBusinessRevoke)
     const canManageProducts = canManageBusinessCatalog
         && (!hasWhitelistPermissions || can(PERMISSIONS.premiseWhitelistCreate))
     const canDeleteProducts = canManageBusinessCatalog
@@ -246,6 +245,8 @@ export function PremisesModule({
     const [premiseBusinessTypeProducts, setPremiseBusinessTypeProducts] = useState<PremiseBusinessTypeProductGroup[]>([])
     const [isLoadingPremiseBusinessTypes, setIsLoadingPremiseBusinessTypes] = useState(false)
     const [premiseBusinessTypesError, setPremiseBusinessTypesError] = useState<string | null>(null)
+    const [businessTypeToAssign, setBusinessTypeToAssign] = useState("")
+    const [isSavingPremiseBusinessType, setIsSavingPremiseBusinessType] = useState(false)
     const [activeSubTab, setActiveSubTab] = useState<PremisesSubTab>(() => isCustomer ? "premises" : "locations")
     const visibleSubTabs = isCustomer ? ["premises"] as PremisesSubTab[] : undefined
     const canAddInActiveTab = activeSubTab === "locations"
@@ -512,6 +513,7 @@ export function PremisesModule({
         const loadSequence = ++premiseBusinessTypesLoadSequence.current
         setPremiseBusinessTypeProducts([])
         setPremiseBusinessTypesError(null)
+        setBusinessTypeToAssign("")
         setIsLoadingPremiseBusinessTypes(true)
         void premiseApi.getBusinessTypesByPremise(p.id)
             .then(async (assignedBusinessTypes) => {
@@ -536,6 +538,34 @@ export function PremisesModule({
                     setIsLoadingPremiseBusinessTypes(false)
                 }
             })
+    }
+
+    const handleAssignPremiseBusinessType = async () => {
+        if (!canAssignPremiseBusinessType || !selectedPremise || !businessTypeToAssign) return
+        setIsSavingPremiseBusinessType(true)
+        setPremiseBusinessTypesError(null)
+        try {
+            await premiseApi.addBusinessTypeToPremise(selectedPremise.id, businessTypeToAssign)
+            openView(selectedPremise)
+        } catch (error) {
+            setPremiseBusinessTypesError(error instanceof Error ? error.message : "Không thể thêm loại hình kinh doanh.")
+        } finally {
+            setIsSavingPremiseBusinessType(false)
+        }
+    }
+
+    const handleRemovePremiseBusinessType = async (businessTypeId: string) => {
+        if (!canRevokePremiseBusinessType || !selectedPremise) return
+        setIsSavingPremiseBusinessType(true)
+        setPremiseBusinessTypesError(null)
+        try {
+            await premiseApi.removeBusinessTypeFromPremise(selectedPremise.id, businessTypeId)
+            openView(selectedPremise)
+        } catch (error) {
+            setPremiseBusinessTypesError(error instanceof Error ? error.message : "Không thể gỡ loại hình kinh doanh.")
+        } finally {
+            setIsSavingPremiseBusinessType(false)
+        }
     }
 
     const startEditingPremise = () => {
@@ -2019,13 +2049,38 @@ export function PremisesModule({
                                 <p className="text-sm text-gray-600">{selectedPremise.description}</p>
                             </div>
                         </div>
-                        <section className="min-w-0 max-h-[calc(100vh-12rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/70 bg-white/70 p-4">
+                        <section className="min-w-0 max-h-[calc(100vh-12rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/70 bg-white/70 p-4 xl:col-span-2">
                             <div className="mb-3">
                                 <h4 className="text-xs font-semibold text-gray-800">Ngành hàng và sản phẩm được
                                     phép</h4>
                                 <p className="mt-1 text-xs text-gray-500">Danh sách ngành hàng đã cấu hình cho mặt bằng
                                     và các sản phẩm được phép kinh doanh.</p>
                             </div>
+                            {canAssignPremiseBusinessType && (
+                                <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+                                    <select
+                                        aria-label="Chọn business type để thêm vào mặt bằng"
+                                        className={`${selectCls} min-w-0 flex-1`}
+                                        value={businessTypeToAssign}
+                                        onChange={(event) => setBusinessTypeToAssign(event.target.value)}
+                                        disabled={isSavingPremiseBusinessType || isLoadingBusinessTypes}
+                                    >
+                                        <option value="">Chọn loại hình kinh doanh</option>
+                                        {businessTypes
+                                            .filter((item) => item.active && !premiseBusinessTypeProducts.some((assigned) => assigned.businessTypeId === item.businessTypeId))
+                                            .sort((left, right) => left.name.localeCompare(right.name, "vi"))
+                                            .map((item) => <option key={item.businessTypeId} value={item.businessTypeId}>{item.name}</option>)}
+                                    </select>
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleAssignPremiseBusinessType()}
+                                        disabled={!businessTypeToAssign || isSavingPremiseBusinessType}
+                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {isSavingPremiseBusinessType ? "Đang lưu..." : "Thêm"}
+                                    </button>
+                                </div>
+                            )}
                             {isLoadingPremiseBusinessTypes ? (
                                 <p className="py-4 text-center text-sm text-gray-500">Đang tải cấu hình kinh
                                     doanh...</p>
@@ -2034,39 +2089,42 @@ export function PremisesModule({
                                    className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{premiseBusinessTypesError}</p>
                             ) : premiseBusinessTypeProducts.length === 0 ? (
                                 <p className="rounded-lg border border-dashed border-gray-300 bg-white/60 px-3 py-4 text-center text-sm text-gray-500">
-                                    Chưa có business type được cấu hình cho mặt bằng này.
+                                    Chưa có loại mặt hàng được cấu hình cho mặt bằng này.
                                 </p>
                             ) : (
                                 <div className="space-y-3">
                                     {premiseBusinessTypeProducts.map((businessType) => (
-                                        <div key={businessType.businessTypeId}
-                                             className="rounded-lg border border-gray-100 bg-white p-3">
+                                        <div key={businessType.businessTypeId} className="rounded-lg border border-gray-100 bg-white p-3">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <p className="text-xs font-semibold text-gray-800">{businessType.businessTypeName}</p>
-                                                <span
-                                                    className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-                                                    {businessType.products.length} sản phẩm
-                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                                                        {businessType.products.length} sản phẩm
+                                                    </span>
+                                                    {canRevokePremiseBusinessType && <button
+                                                        type="button"
+                                                        onClick={() => void handleRemovePremiseBusinessType(businessType.businessTypeId)}
+                                                        disabled={isSavingPremiseBusinessType}
+                                                        className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                                        aria-label={`Gỡ ${businessType.businessTypeName} khỏi mặt bằng`}
+                                                    >Gỡ</button>}
+                                                </div>
                                             </div>
                                             {businessType.products.length ? (
                                                 <ul className="mt-2 flex flex-wrap gap-2">
                                                     {businessType.products.map((product) => (
-                                                        <li key={product.productId}
-                                                            className="rounded-md bg-gray-50 px-2.5 py-1 text-xs text-gray-700">
+                                                        <li key={product.productId} className="rounded-md bg-gray-50 px-2.5 py-1 text-xs text-gray-700">
                                                             {product.productName}
                                                         </li>
                                                     ))}
                                                 </ul>
-                                            ) : (
-                                                <p className="mt-2 text-xs text-gray-500">Chưa có sản phẩm được phép cho
-                                                    business type này.</p>
-                                            )}
+                                            ) : <p className="mt-2 text-xs text-gray-500">Chưa có sản phẩm được phép cho business type này.</p>}
                                         </div>
                                     ))}
                                 </div>
                             )}
                         </section>
-                        <div className="min-w-0 xl:col-start-4 xl:row-start-1">
+                        <div className="min-w-0 xl:col-span-2">
                             <PremiseLocationMap location={selectedPremise.location} name={selectedPremise.name}/>
                         </div>
                         <div className="col-span-full flex justify-end gap-2 border-t border-white/60 pt-4">
