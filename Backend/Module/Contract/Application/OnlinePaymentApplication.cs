@@ -1,3 +1,4 @@
+using System.Data;
 using Contract.Infrastructure.Persistence.DbContext;
 using Contract.Interfaces.Services;
 using Contract.Models.Invoice;
@@ -48,7 +49,8 @@ namespace Contract.Application
             if (payment is null)
                 return false; // Payment service has not exposed a successful settlement.
 
-            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction = await _db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             try
             {
                 var invoice = await _db.MonthlyInvoices.SingleOrDefaultAsync(

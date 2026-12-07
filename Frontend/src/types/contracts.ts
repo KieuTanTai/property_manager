@@ -19,6 +19,7 @@ export type ContractViolationModel = {
     violationDate: string
     violationDueDate: string
     violationIsResolved: boolean
+    violationIsDeleted: boolean
 }
 
 export type InvoiceViolationModel = {

@@ -22,7 +22,7 @@ namespace Contract.Infrastructure.Persistence.Configurations
 
             entity.Property(violation => violation.ViolationContent)
                 .HasColumnName("violation_content")
-                .HasMaxLength(150)
+                .HasMaxLength(1000)
                 .IsRequired();
 
             entity.Property(violation => violation.ViolationPenaltyAmount)
@@ -44,6 +44,11 @@ namespace Contract.Infrastructure.Persistence.Configurations
 
             entity.Property(violation => violation.ViolationIsResolved)
                 .HasColumnName("violation_is_resolved")
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            entity.Property(violation => violation.ViolationIsDeleted)
+                .HasColumnName("violation_is_deleted")
                 .HasDefaultValue(false)
                 .IsRequired();
 

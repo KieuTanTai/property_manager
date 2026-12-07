@@ -41,6 +41,7 @@ export interface Violation {
     date: string
     dueDate: string
     resolved: boolean
+    deleted: boolean
 }
 
 export interface Ticket {

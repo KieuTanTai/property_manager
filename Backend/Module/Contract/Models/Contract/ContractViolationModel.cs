@@ -35,7 +35,7 @@ namespace Contract.Models.Contract
 
         public Guid ContractId { get; private set; }
 
-        [MaxLength(150)] public string ViolationContent { get; private set; } = string.Empty;
+        [MaxLength(1000)] public string ViolationContent { get; private set; } = string.Empty;
 
         public decimal? ViolationPenaltyAmount { get; private set; }
 
@@ -44,6 +44,8 @@ namespace Contract.Models.Contract
         public DateTime ViolationDueDate { get; private set; } = DateTime.Now.AddMonths(1);
 
         public bool ViolationIsResolved { get; private set; }
+
+        public bool ViolationIsDeleted { get; private set; }
 
         #region Setter
 
@@ -66,6 +68,11 @@ namespace Contract.Models.Contract
         public void SetViolationIsResolved(bool violationIsResolved)
         {
             ViolationIsResolved = violationIsResolved;
+        }
+
+        public void MarkDeleted()
+        {
+            ViolationIsDeleted = true;
         }
 
         #endregion

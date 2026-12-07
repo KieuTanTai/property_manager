@@ -1,6 +1,9 @@
+using System.Data;
+using Contract.Infrastructure.Persistence.DbContext;
 using Contract.Interfaces.IApplication;
 using Contract.Interfaces.IRepository;
 using Contract.Models.Contract;
+using Microsoft.EntityFrameworkCore;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Persistence.Record;
@@ -11,7 +14,8 @@ namespace Contract.Application
         IUnitOfWork unitOfWork,
         IContractViolationRepository violationRepository,
         ILogger<ViolationApplication> logger,
-        ILogPool logPool) : IViolationApplication
+        ILogPool logPool,
+        ContractDbContext dbContext) : IViolationApplication
     {
         private const string Module = "Contract";
 
@@ -56,8 +60,11 @@ namespace Contract.Application
             _logger.LogLayerDebug(_logPool, Module, Layer,
                 $"Updating contract violation {violation.ViolationId}.");
 
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             await _violationRepository.UpdateAsync(violation, cancellationToken);
             var affectedRows = await SaveChangesOrThrowAsync("update", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Contract violation {violation.ViolationId} updated.");
             return affectedRows;
@@ -77,8 +84,11 @@ namespace Contract.Application
 
             _logger.LogLayerDebug(_logPool, Module, Layer,
                 $"Deleting contract violation {violationId}.");
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             await _violationRepository.DeleteAsync(violationId, cancellationToken);
             var affectedRows = await SaveChangesOrThrowAsync("delete", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Contract violation {violationId} deleted.");
             return affectedRows;

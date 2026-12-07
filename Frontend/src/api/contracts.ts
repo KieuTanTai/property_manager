@@ -56,12 +56,13 @@ async function request<T>(path: string, init?: RequestInit, includeAccessToken =
 }
 
 export const contractApi = {
-    contracts(cursor: string | null, signal?: AbortSignal) {
+    contracts(cursor: string | null, signal?: AbortSignal, includeRegulations = false) {
         const query = new URLSearchParams({
             pageSize: baseReqPageItemsLoaded,
             isGetViolations: "true",
             isGetInvoices: "true"
         })
+        if (includeRegulations) query.set("isGetRegulations", "true")
         if (cursor) query.set("cursor", cursor)
         return request<CursorPage<ContractModel>>(`/Contract?${query}`, {signal})
     },

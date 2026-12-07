@@ -18,5 +18,10 @@ namespace Contract.Models.Invoice
         public Guid ViolationId { get; private set; }
         public decimal Amount { get; private set; }
         public ContractViolationModel? Violation { get; private set; }
+
+        public void SetAmount(decimal amount)
+        {
+            Amount = amount;
+        }
     }
 }

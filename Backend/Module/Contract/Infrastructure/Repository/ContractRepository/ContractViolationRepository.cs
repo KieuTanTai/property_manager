@@ -1,6 +1,8 @@
 using Contract.Infrastructure.Persistence.DbContext;
 using Contract.Interfaces.IRepository;
 using Contract.Models.Contract;
+using Contract.Models.Invoice;
+using Contract.Utils.Enum;
 using Microsoft.EntityFrameworkCore;
 using Shared.Logging;
 using Shared.Persistence;
@@ -36,7 +38,12 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                 throw new InvalidOperationException(
                     $"ContractViolationModel not found! \n {violationId}");
             }
-            _db.Entry(violation).Property<bool>("IsDeleted").CurrentValue = true;
+            var invoice = await GetInvoiceForViolationChangeAsync(violation, cancellationToken);
+            violation.MarkDeleted();
+            if (invoice is not null)
+            {
+                RecalculateInvoicePenalty(invoice, invoice.InvoiceViolations);
+            }
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Contract violation staged for soft deletion.");
         }
@@ -198,13 +205,13 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             if (entity.ContractId == Guid.Empty)
             {
                 throw new ArgumentException("ContractViolationModel contract id is required.",
-                    nameof(entity.ContractId));
+                    nameof(entity));
             }
 
             if (string.IsNullOrWhiteSpace(entity.ViolationContent))
             {
                 throw new ArgumentException("ContractViolationModel content is required.",
-                    nameof(entity.ViolationContent));
+                    nameof(entity));
             }
 
             await _db.ContractViolations.AddAsync(entity, cancellationToken);
@@ -231,7 +238,7 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             if (entity.ViolationId == Guid.Empty)
             {
                 throw new ArgumentException("ContractViolationModel id is required.",
-                    nameof(entity.ViolationId));
+                    nameof(entity));
             }
 
             var existedViolation = await _db.ContractViolations
@@ -248,9 +255,17 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                 throw new ArgumentException("A violation cannot be moved to another contract.", nameof(entity));
             }
 
+            var invoice = await GetInvoiceForViolationChangeAsync(existedViolation, cancellationToken);
+            var penalty = entity.ViolationPenaltyAmount is {} amount
+                ? decimal.Round(amount, 2, MidpointRounding.AwayFromZero)
+                : (decimal?)null;
             existedViolation.SetViolationContent(entity.ViolationContent);
-            existedViolation.SetViolationPenaltyAmount(entity.ViolationPenaltyAmount);
+            existedViolation.SetViolationPenaltyAmount(penalty);
             existedViolation.SetViolationDate(entity.ViolationDate);
+            if (invoice is not null)
+            {
+                RecalculateInvoicePenalty(invoice, invoice.InvoiceViolations);
+            }
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Contract violation staged for update.");
         }
@@ -269,6 +284,36 @@ namespace Contract.Infrastructure.Repository.ContractRepository
         #endregion
 
         #region PRIVATE
+
+        private async Task<MonthlyInvoiceModel?> GetInvoiceForViolationChangeAsync(
+            ContractViolationModel violation, CancellationToken cancellationToken)
+        {
+            if (violation.ViolationIsResolved)
+                throw new InvalidOperationException("A resolved violation cannot be changed.");
+
+            var invoice = await _db.MonthlyInvoices
+                .Where(invoice => invoice.InvoiceViolations.Any(item => item.ViolationId == violation.ViolationId))
+                .Include(invoice => invoice.InvoiceViolations)
+                .ThenInclude(item => item.Violation)
+                .SingleOrDefaultAsync(cancellationToken);
+            return invoice?.InvoiceStatus == EInvoiceStatus.Paid ? throw new InvalidOperationException("A violation on a paid invoice cannot be changed.") : invoice;
+        }
+
+        private static void RecalculateInvoicePenalty(MonthlyInvoiceModel invoice, IEnumerable<InvoiceViolationModel> links)
+        {
+            var violationTotal = 0m;
+            foreach (var link in links)
+            {
+                var amount = link.Violation is { ViolationIsResolved: false, ViolationIsDeleted: false } violation
+                    ? violation.ViolationPenaltyAmount ?? 0m
+                    : 0m;
+                link.SetAmount(amount);
+                violationTotal += amount;
+            }
+
+            invoice.SetTotalAmount(invoice.InvoiceTotalAmount - invoice.InvoiceViolationTotalAmount + violationTotal);
+            invoice.SetViolationTotalAmount(violationTotal);
+        }
 
         private IQueryable<ContractViolationModel> CreatePagingQuery(int pageSize,
             string message)

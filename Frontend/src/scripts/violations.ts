@@ -11,6 +11,7 @@ export const mapContractViolationToView = (item: ContractViolationModel, tenant:
     date: toDateInput(item.violationDate),
     dueDate: toDateInput(item.violationDueDate),
     resolved: item.violationIsResolved,
+    deleted: item.violationIsDeleted,
 })
 
 export const filterViolationsForAccount = (

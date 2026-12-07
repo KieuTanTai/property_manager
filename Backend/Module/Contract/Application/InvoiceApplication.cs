@@ -1,7 +1,10 @@
+using System.Data;
+using Contract.Infrastructure.Persistence.DbContext;
 using Contract.Interfaces.IApplication;
 using Contract.Interfaces.IRepository;
 using Contract.Models.Invoice;
 using Contract.Utils.Enum;
+using Microsoft.EntityFrameworkCore;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Persistence.Record;
@@ -14,7 +17,8 @@ namespace Contract.Application
         IInvoiceDetailRepository invoiceDetailRepository,
         IContractViolationRepository violationRepository,
         ILogger<InvoiceApplication> logger,
-        ILogPool logPool)
+        ILogPool logPool,
+        ContractDbContext dbContext)
         : IInvoiceApplication
     {
         private const string Module = "Contract";
@@ -50,6 +54,8 @@ namespace Contract.Application
             foreach (var detail in details)
                 ThrowIfInvalidInvoiceDetailModel(detail, invoice.InvoiceId);
 
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             var unbilledViolations = await _violationRepository.GetUnresolvedUnbilledByContractIdAsync(
                 invoice.InvoiceContractId, cancellationToken);
             var invoiceViolations = unbilledViolations.Select(violation => new InvoiceViolationModel(
@@ -61,6 +67,7 @@ namespace Contract.Application
             await _invoiceRepository.AddAsync(invoice, cancellationToken);
             await _invoiceDetailRepository.AddRangeAsync(details, cancellationToken);
             await SaveChangesOrThrowAsync("create invoice", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Invoice created: {invoice.InvoiceId} with {details.Count} details.");
             return invoice;
@@ -79,6 +86,8 @@ namespace Contract.Application
             var invoiceDetails = details?.ToList() ?? [];
             foreach (var detail in invoiceDetails)
                 ThrowIfInvalidInvoiceDetailModel(detail, invoice.InvoiceId);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             var persistedInvoice = await _invoiceRepository.GetByIdWithNavigationAsync(
                 invoice.InvoiceId, true, false, cancellationToken)
                 ?? throw new InvalidOperationException($"Invoice {invoice.InvoiceId} was not found.");
@@ -102,6 +111,7 @@ namespace Contract.Application
                     violation.SetViolationIsResolved(true);
             await _invoiceRepository.UpdateAsync(invoice, cancellationToken);
             await SaveChangesOrThrowAsync("update invoice", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Invoice updated: {invoice.InvoiceId} with {invoiceDetails.Count} details.");
             return invoice;

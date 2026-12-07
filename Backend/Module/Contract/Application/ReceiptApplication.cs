@@ -1,7 +1,10 @@
+using System.Data;
+using Contract.Infrastructure.Persistence.DbContext;
 using Contract.Interfaces.IApplication;
 using Contract.Interfaces.IRepository;
 using Contract.Models.Invoice;
 using Contract.Utils.Enum;
+using Microsoft.EntityFrameworkCore;
 using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
@@ -15,7 +18,8 @@ namespace Contract.Application
         IMonthlyInvoiceRepository invoiceRepository,
         IContractViolationRepository violationRepository,
         ILogger<ReceiptApplication> logger,
-        ILogPool logPool) : IReceiptApplication
+        ILogPool logPool,
+        ContractDbContext dbContext) : IReceiptApplication
     {
         private const string Module = "Contract";
 
@@ -40,6 +44,8 @@ namespace Contract.Application
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Creating receipt.");
             ThrowIfInvalidReceiptModel(receipt);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
             var invoice = await _invoiceRepository.GetTrackedByIdAsync(
                 receipt.ReceiptInvoiceId, cancellationToken);
             if (invoice is null)
@@ -59,6 +65,7 @@ namespace Contract.Application
             foreach (var violation in linkedViolations)
                 violation.SetViolationIsResolved(true);
             await SaveChangesOrThrowAsync("create receipt", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 $"Receipt created: {receipt.ReceiptId} for invoice {receipt.ReceiptInvoiceId}.");
             return receipt;
