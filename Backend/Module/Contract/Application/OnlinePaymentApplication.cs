@@ -43,18 +43,10 @@ namespace Contract.Application
         public async Task<bool> CompletePaymentAsync(string transactionReference,
             CancellationToken cancellationToken = default)
         {
-            RecordOnlinePaymentReceipt? payment = null;
-            // The browser return and VNPay's server-to-server IPN can arrive in either order.
-            // Give the IPN a short window to settle before sending the payer back as pending.
-            for (var attempt = 0; attempt < 10 && payment is null; attempt++)
-            {
-                payment = await _paymentClient.GetReceiptRecordAsync(transactionReference,
-                    cancellationToken);
-                if (payment is null && attempt < 9)
-                    await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
-            }
+            var payment = await _paymentClient.GetReceiptRecordAsync(transactionReference,
+                cancellationToken);
             if (payment is null)
-                return false; // IPN has not confirmed success yet; caller may retry.
+                return false; // Payment service has not exposed a successful settlement.
 
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
             try

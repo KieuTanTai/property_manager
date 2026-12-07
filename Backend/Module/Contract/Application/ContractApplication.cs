@@ -81,7 +81,7 @@ namespace Contract.Application
             var current = await _contractRepository.GetByIdAsync(contract.ContractId, cancellationToken);
             if (current is null)
             {
-                throw new ArgumentException("Contract was not found.", nameof(contract.ContractId));
+                throw new ArgumentException("Contract was not found.", nameof(contract));
             }
 
             var currentAssociations = await _contractRegulationRepository.GetByContractIdAsync(
@@ -227,7 +227,7 @@ namespace Contract.Application
             {
                 throw new ArgumentException("Canceled, expired, or terminated contracts cannot be modified.");
             }
-
+            
             var isEndedStatus = requested.ContractStatus is
                 EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated;
             if (isEndedStatus)

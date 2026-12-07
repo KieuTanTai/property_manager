@@ -4,6 +4,7 @@ import {usePopupTransition} from "../modules/shared"
 import {identityApi} from "@/api/identity"
 import type {UserSession} from "@/types/session"
 import type {UserProfileModel} from "@/types/identity"
+import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
 export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarChanged}: {
     session: UserSession;
@@ -72,6 +73,10 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
     const saveProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!profile) return
+        if (draft.phone.trim() && !isVietnamesePhoneNumberValid(draft.phone)) {
+            setError(VIETNAMESE_PHONE_NUMBER_ERROR)
+            return
+        }
         setSaving(true);
         setError("");
         setNotice("")
@@ -183,12 +188,14 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
                                     ...draft,
                                     first: e.target.value
                                 })} className="mt-1 w-full rounded-lg border p-2 text-sm"/></label><label
-                                    className="text-xs">Điện thoại<input value={draft.phone} maxLength={10}
+                                    className="text-xs">Điện thoại<input type="tel" inputMode="numeric" pattern={VIETNAMESE_PHONE_NUMBER_PATTERN} value={draft.phone} maxLength={10}
                                                                          onChange={e => setDraft({
                                                                              ...draft,
                                                                              phone: e.target.value
                                                                          })}
-                                                                         className="mt-1 w-full rounded-lg border p-2 text-sm"/></label><label
+                                                                         className="mt-1 w-full rounded-lg border p-2 text-sm"/>
+                                    {draft.phone && !isVietnamesePhoneNumberValid(draft.phone) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                </label><label
                                     className="text-xs">Giới tính<select value={draft.gender} onChange={e => setDraft({
                                     ...draft,
                                     gender: e.target.value as typeof draft.gender

@@ -10,6 +10,7 @@ import {PublicHomeProps} from "@/components/public/types.ts";
 import debounce from "lodash.debounce"
 import {MyAccountDialog} from "./MyAccountDialog"
 import {PremiseLocationMap} from "./PremiseLocationMap"
+import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
 const PREMISE_STATUS_TABS = [
     {key: "all", label: "Tất cả"},
@@ -284,6 +285,10 @@ export function PublicHome({
         event.preventDefault()
         if (!session) {
             setContactError("Vui lòng đăng nhập tài khoản khách hàng để gửi yêu cầu tư vấn.")
+            return
+        }
+        if (!isVietnamesePhoneNumberValid(contactPhoneNumber)) {
+            setContactError(VIETNAMESE_PHONE_NUMBER_ERROR)
             return
         }
         setContactError(null)
@@ -852,10 +857,16 @@ export function PublicHome({
                                     placeholder="Tên của bạn"/></label>
                                 <label className="block"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Số điện thoại</span><input
-                                    required type="tel" value={contactPhoneNumber}
+                                    required type="tel" inputMode="numeric" maxLength={10}
+                                    pattern={VIETNAMESE_PHONE_NUMBER_PATTERN}
+                                    title="Nhập số điện thoại Việt Nam hợp lệ gồm 10 chữ số, ví dụ 0912345678."
+                                    value={contactPhoneNumber}
                                     onChange={(event) => setContactPhoneNumber(event.target.value)}
                                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
-                                    placeholder="09xx xxx xxx"/></label>
+                                    placeholder="0912345678"/>
+                                    {contactPhoneNumber && !isVietnamesePhoneNumberValid(contactPhoneNumber) &&
+                                        <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                </label>
                                 <label className="block sm:col-span-2"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Mặt bằng quan tâm</span><select
                                     value={contactPremiseId}

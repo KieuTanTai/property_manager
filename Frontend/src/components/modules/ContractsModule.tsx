@@ -432,7 +432,7 @@ export function ContractsModule({
                                                                                                    })}>{allowedContractStatuses(selected?.contractStatus ?? form.status).map((status) =>
                     <option key={status}
                             value={status}>{recordStatuses[status]}</option>)}</select>{form.status === "Expired" && !canMarkExpired && <p className="mt-1 text-xs text-red-600">Chỉ có thể chuyển sang Hết hạn từ ngày hoàn trả mặt bằng đã xác nhận.</p>}</FormField><FormField
-                    label="Ngày chấm dứt"><DateInput className={inputCls} required={form.status === "Terminated"} disabled={isTerminalStatus && form.status !== "Terminated"} value={form.terminationDate}
+                    label="Ngày chấm dứt"><DateInput className={inputCls} required={form.status === "Terminated"} disabled={(isTerminalStatus && form.status !== "Terminated") || form.status === "PendingSignature" || form.status === "Signed"} value={form.terminationDate}
                                                        onChange={(value) => setForm({
                                                            ...form,
                                                            terminationDate: value

@@ -2,6 +2,7 @@ import {useEffect, useState} from "react"
 import type {ContactInfoModel, ContactInfoRequest} from "@/types/contracts"
 import {contractApi} from "@/api/contracts.ts"
 import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm} from "./shared"
+import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
 const emptyForm: ContactInfoRequest = {
     contactInfoEmail: "",
@@ -58,6 +59,10 @@ export function ContactsModule() {
 
     const save = async (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
+        if (!isVietnamesePhoneNumberValid(form.contactInfoPhone)) {
+            setError(VIETNAMESE_PHONE_NUMBER_ERROR)
+            return
+        }
         setSaving(true)
         setError(null)
         const body = {...form, contactSocialLink: form.contactSocialLink?.trim() || null}
@@ -161,10 +166,13 @@ export function ContactsModule() {
                                                             disabled={formDisabled} value={form.contactInfoEmail}
                                                             onChange={(event) => setField("contactInfoEmail", event.target.value)}
                                                             className={inputCls}/></FormField>
-                            <FormField label="Số điện thoại"><input required maxLength={20} disabled={formDisabled}
+                            <FormField label="Số điện thoại"><input required type="tel" inputMode="numeric" maxLength={10}
+                                                                    pattern={VIETNAMESE_PHONE_NUMBER_PATTERN} disabled={formDisabled}
                                                                     value={form.contactInfoPhone}
                                                                     onChange={(event) => setField("contactInfoPhone", event.target.value)}
-                                                                    className={inputCls}/></FormField>
+                                                                    className={inputCls}/>
+                                {(isEditing || isAdding) && form.contactInfoPhone && !isVietnamesePhoneNumberValid(form.contactInfoPhone) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                            </FormField>
                             <FormField label="Địa chỉ"><textarea required maxLength={255} disabled={formDisabled}
                                                                  rows={3} value={form.contactInfoAddress}
                                                                  onChange={(event) => setField("contactInfoAddress", event.target.value)}

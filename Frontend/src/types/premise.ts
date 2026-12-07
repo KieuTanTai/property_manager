@@ -69,6 +69,13 @@ export interface PremiseModel {
     premiseBusinessTypes: BusinessTypeModel[]
 }
 
+export type PremiseDetailsModel = {
+    premise: PremiseModel
+    location: LocationModel | null
+    images: PremiseMediaModel[]
+    businessTypes: BusinessTypeModel[]
+}
+
 export interface PremiseMediaModel {
     imageId: number
     premiseId: string

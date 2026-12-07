@@ -3,6 +3,7 @@ import {
     type LocationModel,
     type PremiseMediaModel,
     type PremiseModel,
+    type PremiseDetailsModel,
     type ProductResponse,
     type PremiseRequest,
     type ProductRequest,
@@ -76,6 +77,9 @@ export const premiseApi = {
     },
     premisesByContract(contractId: string, signal?: AbortSignal) {
         return request<ContractPremiseOption[]>(`/Premise/by-contract/${encodeURIComponent(contractId)}`, {signal})
+    },
+    getDetailsById(premiseId: string, signal?: AbortSignal) {
+        return request<PremiseDetailsModel>(`/Premise/${encodeURIComponent(premiseId)}/details`, {signal})
     },
     getPremise(signal?: AbortSignal) {
         return request<PremiseModel[]>("/Premise", {signal})

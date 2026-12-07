@@ -19,6 +19,7 @@ export type ModalProps = {
     compact?: boolean
     panelClassName?: string
     isClosing?: boolean
+    closePlacement?: "left" | "right"
 }
 export type FormFieldProps = { label: string; children: ReactNode }
 export type DateInputProps = {
@@ -60,7 +61,7 @@ export type AvatarUploaderProps = {
     onChange: (file: File | null) => void
 }
 export type AccountsModuleProps = { currentAccountId: string; roleCodes?: string[]; permissionCodes?: string[] }
-export type PremisesModuleProps = { roleCodes?: string[]; permissionCodes?: string[] }
+export type PremisesModuleProps = { roleCodes?: string[]; permissionCodes?: string[]; accountId?: string }
 export type InvoicesModuleProps = { roleCodes?: string[]; permissionCodes?: string[]; accountId?: string; ownOnly?: boolean }
 export type RegulationsModuleProps = {
     canCreate?: boolean

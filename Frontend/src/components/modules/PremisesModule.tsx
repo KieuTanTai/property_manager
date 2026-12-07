@@ -9,6 +9,9 @@ import {
     selectCls
 } from "./shared"
 import type {BusinessType, Location, WhitelistProduct} from "@/types/modules.ts"
+import {contractApi} from "@/api/contracts"
+import {loadCursorPages} from "@/utils/pagination"
+import type {ContractModel} from "@/types/contracts"
 import type {
     BusinessTypeModel,
     LocationModel,
@@ -38,7 +41,7 @@ import {premiseApi} from "@/api/premise"
 import type {BusinessTypeRequest, PremiseRequest, ProductRequest} from "@/types/premise"
 import type {PremiseBusinessTypeProductGroup} from "@/types/premise"
 import type {PremisesModuleProps} from "@/types/componentProps"
-import {hasPermission, PERMISSIONS} from "@/utils/authorization"
+import {hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {PremiseLocationMap} from "../public/PremiseLocationMap"
 
 function toPremiseStatus(status: string): PremiseStatus {
@@ -188,17 +191,30 @@ function toPremiseRequest(form: {
 export function PremisesModule({
                                    roleCodes = [],
                                    permissionCodes = [],
+                                   accountId = "",
                                }: PremisesModuleProps) {
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
+    const isCustomer = hasRole(roleCodes, "CUSTOMER")
+    const canManageBusinessCatalog = hasRole(roleCodes, "MANAGER", "ADMIN")
+    const hasBusinessTypePermissions = permissionCodes.some((code) =>
+        [PERMISSIONS.premiseBusinessCreate, "PREMISE_BUSINESS_ASSIGN", PERMISSIONS.premiseBusinessRevoke]
+            .some((permission) => code.toUpperCase() === permission.toUpperCase()))
+    const hasWhitelistPermissions = permissionCodes.some((code) =>
+        [PERMISSIONS.premiseWhitelistCreate, PERMISSIONS.premiseWhitelistRevoke]
+            .some((permission) => code.toUpperCase() === permission.toUpperCase()))
     const canCreatePremise = can(PERMISSIONS.premiseCreate)
     const canUpdatePremise = can(PERMISSIONS.premiseUpdate)
     const canCreateLocation = can(PERMISSIONS.premiseLocationCreate)
     const canUpdateLocation = can(PERMISSIONS.premiseLocationUpdate)
     const canDeleteLocation = can(PERMISSIONS.premiseLocationRevoke)
-    const canCreateBusinessType = can(PERMISSIONS.premiseBusinessCreate)
-    const canToggleBusinessType = can(PERMISSIONS.premiseBusinessRevoke)
-    const canManageProducts = can(PERMISSIONS.premiseWhitelistCreate)
-    const canDeleteProducts = can(PERMISSIONS.premiseWhitelistRevoke)
+    const canCreateBusinessType = canManageBusinessCatalog
+        && (!hasBusinessTypePermissions || can(PERMISSIONS.premiseBusinessCreate))
+    const canToggleBusinessType = canManageBusinessCatalog
+        && (!hasBusinessTypePermissions || can(PERMISSIONS.premiseBusinessRevoke))
+    const canManageProducts = canManageBusinessCatalog
+        && (!hasWhitelistPermissions || can(PERMISSIONS.premiseWhitelistCreate))
+    const canDeleteProducts = canManageBusinessCatalog
+        && (!hasWhitelistPermissions || can(PERMISSIONS.premiseWhitelistRevoke))
     const [premises, setPremises] = useState<Premise[]>([])
     const [premiseMedia, setPremiseMedia] = useState<PremiseMedia[]>([])
     const [premiseImages, setPremiseImages] = useState<File[]>([])
@@ -230,7 +246,8 @@ export function PremisesModule({
     const [premiseBusinessTypeProducts, setPremiseBusinessTypeProducts] = useState<PremiseBusinessTypeProductGroup[]>([])
     const [isLoadingPremiseBusinessTypes, setIsLoadingPremiseBusinessTypes] = useState(false)
     const [premiseBusinessTypesError, setPremiseBusinessTypesError] = useState<string | null>(null)
-    const [activeSubTab, setActiveSubTab] = useState<PremisesSubTab>("locations")
+    const [activeSubTab, setActiveSubTab] = useState<PremisesSubTab>(() => isCustomer ? "premises" : "locations")
+    const visibleSubTabs = isCustomer ? ["premises"] as PremisesSubTab[] : undefined
     const canAddInActiveTab = activeSubTab === "locations"
         ? canCreateLocation
         : activeSubTab === "business-types"
@@ -319,13 +336,34 @@ export function PremisesModule({
         const load = async () => {
             setIsLoadingPremises(true)
             setPremiseError(null)
-            console.log("start!");
             try {
-                console.log("start try!");
-                const [premiseModels, locationModels] = await Promise.all([
-                    premiseApi.getPremise(controller.signal),
-                    premiseApi.getLocations(controller.signal),
-                ]);
+                let premiseModels: PremiseModel[]
+                let locationModels: LocationModel[]
+                let imageModels: PremiseMediaModel[] = []
+                if (isCustomer) {
+                    if (!accountId) throw new Error("Không xác định được tài khoản để tải mặt bằng theo hợp đồng.")
+                    const contracts = await loadCursorPages(
+                        (cursor, signal) => contractApi.contracts(cursor, signal), controller.signal)
+                    const signedContracts = contracts.filter((contract: ContractModel) =>
+                        contract.contractAccountId.toLowerCase() === accountId.toLowerCase()
+                        && contract.contractStatus === "Signed")
+                    const premiseGroups = await Promise.all(signedContracts.map((contract) =>
+                        premiseApi.premisesByContract(contract.contractId, controller.signal)))
+                    const premiseIds = [...new Set(premiseGroups.flatMap((group) =>
+                        group.map((premise) => premise.premiseId)))]
+                    const premiseDetails = await Promise.all(premiseIds.map((id) =>
+                        premiseApi.getDetailsById(id, controller.signal)))
+                    premiseModels = premiseDetails.map((details) => details.premise)
+                    locationModels = premiseDetails.flatMap((details) => details.location ? [details.location] : [])
+                    imageModels = premiseDetails.flatMap((details) => details.images)
+                } else {
+                    const [allPremises, allLocations] = await Promise.all([
+                        premiseApi.getPremise(controller.signal),
+                        premiseApi.getLocations(controller.signal),
+                    ])
+                    premiseModels = allPremises
+                    locationModels = allLocations
+                }
 
                 if (!isActive) return
                 const activeLocations = locationModels
@@ -333,20 +371,21 @@ export function PremisesModule({
                 setLocations(activeLocations)
                 setPremises(premiseModels.map((premise) => toPremise(premise, activeLocations)))
                 setPremiseMedia([])
-                const imageModels: PremiseMediaModel[] = []
                 let failedImageRequests = 0
-                for (let offset = 0; offset < premiseModels.length; offset += 5) {
-                    if (controller.signal.aborted) return
-                    const imageBatch = await Promise.allSettled(
-                        premiseModels
-                            .slice(offset, offset + 5)
-                            .map((premise) => premiseApi.getImages(premise.premiseId, controller.signal)),
-                    )
-                    for (const result of imageBatch) {
-                        if (result.status === "fulfilled") {
-                            imageModels.push(...result.value)
-                        } else {
-                            failedImageRequests += 1
+                if (!isCustomer) {
+                    for (let offset = 0; offset < premiseModels.length; offset += 5) {
+                        if (controller.signal.aborted) return
+                        const imageBatch = await Promise.allSettled(
+                            premiseModels
+                                .slice(offset, offset + 5)
+                                .map((premise) => premiseApi.getImages(premise.premiseId, controller.signal)),
+                        )
+                        for (const result of imageBatch) {
+                            if (result.status === "fulfilled") {
+                                imageModels.push(...result.value)
+                            } else {
+                                failedImageRequests += 1
+                            }
                         }
                     }
                 }
@@ -361,7 +400,6 @@ export function PremisesModule({
             } catch (error) {
                 if (isActive && !controller.signal.aborted) {
                     setPremiseError(error instanceof Error ? error.message : "Không tải được dữ liệu mặt bằng.")
-                    console.log("load premise: " + premiseError);
                 }
             } finally {
                 if (isActive && !controller.signal.aborted) setIsLoadingPremises(false)
@@ -372,13 +410,18 @@ export function PremisesModule({
             isActive = false
             controller.abort()
         }
-    }, [])
+    }, [accountId, isCustomer])
 
     useEffect(() => {
         let isActive = true
         const controller = new AbortController()
 
         const loadBusinessTypes = async () => {
+            if (isCustomer) {
+                setBusinessTypes([])
+                setIsLoadingBusinessTypes(false)
+                return
+            }
             setIsLoadingBusinessTypes(true)
             setBusinessTypeError(null)
             try {
@@ -404,12 +447,17 @@ export function PremisesModule({
             isActive = false
             controller.abort()
         }
-    }, [])
+    }, [isCustomer])
 
     useEffect(() => {
         let isActive = true
 
         const loadProductCatalog = async () => {
+            if (isCustomer) {
+                setProductCatalog([])
+                setIsLoadingProductCatalog(false)
+                return
+            }
             setIsLoadingProductCatalog(true)
             setProductCatalogError(null)
             try {
@@ -430,7 +478,7 @@ export function PremisesModule({
         return () => {
             isActive = false
         }
-    }, [])
+    }, [isCustomer])
 
     const openAdd = () => {
         if (!canCreatePremise) return
@@ -678,13 +726,14 @@ export function PremisesModule({
     }
 
     const openAddBusinessType = () => {
+        if (!canCreateBusinessType) return
         setSelectedBusinessType(null)
         setBusinessForm({name: "", description: "", active: true})
         setBusinessModal("add")
     }
 
     const startEditingBusinessType = () => {
-        if (!selectedBusinessType) return
+        if (!canCreateBusinessType || !selectedBusinessType) return
         setBusinessForm({
             name: selectedBusinessType.name,
             description: selectedBusinessType.description ?? "",
@@ -986,6 +1035,7 @@ export function PremisesModule({
                 productCount={productCatalog.length}
                 premiseCount={premises.length}
                 onChange={setActiveSubTab}
+                visibleTabs={visibleSubTabs}
             />
 
             {activeSubTab === "locations" ? (
@@ -1426,14 +1476,14 @@ export function PremisesModule({
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex justify-end">
+                                    {canCreateBusinessType && <div className="flex justify-end">
                                         <button
                                             onClick={startEditingBusinessType}
                                             className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                                         >
                                             Chỉnh sửa
                                         </button>
-                                    </div>
+                                    </div>}
                                 </div>
                             )}
                         </div>
@@ -1460,7 +1510,7 @@ export function PremisesModule({
                                     sản phẩm
                 </span>
                             </div>
-                            <div className="rounded-xl border border-gray-200 bg-slate-50 p-4 mb-4">
+                            {canManageProducts && <div className="rounded-xl border border-gray-200 bg-slate-50 p-4 mb-4">
                                 {editingProductId ? (
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <FormField label="Tên sản phẩm">
@@ -1560,7 +1610,7 @@ export function PremisesModule({
                                         </div>
                                     </>
                                 )}
-                            </div>
+                            </div>}
                             {productError && (
                                 <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                                     {productError}
@@ -1598,14 +1648,14 @@ export function PremisesModule({
                               "Chưa có mô tả cho sản phẩm này."}
                         </span>
                       </span>
-                                            <button
+                                            {canManageProducts && <button
                                                 type="button"
                                                 onClick={() => handleEditWhitelistProduct(product)}
                                                 className="text-xs text-blue-600 hover:text-blue-800 transition-colors"
                                             >
                                                 Sửa
-                                            </button>
-                                            <button
+                                            </button>}
+                                            {canManageProducts && <button
                                                 type="button"
                                                 onClick={() => {
                                                     if (confirm(`Gỡ "${product.name}" khỏi ngành hàng này?`)) {
@@ -1615,7 +1665,7 @@ export function PremisesModule({
                                                 className="text-xs text-red-500 hover:text-red-700 transition-colors"
                                             >
                                                 Gỡ ngành hàng
-                                            </button>
+                                            </button>}
                                         </div>
                                     ))}
                                 {!isLoadingProducts && !whitelistProducts.some(
@@ -1832,10 +1882,11 @@ export function PremisesModule({
                     title={`${selectedPremise.name}`}
                     onClose={() => setModal(null)}
                     wide
+                    closePlacement="left"
                     panelClassName={premiseStatusSurface[selectedPremise.status]}
                 >
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(15rem,0.9fr)_minmax(0,1fr)]">
-                        <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-4">
+                        <div className="space-y-3 xl:col-span-2">
                             {premiseMedia.some(
                                 (media) => media.premiseMediaPremiseId === selectedPremise.id,
                             ) && (
@@ -1968,7 +2019,6 @@ export function PremisesModule({
                                 <p className="text-sm text-gray-600">{selectedPremise.description}</p>
                             </div>
                         </div>
-                        <PremiseLocationMap location={selectedPremise.location} name={selectedPremise.name}/>
                         <section className="min-w-0 max-h-[calc(100vh-12rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/70 bg-white/70 p-4">
                             <div className="mb-3">
                                 <h4 className="text-xs font-semibold text-gray-800">Ngành hàng và sản phẩm được
@@ -2016,7 +2066,10 @@ export function PremisesModule({
                                 </div>
                             )}
                         </section>
-                        <div className="lg:col-span-2 flex justify-end gap-2 border-t border-white/60 pt-4">
+                        <div className="min-w-0 xl:col-start-4 xl:row-start-1">
+                            <PremiseLocationMap location={selectedPremise.location} name={selectedPremise.name}/>
+                        </div>
+                        <div className="col-span-full flex justify-end gap-2 border-t border-white/60 pt-4">
                             {canUpdatePremise && selectedPremise.status !== "deleted" && <button
                                 type="button"
                                 onClick={() => void handleDeletePremise()}

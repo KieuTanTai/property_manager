@@ -10,6 +10,7 @@ import {toDateInput} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {avatarDisplayUrl, fallbackAvatarUrl, isStoredImageReference} from "@/utils/avatar"
+import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 import type {AccountsModuleProps, AvatarUploaderProps} from "@/types/componentProps"
 
 const buttonCls = "rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
@@ -368,6 +369,10 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     const updateAccountProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!selectedAccount?.userProfile) return
+        if (profileDraft.phoneNumber.trim() && !isVietnamesePhoneNumberValid(profileDraft.phoneNumber)) {
+            setProfileError(VIETNAMESE_PHONE_NUMBER_ERROR)
+            return
+        }
         setProfileSaving(true)
         setProfileError(null)
         try {
@@ -421,40 +426,64 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                     }
                 </nav>
 
-                {subTab === "accounts" && <section className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2 whitespace-nowrap">
-                        <label className="text-sm text-slate-600" htmlFor="account-status">Trạng thái</label>
-                        <select id="account-status" className={selectCls} value={status}
-                                onChange={(event) => setStatus(event.target.value as typeof status)}>
-                            <option value="all">Tất cả</option>
-                            <option value="active">Đang hoạt động</option>
-                            <option value="inactive">Đã vô hiệu hóa</option>
-                        </select>
+                {subTab === "accounts" && <section aria-label="Công cụ tài khoản"
+                                                     className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <label className="relative min-w-52 flex-1 sm:max-w-md">
+                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+                            </span>
+                            <input id="account-search" className={`${inputCls} pl-11`} type="search"
+                                   placeholder="Tìm theo tên hoặc email" value={search}
+                                   onChange={(event) => {
+                                       const value = event.target.value
+                                       setSearch(value)
+                                       updateDebouncedSearch(value)
+                                   }}/>
+                        </label>
+
+                        <div className="flex items-center gap-2 sm:ml-auto">
+                            <button type="button" aria-label="Làm mới danh sách tài khoản"
+                                    className={`${buttonCls} inline-flex items-center gap-2 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
+                                    onClick={() => void loadPage()} disabled={loading}>
+                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+                                <span>Làm mới</span>
+                            </button>
+                            {(canCreateEmployee || canCreateInspector) &&
+                                <button type="button" className={`${buttonCls} inline-flex items-center gap-2 bg-[#0f52ff] text-white hover:bg-[#0a42dd]`}
+                                        onClick={() => setShowCreate(true)}>
+                                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+                                    <span>Tạo tài khoản</span>
+                                </button>}
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2 whitespace-nowrap">
-                        <label className="text-sm text-slate-600" htmlFor="account-role">Vai trò</label>
-                        <select id="account-role" className={selectCls} value={roleFilter}
-                                onChange={(event) => setRoleFilter(event.target.value)}>
-                            <option value="all">Tất cả vai trò</option>
-                            {roles.map((role) => <option key={role.roleId}
-                                                         value={role.roleId}>{role.roleName}</option>)}
-                        </select>
-                    </div>
-                    <input className={`${inputCls} w-64`} placeholder="Tìm tên hoặc email" value={search}
-                           onChange={(event) => {
-                               const value = event.target.value
-                               setSearch(value)
-                               updateDebouncedSearch(value)
-                           }}/>
-                    <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
-                        <button
-                            className={`${buttonCls} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
-                            onClick={() => void loadPage()} disabled={loading}>Làm mới
-                        </button>
-                        {(canCreateEmployee || canCreateInspector) &&
-                            <button className={`${buttonCls} bg-[#0f52ff] text-white hover:bg-[#0a42dd]`}
-                                    onClick={() => setShowCreate(true)}>Tạo tài khoản
-                            </button>}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">filter_list</span>
+                            Bộ lọc
+                        </span>
+                        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Lọc theo trạng thái tài khoản">
+                            {([
+                                ["all", "Tất cả"],
+                                ["active", "Đang hoạt động"],
+                                ["inactive", "Đã vô hiệu hóa"],
+                            ] as const).map(([value, label]) =>
+                                <button key={value} type="button" aria-pressed={status === value}
+                                        onClick={() => setStatus(value)}
+                                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${status === value ? "bg-[#111b2e] text-white shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>
+                                    {label}
+                                </button>)}
+                        </div>
+                        <label className="flex items-center gap-2 text-sm text-slate-600" htmlFor="account-role">
+                            <span>Vai trò</span>
+                            <select id="account-role" className={`${selectCls} min-w-40`} value={roleFilter}
+                                    onChange={(event) => setRoleFilter(event.target.value)}>
+                                <option value="all">Tất cả vai trò</option>
+                                {roles.map((role) => <option key={role.roleId}
+                                                             value={role.roleId}>{role.roleName}</option>)}
+                            </select>
+                        </label>
                     </div>
                 </section>}
 
@@ -734,13 +763,16 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                                                                                                   ...current,
                                                                                                   dateOfBirth: value
                                                                                               }))}/></FormField>
-                                                    <FormField label="Điện thoại"><input className={inputCls}
+                                                    <FormField label="Điện thoại"><input className={inputCls} type="tel" inputMode="numeric"
                                                                                          maxLength={10}
+                                                                                         pattern={VIETNAMESE_PHONE_NUMBER_PATTERN}
                                                                                          value={profileDraft.phoneNumber}
                                                                                          onChange={(event) => setProfileDraft((current) => ({
                                                                                              ...current,
                                                                                              phoneNumber: event.target.value
-                                                                                         }))}/></FormField>
+                                                                                         }))}/>
+                                                        {profileDraft.phoneNumber && !isVietnamesePhoneNumberValid(profileDraft.phoneNumber) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                                    </FormField>
                                                 </div>
                                                 <div className="min-w-0 sm:col-span-2">
                                                     <FormField label="Địa chỉ"><input className={inputCls}

@@ -25,6 +25,8 @@ namespace Gateway.Middleware
 
         private readonly IIdentityTokenAuthorizationService _tokenAuthorizationService = tokenAuthorizationService;
 
+        #region Middleware Entry
+
         public async Task InvokeAsync(HttpContext context)
         {
             await ProcessRequestAsync(context);
@@ -32,48 +34,84 @@ namespace Gateway.Middleware
 
         private async Task ProcessRequestAsync(HttpContext context)
         {
-            if (IsPublicEndpoint(context.Request.Method, context.Request.Path))
-            {
-                await _next(context);
-                return;
-            }
+            if (await ProcessPublicRequestAsync(context)) return;
 
+            var accessToken = GetAccessToken(context);
+            if (!await ValidateAccessTokenAsync(context, accessToken)) return;
+            if (!await EstablishAuthenticatedIdentityAsync(context, accessToken)) return;
+            if (!await AuthorizeTicketRequestAsync(context, accessToken)) return;
+            if (!await AuthorizeRegulationRequestAsync(context, accessToken)) return;
+            if (!await AuthorizeBusinessCatalogRequestAsync(context, accessToken)) return;
+            if (!await AuthorizePremiseManagementRequestAsync(context, accessToken)) return;
+            await _next(context);
+        }
+
+        #endregion
+
+        #region Request Pipeline
+
+        private async Task<bool> ProcessPublicRequestAsync(HttpContext context)
+        {
+            if (!IsPublicEndpoint(context.Request.Method, context.Request.Path)) return false;
+
+            await _next(context);
+            return true;
+        }
+
+        private static string GetAccessToken(HttpContext context)
+        {
             var authorizationHeader = context.Request.Headers.Authorization.ToString();
-            var accessToken = authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            return authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
                 ? authorizationHeader["Bearer ".Length..].Trim()
                 : context.Request.Query["access_token"].ToString().Trim();
+        }
 
+        private async Task<bool> ValidateAccessTokenAsync(HttpContext context, string accessToken)
+        {
             if (string.IsNullOrWhiteSpace(accessToken))
             {
-                _logger.LogLayerWarning(_logPool, Module, Layer, "Request rejected because a bearer access token is missing.");
-                await RejectAsync(context, StatusCodes.Status401Unauthorized, "Bearer access token is required.");
-                return;
+                _logger.LogLayerWarning(_logPool, Module, Layer,
+                    "Request rejected because a bearer access token is missing.");
+                await RejectAsync(context, StatusCodes.Status401Unauthorized,
+                    "Bearer access token is required.");
+                return false;
             }
-            var statusCode = await _tokenAuthorizationService.AuthorizeAsync(accessToken, context.RequestAborted);
+
+            var statusCode = await _tokenAuthorizationService.AuthorizeAsync(accessToken,
+                context.RequestAborted);
             if (statusCode is null)
             {
-                _logger.LogLayerWarning(_logPool, Module, Layer, "Request rejected because the identity module could not be reached.");
-                await RejectAsync(context, StatusCodes.Status503ServiceUnavailable, "Identity module is unavailable.");
-                return;
+                _logger.LogLayerWarning(_logPool, Module, Layer,
+                    "Request rejected because the identity module could not be reached.");
+                await RejectAsync(context, StatusCodes.Status503ServiceUnavailable,
+                    "Identity module is unavailable.");
+                return false;
             }
 
-            if (statusCode != HttpStatusCode.NoContent)
+            if (statusCode == HttpStatusCode.NoContent) return true;
+            await RejectInvalidAccessTokenAsync(context, statusCode.Value);
+            return false;
+        }
+
+        private async Task RejectInvalidAccessTokenAsync(HttpContext context, HttpStatusCode statusCode)
+        {
+            if (statusCode == HttpStatusCode.Forbidden)
             {
-                if (statusCode == HttpStatusCode.Forbidden)
-                {
-                    _logger.LogLayerError(_logPool, Module, Layer,
-                        new InvalidOperationException("Identity rejected the Gateway API key."),
-                        "Request rejected because Gateway and Identity internal API keys do not match.");
-                    await RejectAsync(context, StatusCodes.Status503ServiceUnavailable,
-                        "Gateway and Identity internal API keys do not match.");
-                    return;
-                }
-
-                _logger.LogLayerWarning(_logPool, Module, Layer, $"Request rejected because the access token is invalid. Identity module returned {statusCode}.");
-                await RejectAsync(context, StatusCodes.Status401Unauthorized, "Access token is invalid.");
+                _logger.LogLayerError(_logPool, Module, Layer,
+                    new InvalidOperationException("Identity rejected the Gateway API key."),
+                    "Request rejected because Gateway and Identity internal API keys do not match.");
+                await RejectAsync(context, StatusCodes.Status503ServiceUnavailable,
+                    "Gateway and Identity internal API keys do not match.");
                 return;
             }
 
+            _logger.LogLayerWarning(_logPool, Module, Layer,
+                $"Request rejected because the access token is invalid. Identity module returned {statusCode}.");
+            await RejectAsync(context, StatusCodes.Status401Unauthorized, "Access token is invalid.");
+        }
+
+        private static async Task<bool> EstablishAuthenticatedIdentityAsync(HttpContext context, string accessToken)
+        {
             var accountId = TryGetAccountId(accessToken);
             var gatewayApiKey = context.RequestServices
                 .GetRequiredService<IConfiguration>()["INTERNAL_GATEWAY_API_KEY"];
@@ -81,42 +119,272 @@ namespace Gateway.Middleware
             {
                 await RejectAsync(context, StatusCodes.Status401Unauthorized,
                     "Authenticated account identity could not be established.");
-                return;
+                return false;
             }
 
             context.Request.Headers["X-Authenticated-Account-Id"] = accountId;
             context.Request.Headers["X-Internal-Gateway-Key"] = gatewayApiKey;
             context.Items[AuthenticatedAccountIdItemKey] = accountId;
+            return true;
+        }
 
-            if (HttpMethods.IsPost(context.Request.Method)
-                && IsTicketCreationEndpoint(context.Request.Path))
+        #endregion
+
+        #region Request Authorization
+
+        private static async Task<bool> AuthorizeTicketRequestAsync(HttpContext context, string accessToken)
+        {
+            if (!HttpMethods.IsPost(context.Request.Method)
+                || !IsTicketCreationEndpoint(context.Request.Path)) return true;
+
+            var claims = ReadTokenClaims(accessToken);
+            if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
             {
-                var claims = ReadTokenClaims(accessToken);
-                if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
-                {
-                    await RejectAsync(context, StatusCodes.Status403Forbidden,
-                        "An assigned role is required to create tickets.");
-                    return;
-                }
-
-                if (await RequestContainsViolationTicketAsync(context.Request)
-                    && (!claims.TryGetValue("permissions", out var permissions)
-                        || !permissions.Contains("TICKET_VIOLATION_CREATE", StringComparer.OrdinalIgnoreCase)))
-                {
-                    await RejectAsync(context, StatusCodes.Status403Forbidden,
-                        "TICKET_VIOLATION_CREATE permission is required.");
-                    return;
-                }
+                await RejectAsync(context, StatusCodes.Status403Forbidden,
+                    "An assigned role is required to create tickets.");
+                return false;
             }
 
-            await _next(context);
+            var permissions = claims.GetValueOrDefault("permissions") ?? [];
+            if (await RequestContainsViolationTicketAsync(context.Request)
+                && !HasPermission(permissions, "TICKET_VIOLATION_CREATE"))
+            {
+                await RejectAsync(context, StatusCodes.Status403Forbidden,
+                    "TICKET_VIOLATION_CREATE permission is required.");
+                return false;
+            }
+
+            return true;
         }
+
+        private static async Task<bool> AuthorizeRegulationRequestAsync(HttpContext context, string accessToken)
+        {
+            if (!IsRegulationEndpoint(context.Request.Path)) return true;
+
+            var claims = ReadTokenClaims(accessToken);
+            if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
+            {
+                await RejectAsync(context, StatusCodes.Status403Forbidden,
+                    "An assigned role is required to access regulations.");
+                return false;
+            }
+
+            if (HttpMethods.IsGet(context.Request.Method)) return true;
+
+            var permissions = claims.GetValueOrDefault("permissions") ?? [];
+            var hasRegulationWritePermissions = HasPermission(permissions, "CONTRACT_REGULATION_CREATE")
+                                                || HasPermission(permissions, "CONTRACT_REGULATION_UPDATE");
+            var isManagementRole = HasRole(roles, "MANAGER") || HasRole(roles, "ADMIN");
+            var authorized = hasRegulationWritePermissions
+                ? HttpMethods.IsPost(context.Request.Method)
+                    ? HasPermission(permissions, "CONTRACT_REGULATION_CREATE")
+                    : HttpMethods.IsPut(context.Request.Method)
+                        ? HasPermission(permissions, "CONTRACT_REGULATION_UPDATE")
+                        : HttpMethods.IsDelete(context.Request.Method)
+                            && HasPermission(permissions, "CONTRACT_REGULATION_REVOKE")
+                : isManagementRole;
+
+            if (authorized) return true;
+            await RejectAsync(context, StatusCodes.Status403Forbidden,
+                "The account is not allowed to manage regulations.");
+            return false;
+        }
+
+        private static async Task<bool> AuthorizeBusinessCatalogRequestAsync(HttpContext context,
+            string accessToken)
+        {
+            if (!IsBusinessCatalogMutation(context.Request.Method, context.Request.Path)) return true;
+
+            var claims = ReadTokenClaims(accessToken);
+            var roles = claims.GetValueOrDefault("roles") ?? [];
+            var permissions = claims.GetValueOrDefault("permissions") ?? [];
+            var isManagementRole = HasRole(roles, "MANAGER") || HasRole(roles, "ADMIN");
+            var requiredPermission = GetBusinessCatalogPermission(context.Request.Method,
+                context.Request.Path);
+            var hasCatalogPermissions = permissions.Any(IsBusinessCatalogPermission);
+            var authorized = isManagementRole
+                             && (!hasCatalogPermissions || (requiredPermission is not null
+                                 && HasPermission(permissions, requiredPermission)));
+
+            if (authorized) return true;
+            await RejectAsync(context, StatusCodes.Status403Forbidden,
+                "The account is not allowed to manage business types and products.");
+            return false;
+        }
+
+        private static async Task<bool> AuthorizePremiseManagementRequestAsync(HttpContext context,
+            string accessToken)
+        {
+            if (!IsPremiseManagementMutation(context.Request.Method, context.Request.Path)) return true;
+
+            var claims = ReadTokenClaims(accessToken);
+            var roles = claims.GetValueOrDefault("roles") ?? [];
+            var permissions = claims.GetValueOrDefault("permissions") ?? [];
+            var requiredPermission = GetPremiseManagementPermission(context.Request.Method,
+                context.Request.Path);
+            var hasActionPermission = requiredPermission is not null
+                                      && HasPermission(permissions, requiredPermission);
+            var hasAnyPremiseManagementPermission = permissions.Any(IsPremiseWritePermission);
+            var isManagementRole = HasRole(roles, "MANAGER") || HasRole(roles, "ADMIN");
+            if (!hasAnyPremiseManagementPermission ? isManagementRole : hasActionPermission) return true;
+
+            await RejectAsync(context, StatusCodes.Status403Forbidden,
+                "The account is not allowed to manage premises or locations.");
+            return false;
+        }
+
+        #endregion
+
+        #region Endpoint and Permission Rules
 
         private static bool IsTicketCreationEndpoint(PathString path)
         {
             return path.Equals("/api/ticket", StringComparison.OrdinalIgnoreCase)
                    || path.Equals("/api/ticket/batch", StringComparison.OrdinalIgnoreCase);
         }
+
+        private static bool IsRegulationEndpoint(PathString path)
+        {
+            return path.Equals("/api/regulation", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/regulation", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool HasPermission(IEnumerable<string> permissions, string expected)
+        {
+            return permissions.Contains(expected, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static bool HasRole(IEnumerable<string> roles, string expected)
+        {
+            return roles.Contains(expected, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static bool IsBusinessCatalogMutation(string method, PathString path)
+        {
+            if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
+                return false;
+
+            return path.StartsWithSegments("/api/businesstype", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/business-type", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/product", StringComparison.OrdinalIgnoreCase)
+                   || (path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
+                       && path.Value?.Contains("/business-types", StringComparison.OrdinalIgnoreCase) == true);
+        }
+
+        private static bool IsPremiseManagementMutation(string method, PathString path)
+        {
+            if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)
+                || IsBusinessCatalogMutation(method, path))
+                return false;
+
+            return path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string? GetPremiseManagementPermission(string method, PathString path)
+        {
+            var value = path.Value ?? string.Empty;
+            if (path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase))
+            {
+                return method switch
+                {
+                    "POST" => "PREMISE_LOCATION_CREATE",
+                    "PUT" => "PREMISE_LOCATION_UPDATE",
+                    "DELETE" => "PREMISE_LOCATION_REVOKE",
+                    _ => null
+                };
+            }
+
+            if (value.Contains("/images", StringComparison.OrdinalIgnoreCase))
+                return HttpMethods.IsDelete(method) ? "PREMISE_MEDIA_DELETE_HARD" : "PREMISE_UPDATE";
+
+            return method switch
+            {
+                "POST" => "PREMISE_CREATE",
+                "PUT" => "PREMISE_UPDATE",
+                "PATCH" => "PREMISE_STATUS_UPDATE",
+                "DELETE" => "PREMISE_UPDATE",
+                _ => null
+            };
+        }
+
+        private static bool IsPremiseWritePermission(string permission)
+        {
+            return permission.ToUpperInvariant() is "PREMISE_CREATE"
+                or "PREMISE_UPDATE"
+                or "PREMISE_BUSINESS_CREATE"
+                or "PREMISE_BUSINESS_ASSIGN"
+                or "PREMISE_BUSINESS_REVOKE"
+                or "PREMISE_WHITELIST_CREATE"
+                or "PREMISE_WHITELIST_REVOKE"
+                or "PREMISE_LOCATION_CREATE"
+                or "PREMISE_LOCATION_UPDATE"
+                or "PREMISE_LOCATION_REVOKE"
+                or "PREMISE_STATUS_UPDATE"
+                or "PREMISE_MEDIA_DELETE_HARD";
+        }
+
+        private static bool IsBusinessCatalogPermission(string permission)
+        {
+            return permission.ToUpperInvariant() is "PREMISE_BUSINESS_CREATE"
+                or "PREMISE_BUSINESS_ASSIGN"
+                or "PREMISE_BUSINESS_REVOKE"
+                or "PREMISE_WHITELIST_CREATE"
+                or "PREMISE_WHITELIST_REVOKE";
+        }
+
+        private static string? GetBusinessCatalogPermission(string method, PathString path)
+        {
+            var value = path.Value ?? string.Empty;
+            if (value.Contains("/business-types", StringComparison.OrdinalIgnoreCase))
+                return HttpMethods.IsDelete(method) ? "PREMISE_BUSINESS_REVOKE" : "PREMISE_BUSINESS_ASSIGN";
+
+            if (path.StartsWithSegments("/api/businesstype", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/api/business-type", StringComparison.OrdinalIgnoreCase))
+                return method is "PATCH" or "DELETE" ? "PREMISE_BUSINESS_REVOKE" : "PREMISE_BUSINESS_CREATE";
+
+            return method is "DELETE" ? "PREMISE_WHITELIST_REVOKE" : "PREMISE_WHITELIST_CREATE";
+        }
+
+        #endregion
+
+        #region Ticket Payload Inspection
+
+        private static async Task<bool> RequestContainsViolationTicketAsync(HttpRequest request)
+        {
+            request.EnableBuffering();
+            try
+            {
+                using var document = await JsonDocument.ParseAsync(request.Body,
+                    cancellationToken: request.HttpContext.RequestAborted);
+                request.Body.Position = 0;
+
+                return document.RootElement.ValueKind switch
+                {
+                    JsonValueKind.Object => IsViolationTicket(document.RootElement),
+                    JsonValueKind.Array => document.RootElement.EnumerateArray().Any(IsViolationTicket),
+                    _ => false
+                };
+            }
+            catch (JsonException)
+            {
+                request.Body.Position = 0;
+                return false;
+            }
+        }
+
+        private static bool IsViolationTicket(JsonElement ticket)
+        {
+            if (!ticket.TryGetProperty("type", out var type)) return false;
+
+            return type.ValueKind == JsonValueKind.String
+                ? string.Equals(type.GetString(), "Violation", StringComparison.OrdinalIgnoreCase)
+                : type.ValueKind == JsonValueKind.Number && type.TryGetInt32(out var value) && value == 2;
+        }
+
+        #endregion
+
+        #region Token Claims
 
         private static Dictionary<string, List<string>> ReadTokenClaims(string accessToken)
         {
@@ -144,41 +412,6 @@ namespace Gateway.Middleware
             }
 
             return claims;
-        }
-
-        private static async Task<bool> RequestContainsViolationTicketAsync(HttpRequest request)
-        {
-            request.EnableBuffering();
-            try
-            {
-                using var document = await JsonDocument.ParseAsync(request.Body,
-                    cancellationToken: request.HttpContext.RequestAborted);
-                request.Body.Position = 0;
-
-                return document.RootElement.ValueKind switch
-                {
-                    JsonValueKind.Object => IsViolationTicket(document.RootElement),
-                    JsonValueKind.Array => document.RootElement.EnumerateArray().Any(IsViolationTicket),
-                    _ => false
-                };
-            }
-            catch (JsonException)
-            {
-                request.Body.Position = 0;
-                return false;
-            }
-        }
-
-        private static bool IsViolationTicket(JsonElement ticket)
-        {
-            if (!ticket.TryGetProperty("type", out var type))
-            {
-                return false;
-            }
-
-            return type.ValueKind == JsonValueKind.String
-                ? string.Equals(type.GetString(), "Violation", StringComparison.OrdinalIgnoreCase)
-                : type.ValueKind == JsonValueKind.Number && type.TryGetInt32(out var value) && value == 2;
         }
 
         private static string? TryGetAccountId(string accessToken)
@@ -213,6 +446,10 @@ namespace Gateway.Middleware
             };
         }
 
+        #endregion
+
+        #region Public Endpoint Rules
+
         private static bool IsPublicEndpoint(string method, PathString path)
         {
             if (path.Equals("/api/account/login", StringComparison.OrdinalIgnoreCase)
@@ -239,10 +476,16 @@ namespace Gateway.Middleware
                    || path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase);
         }
 
+        #endregion
+
+        #region Response Handling
+
         private static async Task RejectAsync(HttpContext context, int statusCode, string message)
         {
             context.Response.StatusCode = statusCode;
             await context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
         }
+
+        #endregion
     }
 }

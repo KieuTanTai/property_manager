@@ -95,24 +95,27 @@ namespace Payment.Presentation.Controller
         }
 
         /// <summary>
-        /// Browser redirect target after payment. Read-only: reports the stored transaction so the
-        /// caller can render the outcome. Never settle here, IPN is the source of truth.
+        /// Browser redirect target after payment. The test return flow settles any response that
+        /// is not explicitly a failure so the caller can immediately create its invoice receipt.
         /// </summary>
         [HttpGet("return")]
         public async Task<IActionResult> GetReturnResultAsync(CancellationToken cancellationToken = default)
         {
             try
             {
-                if (!string.IsNullOrWhiteSpace(_callerResultUrl))
-                    return Redirect($"{_callerResultUrl}{Request.QueryString}");
-
                 var txnRef = Request.Query["vnp_TxnRef"].ToString();
                 if (string.IsNullOrWhiteSpace(txnRef))
                     return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
 
-                // VNPay's browser return is informational only. Send the payer back to the UI;
-                // the UI polls Contract, which creates the receipt only after a successful IPN.
-                return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=pending&txnRef={Uri.EscapeDataString(txnRef)}&module=invoices&invoiceTab=receipts");
+                var succeeded = await _paymentApplication.ProcessBrowserReturnAsync(Request.Query,
+                    cancellationToken);
+                if (!succeeded)
+                    return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
+
+                if (!string.IsNullOrWhiteSpace(_callerResultUrl))
+                    return Redirect($"{_callerResultUrl}{Request.QueryString}");
+
+                return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=success&module=invoices&invoiceTab=receipts");
             }
             catch (Exception ex)
             {

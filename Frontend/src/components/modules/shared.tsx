@@ -397,6 +397,7 @@ export function Modal({
                           compact = false,
                           panelClassName = "",
                           isClosing: controlledClosing,
+                          closePlacement = "right",
                       }: ModalProps) {
     const ownTransition = usePopupTransition(onClose)
     const isClosing = controlledClosing ?? ownTransition.isClosing
@@ -423,19 +424,27 @@ export function Modal({
                 } mx-4 max-h-[calc(100vh-3rem)] overflow-y-auto bg-white ${panelClassName}`}
                 onMouseDown={(event) => event.stopPropagation()}
             >
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <div className={`flex items-center gap-3 px-6 py-4 border-b border-gray-100 ${closePlacement === "left" ? "justify-start" : "justify-between"}`}>
+                    {closePlacement === "left" && <button
+                        type="button"
+                        onClick={requestClose}
+                        aria-label="Đóng cửa sổ"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+                    ><span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span></button>}
                     <h3
                         className="text-base font-semibold text-gray-900"
                         style={{fontFamily: "Open Sans, sans-serif"}}
                     >
                         {title}
                     </h3>
-                    <button
+                    {closePlacement !== "left" && <button
+                        type="button"
                         onClick={requestClose}
+                        aria-label="Đóng cửa sổ"
                         className="text-gray-400 hover:text-gray-600 transition-colors text-2xl leading-none"
                     >
                         &times;
-                    </button>
+                    </button>}
                 </div>
                 <div className="px-6 py-5">{children}</div>
             </div>

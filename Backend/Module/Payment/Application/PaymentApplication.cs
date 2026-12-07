@@ -242,6 +242,96 @@ namespace Payment.Application
             }
         }
 
+        /// <summary>
+        /// Test-only browser-return settlement. Unlike IPN, this intentionally ignores the
+        /// transaction-status field: current VNPay test callbacks may report an in-flight value
+        /// even when the response itself is not a failure. Signature and amount are still checked.
+        /// </summary>
+        public async Task<bool> ProcessBrowserReturnAsync(IQueryCollection query,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            var txnRef = QueryValue(query, "vnp_TxnRef");
+            if (string.IsNullOrWhiteSpace(txnRef))
+                return false;
+
+            var transaction = await _paymentTransactionRepository.GetByTxnRefAsync(txnRef,
+                cancellationToken);
+            if (transaction is null)
+                return false;
+            if (transaction.IsFinalized && transaction.PaymentStatus != EPaymentStatus.Expired)
+                return transaction.IsSucceeded;
+            if (!VnpaySignatureHelper.IsValid(query, _vnpaySettings.HashSecret)
+                || !IsAmountMatching(query, transaction))
+            {
+                _logger.LogLayerWarning(_logPool, Module, Layer,
+                    $"Browser return rejected for transaction {txnRef}: invalid signature or amount.");
+                return false;
+            }
+
+            var responseCode = QueryValue(query, "vnp_ResponseCode");
+            var succeeded = responseCode is null or "00";
+            DateTime? payDate = null;
+            if (succeeded)
+            {
+                payDate = QueryValue(query, "vnp_PayDate") is { } payDateText
+                          && DateTime.TryParseExact(payDateText, "yyyyMMddHHmmss",
+                              CultureInfo.InvariantCulture, DateTimeStyles.None, out var localPayDate)
+                    ? DateTime.SpecifyKind(localPayDate, DateTimeKind.Utc).AddHours(-7)
+                    : DateTime.UtcNow;
+            }
+            var settlement = new PaymentSettlementModel(
+                succeeded ? EPaymentStatus.Succeeded : EPaymentStatus.Failed,
+                QueryValue(query, "vnp_TransactionNo"),
+                QueryValue(query, "vnp_BankCode"),
+                QueryValue(query, "vnp_BankTranNo"),
+                responseCode,
+                QueryValue(query, "vnp_TransactionStatus"),
+                QueryValue(query, "vnp_CardType"),
+                QueryValue(query, "vnp_OrderInfo") ?? transaction.PaymentOrderInfo,
+                payDate);
+
+            await using var dbTransaction = await _paymentDb.Database
+                .BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var affectedRows = await _paymentTransactionRepository.SettleByTxnRefAsync(
+                    txnRef, settlement, cancellationToken);
+                if (affectedRows == 0)
+                {
+                    await dbTransaction.CommitAsync(cancellationToken);
+                    var current = await _paymentTransactionRepository.GetByTxnRefAsync(txnRef,
+                        cancellationToken);
+                    return current?.IsSucceeded == true;
+                }
+
+                var payload = JsonSerializer.Serialize(new
+                {
+                    transaction.PaymentTransactionId,
+                    transaction.PaymentInvoiceId,
+                    transaction.PaymentAccountId,
+                    transaction.PaymentAmount,
+                    Status = settlement.Status,
+                    settlement.PayDate,
+                    settlement.GatewayTransactionNumber,
+                    settlement.BankCode,
+                    settlement.OrderInfo
+                });
+                await _paymentDb.PaymentOutbox.AddAsync(new PaymentOutboxModel(
+                    transaction.PaymentTransactionId,
+                    transaction.PaymentInvoiceId,
+                    $"Payment{settlement.Status}", payload), cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await dbTransaction.CommitAsync(cancellationToken);
+                return succeeded;
+            }
+            catch
+            {
+                await dbTransaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        }
+
         #endregion
 
         #region GET

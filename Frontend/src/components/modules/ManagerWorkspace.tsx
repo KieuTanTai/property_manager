@@ -17,6 +17,7 @@ import {TicketsModule} from "./TicketsModule"
 import {ViolationsModule} from "./ViolationsModule"
 import {DateInput, Modal} from "./shared"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
+import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
 const NAV: {
     id: Module;
@@ -140,6 +141,7 @@ export function ManagerWorkspace({
     const [passwordSaving, setPasswordSaving] = useState(false)
     const [passwordNotice, setPasswordNotice] = useState<string | null>(null)
     const [passwordError, setPasswordError] = useState<string | null>(null)
+    const [isChangingOwnPassword, setIsChangingOwnPassword] = useState(false)
     const isManagementRole = hasRole(roleCodes, "ADMIN", "MANAGER")
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
@@ -147,10 +149,11 @@ export function ManagerWorkspace({
         permissionCodes,
         [],
         PERMISSIONS.contractRegulationCreate,
-        PERMISSIONS.contractRegulationUpdate,
-        PERMISSIONS.contractRegulationRevoke
+        PERMISSIONS.contractRegulationUpdate
     )
-    const canManageRegulations = hasRole(roleCodes, "CUSTOMER", "MANAGER", "ADMIN")
+    // Placeholder until regulation permissions are provisioned in the database: manager/admin
+    // can manage regulations; every other role remains read-only.
+    const canManageRegulations = hasRole(roleCodes, "MANAGER", "ADMIN")
     const canCreateRegulations = hasRegulationPermissions
         ? hasPermission(permissionCodes, PERMISSIONS.contractRegulationCreate)
         : canManageRegulations
@@ -257,6 +260,10 @@ export function ManagerWorkspace({
     const saveOwnProfile = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!profile) return
+        if (ownProfileDraft.phoneNumber.trim() && !isVietnamesePhoneNumberValid(ownProfileDraft.phoneNumber)) {
+            setProfileError(VIETNAMESE_PHONE_NUMBER_ERROR)
+            return
+        }
         setOwnProfileSaving(true)
         setOwnProfileNotice(null)
         setProfileError(null)
@@ -322,6 +329,7 @@ export function ManagerWorkspace({
             setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
             onPasswordChanged()
             setPasswordNotice("Đã cập nhật mật khẩu.")
+            setIsChangingOwnPassword(false)
         } catch (cause) {
             setPasswordError(cause instanceof Error ? cause.message : "Không cập nhật được mật khẩu.")
         } finally {
@@ -371,7 +379,12 @@ export function ManagerWorkspace({
 
                 <div className="border-t px-3 py-4" style={{borderColor: "rgba(255,255,255,0.06)"}}>
                     <div className="flex items-center gap-3 px-2">
-                        <button type="button" onClick={() => setIsAccountDetailsOpen(true)}
+                        <button type="button" onClick={() => {
+                            setIsChangingOwnPassword(false)
+                            setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
+                            setPasswordError(null)
+                            setIsAccountDetailsOpen(true)
+                        }}
                                 aria-label="Xem tài khoản của tôi"
                                 title="Tài khoản của tôi"
                                 className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-blue-400 to-violet-500 text-xs font-bold text-white ring-offset-2 transition hover:ring-2 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400">{profile?.userProfileAvatarUrl ?
@@ -420,7 +433,7 @@ export function ManagerWorkspace({
                     {currentActive === "dashboard" && <Dashboard/>}
                     {currentActive === "statistics" && <StatisticsModule/>}
                     {currentActive === "premises" &&
-                        <PremisesModule roleCodes={roleCodes} permissionCodes={permissionCodes}/>}
+                        <PremisesModule roleCodes={roleCodes} permissionCodes={permissionCodes} accountId={accountId}/>}
                     {currentActive === "contracts" &&
                         <ContractsModule accountId={accountId} readOnly={!can(PERMISSIONS.contractUpdate)}
                                          canCreate={can(PERMISSIONS.contractCreate)}
@@ -452,7 +465,10 @@ export function ManagerWorkspace({
                 </div>
             </main>
             {isAccountDetailsOpen &&
-                <Modal title="Tài khoản của tôi" onClose={() => setIsAccountDetailsOpen(false)} wide>
+                <Modal title="Tài khoản của tôi" onClose={() => {
+                    setIsAccountDetailsOpen(false)
+                    setIsChangingOwnPassword(false)
+                }} wide>
                     <div className="grid gap-4 xl:grid-cols-2">
                         <section className="rounded-lg border border-slate-100 p-4">
                             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Thông tin
@@ -520,13 +536,16 @@ export function ManagerWorkspace({
                                                 dateOfBirth: value
                                             }))}
                                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
-                                        <label className="text-xs text-slate-600">Điện thoại<input maxLength={10}
+                                        <label className="text-xs text-slate-600">Điện thoại<input type="tel" inputMode="numeric" maxLength={10}
+                                                                                                   pattern={VIETNAMESE_PHONE_NUMBER_PATTERN}
                                                                                                    value={ownProfileDraft.phoneNumber}
                                                                                                    onChange={(event) => setOwnProfileDraft((draft) => ({
                                                                                                        ...draft,
                                                                                                        phoneNumber: event.target.value
                                                                                                    }))}
-                                                                                                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                                                                                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+                                            {ownProfileDraft.phoneNumber && !isVietnamesePhoneNumberValid(ownProfileDraft.phoneNumber) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                        </label>
                                         <label className="text-xs text-slate-600 sm:col-span-2">Địa chỉ<input
                                             maxLength={255} value={ownProfileDraft.address}
                                             onChange={(event) => setOwnProfileDraft((draft) => ({
@@ -613,12 +632,20 @@ export function ManagerWorkspace({
                         </section>
                     </div>
                     <section className="mt-4 rounded-lg border border-slate-100 p-4">
-                        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Mật khẩu</h2>
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mật khẩu</h2>
+                            {!isChangingOwnPassword && <button type="button" onClick={() => {
+                                setPasswordError(null)
+                                setPasswordNotice(null)
+                                setIsChangingOwnPassword(true)
+                            }} className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Cập nhật mật khẩu</button>}
+                        </div>
+                        {passwordNotice && <p role="status"
+                                              className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{passwordNotice}</p>}
+                        {isChangingOwnPassword && <>
                         <p className="mb-3 text-xs text-slate-500">{hasPassword ? "Nhập mật khẩu hiện tại để xác nhận thay đổi." : "Tài khoản chưa có mật khẩu. Hãy tạo mật khẩu để có thể đăng nhập bằng email."}</p>
                         {passwordError && <p role="alert"
                                              className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{passwordError}</p>}
-                        {passwordNotice && <p role="status"
-                                              className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{passwordNotice}</p>}
                         <form onSubmit={changeOwnPassword} className="grid gap-3 sm:grid-cols-3">
                             {hasPassword && <label className="text-xs text-slate-600">Mật khẩu hiện tại<input required
                                                                                                               type="password"
@@ -648,10 +675,16 @@ export function ManagerWorkspace({
                                                                                                   }))}
                                                                                                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
                             <div className="sm:col-span-3">
+                                <button type="button" disabled={passwordSaving} onClick={() => {
+                                    setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
+                                    setPasswordError(null)
+                                    setIsChangingOwnPassword(false)
+                                }} className="mr-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Hủy</button>
                                 <button disabled={passwordSaving}
                                         className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{passwordSaving ? "Đang lưu..." : "Cập nhật mật khẩu"}</button>
                             </div>
                         </form>
+                        </>}
                     </section>
                     <div className="mt-4 flex justify-end">
                         <button type="button" onClick={() => setIsAccountDetailsOpen(false)}

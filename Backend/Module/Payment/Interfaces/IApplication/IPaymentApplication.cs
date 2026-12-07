@@ -15,6 +15,9 @@ namespace Payment.Interfaces.IApplication
         Task<IpnResult> ProcessIpnAsync(IQueryCollection query,
             CancellationToken cancellationToken = default);
 
+        Task<bool> ProcessBrowserReturnAsync(IQueryCollection query,
+            CancellationToken cancellationToken = default);
+
         Task<PaymentTransactionModel?> GetReturnResultAsync(IQueryCollection query,
             CancellationToken cancellationToken = default);
 
