@@ -12,5 +12,8 @@ namespace Premise.Interfaces.IRepository.Premise
         Task<IReadOnlyList<RentedPremiseModel>> GetByContractIdAsync(
             Guid contractId,
             CancellationToken cancellationToken = default);
+
+        Task<bool> HasOtherActiveContractAsync(Guid premiseId, Guid excludedContractId,
+            CancellationToken cancellationToken = default);
     }
 }

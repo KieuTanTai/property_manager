@@ -735,12 +735,27 @@ namespace Premise.Application
                 .Where(premise => premise.PremiseStatus == EPremiseStatus.Available && status != EPremiseStatus.Available)
                 .Select(premise => premise.PremiseId)
                 .ToArray();
-            foreach (var premise in premises.Where(premise => premise.PremiseStatus is not (EPremiseStatus.Maintenance or EPremiseStatus.Deleted)))
+            var premisesWithActiveContracts = status == EPremiseStatus.Available
+                ? await GetPremiseIdsWithOtherActiveContractsAsync(links.Select(link => link.PremiseId), contractId,
+                    cancellationToken)
+                : [];
+            foreach (var premise in premises.Where(premise =>
+                         premise.PremiseStatus is not (EPremiseStatus.Maintenance or EPremiseStatus.Deleted)
+                         && (status != EPremiseStatus.Available
+                             || !premisesWithActiveContracts.Contains(premise.PremiseId))))
             {
                 premise.SetPremiseStatus(status);
             }
+            var premiseIdsToInvalidate = premisesLeavingAvailability
+                .Concat(status == EPremiseStatus.Available
+                    ? premises.Where(premise => !premisesWithActiveContracts.Contains(premise.PremiseId)
+                                                && premise.PremiseStatus == EPremiseStatus.Available)
+                        .Select(premise => premise.PremiseId)
+                    : [])
+                .Distinct()
+                .ToArray();
             await _unitOfWork.SaveChangesAsync(cancellationToken);
-            await _chatbotPremiseCacheInvalidator.RemovePremisesAsync(premisesLeavingAvailability, cancellationToken);
+            await _chatbotPremiseCacheInvalidator.RemovePremisesAsync(premiseIdsToInvalidate, cancellationToken);
         }
 
         public async Task ReleaseContractPremisesAsync(
@@ -759,6 +774,8 @@ namespace Premise.Application
                 throw new InvalidOperationException($"No premises to release for contract {contractId}.");
             }
             var premiseIds = rentedPremises.Select(rp => rp.PremiseId).ToList();
+            var premisesWithActiveContracts = await GetPremiseIdsWithOtherActiveContractsAsync(
+                premiseIds, contractId, cancellationToken);
             var premises = await _premiseRepository.GetTrackedByIdsAsync(premiseIds, cancellationToken);
             if (premises.Count == 0)
             {
@@ -766,8 +783,31 @@ namespace Premise.Application
                 throw new InvalidOperationException($"No premises found to release for contract {contractId}.");
             }
             premises = [.. premises.Where(premise => premise.PremiseStatus != EPremiseStatus.Deleted)];
-            foreach (var premise in premises)
+            var releasedPremiseIds = premises
+                .Where(premise => !premisesWithActiveContracts.Contains(premise.PremiseId)
+                                  && premise.PremiseStatus != EPremiseStatus.Available)
+                .Select(premise => premise.PremiseId)
+                .ToArray();
+            foreach (var premise in premises.Where(premise => !premisesWithActiveContracts.Contains(premise.PremiseId)))
                 premise.SetPremiseStatus(EPremiseStatus.Available);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _chatbotPremiseCacheInvalidator.RemovePremisesAsync(releasedPremiseIds, cancellationToken);
+        }
+
+        private async Task<HashSet<Guid>> GetPremiseIdsWithOtherActiveContractsAsync(
+            IEnumerable<Guid> premiseIds,
+            Guid excludedContractId,
+            CancellationToken cancellationToken)
+        {
+            var result = new HashSet<Guid>();
+            foreach (var premiseId in premiseIds.Distinct())
+            {
+                if (await _rentedPremiseRepository.HasOtherActiveContractAsync(
+                        premiseId, excludedContractId, cancellationToken))
+                    result.Add(premiseId);
+            }
+
+            return result;
         }
 
         private async Task EnsurePremiseExistsAsync(
