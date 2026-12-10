@@ -67,7 +67,7 @@ namespace TicketAndNotification.Infrastructure.Repository.TicketRepository
             if (ticket.TicketId == Guid.Empty)
             {
                 var exception = new ArgumentException(
-                    "TicketModel id is required.", nameof(ticket.TicketId));
+                    "TicketModel id is required.", nameof(ticket));
                 _logger.LogLayerError(_logPool, Module, Layer, exception,
                     "Ticket update rejected because the id is missing.");
                 throw exception;

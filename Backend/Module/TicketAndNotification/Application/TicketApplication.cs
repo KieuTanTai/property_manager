@@ -24,6 +24,26 @@ namespace TicketAndNotification.Application
         private readonly ITicketRepository _ticketRepository = ticketRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
+        public async Task<TicketModel> CreateCustomerContractEndRequestAsync(Guid contractId, Guid accountId,
+            string action, string? reason,
+            CancellationToken cancellationToken = default)
+        {
+            if (contractId == Guid.Empty || accountId == Guid.Empty)
+                throw new ArgumentException("Contract and account ids are required.");
+            if (action is not ("Cancel" or "Terminate"))
+                throw new ArgumentException("Contract request action is invalid.", nameof(action));
+
+            var customerMessage = reason?.Trim() ?? string.Empty;
+            var actionMessage = action == "Terminate" ? "yêu cầu chấm dứt hợp đồng" : "yêu cầu hủy hợp đồng";
+            var content = $"{contractId} - {actionMessage} \nlý do: {customerMessage}";
+            if (content.Length > 255)
+                throw new ArgumentException("Lý do yêu cầu quá dài.", nameof(reason));
+
+            var ticket = new TicketModel(accountId, content, ETicketType.Complaint);
+            await _ticketRepository.AddAsync(ticket, cancellationToken);
+            await SaveChangesOrThrowAsync("create contract request ticket", cancellationToken);
+            return ticket;
+        }
 
         #region GET
 

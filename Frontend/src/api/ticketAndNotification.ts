@@ -41,6 +41,8 @@ export const ticketApi = {
         request<NotificationModel[]>(`/notifications/by-recipient/${encodeURIComponent(accountId)}`),
     createTicket: (body: CreateTicketRequest) =>
         request<TicketModel>("/Ticket", {method: "POST", body: JSON.stringify(body)}),
+    requestCustomerContractEnd: (contractId: string, action: "Cancel" | "Terminate", message: string) =>
+        request<TicketModel>("/Ticket/customer-contract-end-request", {method: "POST", body: JSON.stringify({contractId, action, message})}),
     updateTicket: (ticket: TicketModel, isResolved: boolean) =>
         request<TicketModel>("/Ticket", {
             method: "PUT",

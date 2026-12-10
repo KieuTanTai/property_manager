@@ -157,7 +157,9 @@ namespace Shared.Enum
 
         TicketViolationCreate,
 
-        NotificationReadOwn
+        NotificationReadOwn,
+
+        TicketRequestHandle
 
         #endregion
     }

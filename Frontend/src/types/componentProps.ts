@@ -74,6 +74,7 @@ export type TicketsModuleProps = {
     ownOnly?: boolean
     canReadOwn?: boolean
     canCreateViolation?: boolean
+    canHandleContractRequests?: boolean
     notificationsAll?: boolean
     roleCodes?: string[]
 }

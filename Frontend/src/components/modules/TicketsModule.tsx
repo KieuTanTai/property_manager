@@ -59,12 +59,14 @@ export function TicketsModule({
                                   ownOnly = false,
                                   canReadOwn = false,
                                   canCreateViolation = false,
+                                  canHandleContractRequests = false,
                                   notificationsAll = false,
                                   roleCodes = []
                               }: TicketsModuleProps) {
     const mutationVersion = useDatabaseMutationVersion()
     const canCreateTicket = !customerMode && roleCodes.length > 0
     const canViewTickets = !customerMode && (canReadOwn || canCreateTicket || canCreateViolation)
+    const isContractEndRequest = (ticket: TicketModel) => /(?:hủy|chấm dứt) hợp đồng/i.test(ticket.ticketContent)
     const [tickets, setTickets] = useState<TicketModel[]>([])
     const [notifications, setNotifications] = useState<NotificationModel[]>([])
     const [accountDisplayNames, setAccountDisplayNames] = useState<Record<string, string>>({})
@@ -563,13 +565,13 @@ export function TicketsModule({
                         <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Đã xử lý</span> :
                         <div className="flex flex-col items-end gap-2">
                             <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Chưa xử lý</span>
-                            {!ownOnly && <button className={`${button} bg-blue-600 text-white`} disabled={saving}
+                            {!ownOnly && <button className={`${button} bg-blue-600 text-white`} disabled={saving || (isContractEndRequest(ticket) && !canHandleContractRequests)}
                                                  onClick={() => void run(async () => {
                                                      const updated = await ticketApi.updateTicket(ticket, true)
                                                      setTickets((current) => current.map((item) => item.ticketId === updated.ticketId
                                                          ? {...updated, ticketMedias: item.ticketMedias}
                                                          : item))
-                                                 }, "Đã xử lý ticket.")}>Đánh dấu xử lý</button>}
+                                                 }, "Đã xử lý ticket.")}>{isContractEndRequest(ticket) && !canHandleContractRequests ? "Thiếu quyền xử lý" : "Đánh dấu xử lý"}</button>}
                         </div>}</div>
                 {ticket.ticketMedias.length > 0 &&
                     <div className="mt-3 flex flex-wrap gap-2">{ticket.ticketMedias.map((media, index) => <button

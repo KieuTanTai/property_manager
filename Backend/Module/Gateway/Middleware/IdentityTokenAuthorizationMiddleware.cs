@@ -79,17 +79,17 @@ namespace Gateway.Middleware
 
             var statusCode = await _tokenAuthorizationService.AuthorizeAsync(accessToken,
                 context.RequestAborted);
-            if (statusCode is null)
+            if (statusCode is not null)
             {
-                _logger.LogLayerWarning(_logPool, Module, Layer,
-                    "Request rejected because the identity module could not be reached.");
-                await RejectAsync(context, StatusCodes.Status503ServiceUnavailable,
-                    "Identity module is unavailable.");
+                if (statusCode == HttpStatusCode.NoContent) return true;
+                await RejectInvalidAccessTokenAsync(context, statusCode.Value);
                 return false;
             }
 
-            if (statusCode == HttpStatusCode.NoContent) return true;
-            await RejectInvalidAccessTokenAsync(context, statusCode.Value);
+            _logger.LogLayerWarning(_logPool, Module, Layer,
+                "Request rejected because the identity module could not be reached.");
+            await RejectAsync(context, StatusCodes.Status503ServiceUnavailable,
+                "Identity module is unavailable.");
             return false;
         }
 
@@ -134,6 +134,36 @@ namespace Gateway.Middleware
 
         private static async Task<bool> AuthorizeTicketRequestAsync(HttpContext context, string accessToken)
         {
+            if (HttpMethods.IsPut(context.Request.Method)
+                && context.Request.Path.Equals("/api/ticket", StringComparison.OrdinalIgnoreCase)
+                && await RequestContainsCustomerContractRequestAsync(context.Request))
+            {
+                var handlerClaims = ReadTokenClaims(accessToken);
+                var handlerPermissions = handlerClaims.GetValueOrDefault("permissions") ?? [];
+                if (HasPermission(handlerPermissions, "TICKET_REQUEST_HANDLE"))
+                {
+                    return true;
+                }
+                await RejectAsync(context, StatusCodes.Status403Forbidden,
+                    "TICKET_REQUEST_HANDLE permission is required to process this request.");
+                return false;
+            }
+
+            if (HttpMethods.IsPost(context.Request.Method)
+                && context.Request.Path.Equals("/api/ticket/customer-contract-end-request", StringComparison.OrdinalIgnoreCase))
+            {
+                var customerClaims = ReadTokenClaims(accessToken);
+                var customerRoles = customerClaims.GetValueOrDefault("roles") ?? [];
+                var customerPermissions = customerClaims.GetValueOrDefault("permissions") ?? [];
+                if (HasRole(customerRoles, "CUSTOMER") && HasPermission(customerPermissions, "CONTRACT_READ_OWN"))
+                {
+                    return true;
+                }
+                await RejectAsync(context, StatusCodes.Status403Forbidden,
+                    "Customer contract access is required to request contract cancellation or termination.");
+                return false;
+            }
+
             if (!HttpMethods.IsPost(context.Request.Method)
                 || !IsTicketCreationEndpoint(context.Request.Path)) return true;
 
@@ -146,15 +176,37 @@ namespace Gateway.Middleware
             }
 
             var permissions = claims.GetValueOrDefault("permissions") ?? [];
-            if (await RequestContainsViolationTicketAsync(context.Request)
-                && !HasPermission(permissions, "TICKET_VIOLATION_CREATE"))
+            if (!await RequestContainsViolationTicketAsync(context.Request)
+                || HasPermission(permissions, "TICKET_VIOLATION_CREATE"))
             {
-                await RejectAsync(context, StatusCodes.Status403Forbidden,
-                    "TICKET_VIOLATION_CREATE permission is required.");
+                return true;
+            }
+            await RejectAsync(context, StatusCodes.Status403Forbidden,
+                "TICKET_VIOLATION_CREATE permission is required.");
+            return false;
+
+        }
+
+        private static async Task<bool> RequestContainsCustomerContractRequestAsync(HttpRequest request)
+        {
+            request.EnableBuffering();
+            using var reader = new StreamReader(request.Body, leaveOpen: true);
+            var body = await reader.ReadToEndAsync();
+            request.Body.Position = 0;
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                if (!document.RootElement.TryGetProperty("content", out var contentElement)
+                    || contentElement.ValueKind != JsonValueKind.String)
+                    return false;
+                var content = contentElement.GetString() ?? string.Empty;
+                var separatorIndex = content.IndexOf(" - ", StringComparison.Ordinal);
+                return separatorIndex > 0 && Guid.TryParse(content[..separatorIndex], out _);
+            }
+            catch (JsonException)
+            {
                 return false;
             }
-
-            return true;
         }
 
         private static async Task<bool> AuthorizeRegulationRequestAsync(HttpContext context, string accessToken)
@@ -202,7 +254,6 @@ namespace Gateway.Middleware
             var requiredPermission = GetBusinessCatalogPermission(context.Request.Method,
                 context.Request.Path);
             var authorized = isManagementRole
-                             && requiredPermission is not null
                              && HasPermission(permissions, requiredPermission);
 
             if (authorized) return true;
@@ -323,7 +374,7 @@ namespace Gateway.Middleware
                 or "PREMISE_MEDIA_DELETE_HARD";
         }
 
-        private static string? GetBusinessCatalogPermission(string method, PathString path)
+        private static string GetBusinessCatalogPermission(string method, PathString path)
         {
             var value = path.Value ?? string.Empty;
             if (value.Contains("/business-types", StringComparison.OrdinalIgnoreCase))
@@ -388,17 +439,15 @@ namespace Gateway.Middleware
             var claims = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                if (property.Value.ValueKind == JsonValueKind.Array)
+                claims[property.Name] = property.Value.ValueKind switch
                 {
-                    claims[property.Name] = property.Value.EnumerateArray()
-                        .Where(value => value.ValueKind == JsonValueKind.String)
-                        .Select(value => value.GetString()!)
-                        .ToList();
-                }
-                else if (property.Value.ValueKind == JsonValueKind.String)
-                {
-                    claims[property.Name] = [property.Value.GetString()!];
-                }
+                    JsonValueKind.Array => property.Value.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!).ToList(),
+                    JsonValueKind.String => [property.Value.GetString()!],
+                    JsonValueKind.Number => [property.Value.GetRawText()],
+                    JsonValueKind.True => [bool.TrueString],
+                    JsonValueKind.False => [bool.FalseString],
+                    _ => []
+                };
             }
 
             return claims;

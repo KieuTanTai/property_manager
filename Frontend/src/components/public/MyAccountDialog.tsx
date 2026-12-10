@@ -5,6 +5,19 @@ import {identityApi} from "@/api/identity"
 import type {UserSession} from "@/types/session"
 import type {UserProfileModel} from "@/types/identity"
 import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
+import {contractApi} from "@/api/contracts"
+import {loadCursorPages} from "@/utils/pagination"
+import type {ContractModel} from "@/types/contracts"
+import {recordStatuses, statuses} from "@/types/contracts"
+
+const contractStatusCardColors: Record<(typeof statuses)[number], string> = {
+    PendingApproval: "border-amber-200 bg-amber-50 text-amber-700",
+    PendingSignature: "border-blue-200 bg-blue-50 text-blue-700",
+    Signed: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    Canceled: "border-rose-200 bg-rose-50 text-rose-700",
+    Expired: "border-red-200 bg-red-50 text-red-700",
+    Terminated: "border-slate-200 bg-slate-100 text-slate-700",
+}
 
 export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarChanged}: {
     session: UserSession;
@@ -32,6 +45,9 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
     const [saving, setSaving] = useState(false)
     const [avatarFile, setAvatarFile] = useState<File | null>(null)
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+    const [contracts, setContracts] = useState<ContractModel[]>([])
+    const [contractsError, setContractsError] = useState("")
+    const [contractsLoading, setContractsLoading] = useState(true)
     const {isClosing, close} = usePopupTransition(onClose)
 
     useEffect(() => {
@@ -56,6 +72,15 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
         return () => {
             active = false
         }
+    }, [session.accountId])
+
+    useEffect(() => {
+        const controller = new AbortController()
+        void loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal)
+            .then((items) => setContracts(items.filter((contract) => contract.contractAccountId.toLowerCase() === session.accountId.toLowerCase())))
+            .catch((cause) => { if (!controller.signal.aborted) setContractsError(cause instanceof Error ? cause.message : "Không tải được hợp đồng.") })
+            .finally(() => { if (!controller.signal.aborted) setContractsLoading(false) })
+        return () => controller.abort()
     }, [session.accountId])
 
     const startEdit = () => {
@@ -262,6 +287,10 @@ export function MyAccountDialog({session, onClose, onPasswordChanged, onAvatarCh
                     </dl>
                 </section>
             </div>
+            <section className="mt-4 rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Tổng quan hợp đồng</h3><span className="text-xs text-slate-500">Tổng: {contracts.length}</span></div>
+                {contractsError ? <p role="alert" className="text-sm text-rose-700">{contractsError}</p> : contractsLoading ? <p className="text-sm text-slate-500">Đang tải thống kê...</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{statuses.map((status) => <div key={status} className={`flex items-center justify-between rounded-xl border px-4 py-3 ${contractStatusCardColors[status]}`}><span className="text-sm font-medium">{recordStatuses[status]}</span><strong className="text-lg font-semibold">{contracts.filter((contract) => contract.contractStatus === status).length}<span className="ml-1 text-xs font-medium">hợp đồng</span></strong></div>)}</div>}
+            </section>
             <section className="mt-4 rounded-xl border border-slate-200 p-4">
                 <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Mật
                     khẩu</h3>{!isChangingPassword && <button type="button" onClick={() => {

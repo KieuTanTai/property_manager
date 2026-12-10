@@ -47,5 +47,9 @@ namespace TicketAndNotification.Interfaces.Application
         Task<int> UpdateRangeAsync(
             IEnumerable<TicketModel> tickets,
             CancellationToken cancellationToken = default);
+
+        Task<TicketModel> CreateCustomerContractEndRequestAsync(Guid contractId, Guid accountId, string action,
+            string? reason,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -42,6 +42,7 @@ export const PERMISSIONS = {
     ticketReadList: "TICKET_READ_LIST",
     ticketReadOwn: "TICKET_READ_OWN",
     ticketViolationCreate: "TICKET_VIOLATION_CREATE",
+    ticketContractRequestHandle: "TICKET_CONTRACT_REQUEST_HANDLE",
     notificationReadOwn: "NOTIFICATION_READ_OWN",
     notificationDeleteHard: "NOTIFICATION_DELETE_HARD",
 } as const

@@ -31,6 +31,7 @@ import {formatProfileFullName} from "@/scripts/identity"
 import {allowedContractStatuses, canManuallyUpdateExpiredContract, toDateInput} from "@/scripts/contracts.ts"
 import {formatDate, formatDateTime, fmt} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings.ts"
+import {CustomerContractEndAction} from "./CustomerContractEndAction"
 
 const emptyForm: ContractForm = {
     accountId: "",
@@ -51,7 +52,8 @@ export function ContractsModule({
                                     readOnly = false,
                                     canCreate = !readOnly,
                                     canUpdate = !readOnly,
-                                    ownOnly = readOnly
+                                    ownOnly = readOnly,
+                                    canRequestCustomerEnd = ownOnly
                                 }: ContractsModuleProps) {
     const mutationVersion = useDatabaseMutationVersion()
     const hasLoadedContracts = useRef(false)
@@ -633,6 +635,7 @@ export function ContractsModule({
                     </section>
                 </div>
                 <div className="mt-5 flex justify-end gap-2">
+                    {ownOnly && canRequestCustomerEnd && <CustomerContractEndAction contract={selected} onComplete={() => { setModal(null); setNotice("Đã gửi yêu cầu xử lý hợp đồng.") }} />}
                     <button className={`${button} border border-slate-200`} onClick={() => setModal(null)}>Đóng</button>
                     {canUpdate && canEditContract(selected) &&
                         <button className={`${button} bg-blue-600 text-white`} onClick={startEdit}>Chỉnh sửa</button>}

@@ -294,8 +294,14 @@ export function BaseTable<T>({
     useEffect(() => () => updateDebouncedSearch.cancel(), [updateDebouncedSearch])
     const filteredRows = useMemo(() => {
         const query = debouncedSearch.trim().toLocaleLowerCase("vi")
-        if (!query) return rows
-        return rows.filter((row) => JSON.stringify(row).toLocaleLowerCase("vi").includes(query))
+        const filtered = query ? rows.filter((row) => JSON.stringify(row).toLocaleLowerCase("vi").includes(query)) : rows
+        const createdAtKey = filtered.length ? Object.keys(filtered[0] as object).find((key) => /createdat$/i.test(key)) : undefined
+        if (!createdAtKey) return filtered
+        return [...filtered].sort((left, right) => {
+            const leftTime = Date.parse(String((left as Record<string, unknown>)[createdAtKey] ?? ""))
+            const rightTime = Date.parse(String((right as Record<string, unknown>)[createdAtKey] ?? ""))
+            return (Number.isFinite(rightTime) ? rightTime : -Infinity) - (Number.isFinite(leftTime) ? leftTime : -Infinity)
+        })
     }, [debouncedSearch, rows])
     const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize))
     const page = Math.min(requestedPage, pageCount)

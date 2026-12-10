@@ -171,6 +171,20 @@ namespace TicketAndNotification.Presentation.Controller
 
         #region POST
 
+        [HttpPost("customer-contract-end-request")]
+        public async Task<IActionResult> CreateCustomerContractEndRequestAsync(
+            [FromBody] CustomerContractEndRequest request,
+            [FromHeader(Name = "X-Authenticated-Account-Id")] Guid accountId,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return Ok(await _ticketApplication.CreateCustomerContractEndRequestAsync(
+                    request.ContractId, accountId, request.Action, request.Message, cancellationToken));
+            }
+            catch (Exception exception) { return HandleError(exception, "Customer contract request failed."); }
+        }
+
         [HttpPost]
         public async Task<IActionResult> AddAsync(
             [FromBody] CreateTicketRequest request,

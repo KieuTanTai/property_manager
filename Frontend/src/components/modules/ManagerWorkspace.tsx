@@ -438,7 +438,8 @@ export function ManagerWorkspace({
                         <ContractsModule accountId={accountId} readOnly={!can(PERMISSIONS.contractUpdate)}
                                          canCreate={can(PERMISSIONS.contractCreate)}
                                          canUpdate={can(PERMISSIONS.contractUpdate)}
-                                         ownOnly={canViewOwnContracts && !can(PERMISSIONS.contractReadList)}/>}
+                                         ownOnly={canViewOwnContracts && !can(PERMISSIONS.contractReadList)}
+                                         canRequestCustomerEnd={roleCodes.some((role) => role.toLowerCase() === "customer")}/>}
                     {currentActive === "invoices" &&
                         <InvoicesModule roleCodes={roleCodes} permissionCodes={permissionCodes} accountId={accountId}
                                         ownOnly={can(PERMISSIONS.invoiceReadOwn) && !can(PERMISSIONS.invoiceReadList)}/>}
@@ -452,6 +453,7 @@ export function ManagerWorkspace({
                     {currentActive === "tickets" && <TicketsModule accountId={accountId} roleCodes={roleCodes}
                                                                    ownOnly={!canReadAllTickets}
                                                                    canCreateViolation={can(PERMISSIONS.ticketViolationCreate)}
+                                                                   canHandleContractRequests={can(PERMISSIONS.ticketContractRequestHandle)}
                                                                    canReadOwn={canReadOwnTickets}/>}
                     {currentActive === "notifications" &&
                         <TicketsModule key={`notifications-${accountId}`} accountId={accountId} customerMode ownOnly={!isManagementRole}

@@ -105,8 +105,6 @@ Frontend/.cache/
 /docs/api/
 # Keep the invoice violation billing schema requested for this change.
 !/docs/
-!/docs/sql/
-/docs/sql/*
 !/docs/sql/20261204_invoice_violation_and_receipt.sql
 # Keep only the explicitly requested RabbitMQ archive in version control.
 
@@ -115,7 +113,5 @@ Frontend/.cache/
 /postman/
 /.claude/settings.local.json
 /deploy/k8s/README.md
-/docs/md/
-/docs/sql/
-/docs/README-backend-aws.md
 /push-ecr.fish
+/docs/README-backend-aws.md

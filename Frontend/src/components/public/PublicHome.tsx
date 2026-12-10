@@ -23,6 +23,15 @@ const PREMISE_STATUS_TABS = [
     {key: "deleted", label: "Đã xóa"}
 ] as const
 
+const PREMISE_STATUS_LABELS: Record<PublicPremise["status"], string> = {
+    available: "Còn trống",
+    rented: "Đang thuê",
+    reserved: "Đã đặt cọc",
+    pending: "Chờ ký hợp đồng",
+    maintenance: "Bảo trì",
+    deleted: "Đã xóa",
+}
+
 type PremiseStatusTab = (typeof PREMISE_STATUS_TABS)[number]["key"]
 
 const formatArea = (value: string) => value.replace(/m²?$/i, " m²")
@@ -1151,7 +1160,7 @@ export function PublicHome({
                                     vấn</h3>
                                 <p className="mt-2 text-sm leading-6 text-slate-600">
                                     Mặt bằng này hiện đang ở trạng
-                                    thái <strong>{selectedPremise.status === "rented" ? "Đang thuê" : selectedPremise.status === "reserved" ? "Đã đặt cọc" : "Bảo trì"}</strong>.
+                                    thái <strong>{PREMISE_STATUS_LABELS[selectedPremise.status]}</strong>.
                                     Bạn có thể xem thông tin chi tiết, nhưng chưa thể gửi yêu cầu liên hệ cho mặt bằng
                                     này.
                                 </p>
