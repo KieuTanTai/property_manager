@@ -149,4 +149,6 @@ export interface ContractsModuleProps {
     canUpdate?: boolean
     ownOnly?: boolean
     canRequestCustomerEnd?: boolean
+    canSignPendingContract?: boolean
+    canCancelPendingContract?: boolean
 }

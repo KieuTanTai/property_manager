@@ -26,6 +26,9 @@ namespace Contract.Interfaces.IApplication
             IReadOnlyCollection<Guid>? regulationIds = null,
             CancellationToken cancellationToken = default);
 
+        Task<ContractModel> HandleCustomerPendingContractActionAsync(Guid contractId, Guid accountId,
+            string action, CancellationToken cancellationToken = default);
+
         Task<int> TerminateContractAsync(Guid contractId, DateTime terminationDate, CancellationToken cancellationToken = default);
     }
 }

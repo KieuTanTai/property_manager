@@ -88,6 +88,38 @@ namespace Contract.Presentation.Controller
         #region PUT
 
         [RequireHttps]
+        [HttpPost("{contractId:guid}/customer-pending-action")]
+        public async Task<IActionResult> HandleCustomerPendingContractActionAsync(
+            [FromRoute] Guid contractId,
+            [FromBody] CustomerPendingContractActionRequest request,
+            [FromHeader(Name = "X-Authenticated-Account-Id")] Guid accountId,
+            [FromHeader(Name = "X-Internal-Gateway-Key")] string? gatewayKey,
+            [FromServices] IConfiguration configuration,
+            CancellationToken cancellationToken = default)
+        {
+            var expectedKey = configuration["INTERNAL_GATEWAY_API_KEY"];
+            if (string.IsNullOrWhiteSpace(expectedKey)
+                || !string.Equals(expectedKey, gatewayKey, StringComparison.Ordinal))
+                return Unauthorized();
+            if (contractId == Guid.Empty || accountId == Guid.Empty)
+                return BadRequest("Contract and account ids are required.");
+            if (request.Action is not ("Sign" or "Cancel"))
+                return BadRequest("Action must be Sign or Cancel.");
+
+            try
+            {
+                return Ok(await _contractApplication.HandleCustomerPendingContractActionAsync(
+                    contractId, accountId, request.Action, cancellationToken));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogLayerError(_logPool, Module, Layer, ex,
+                    "Customer pending signature action failed.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        [RequireHttps]
         [HttpPut("{contractId:guid}")]
         public async Task<IActionResult> UpdateContractAsync(
             [FromRoute] Guid contractId,

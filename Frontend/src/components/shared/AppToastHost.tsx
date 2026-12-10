@@ -19,6 +19,22 @@ const notificationAppearance = {
         content: "text-sky-800",
         meta: "text-sky-700",
     },
+    ContractSigned: {
+        icon: "contract",
+        border: "border-emerald-200",
+        iconSurface: "bg-emerald-100 text-emerald-700",
+        title: "text-emerald-900",
+        content: "text-emerald-800",
+        meta: "text-emerald-700",
+    },
+    ContractCanceled: {
+        icon: "contract_delete",
+        border: "border-red-400",
+        iconSurface: "bg-red-100 text-red-900",
+        title: "text-red-950",
+        content: "text-red-900",
+        meta: "text-red-800",
+    },
     Other: {
         icon: "notifications",
         border: "border-violet-200",

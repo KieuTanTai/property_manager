@@ -68,6 +68,12 @@ export const contractApi = {
         if (cursor) query.set("cursor", cursor)
         return request<CursorPage<ContractModel>>(`/Contract?${query}`, {signal})
     },
+    handleCustomerPendingContractAction(contractId: string, action: "Sign" | "Cancel") {
+        return request<ContractModel>(`/Contract/${encodeURIComponent(contractId)}/customer-pending-action`, {
+            method: "POST",
+            body: JSON.stringify({action}),
+        })
+    },
     regulations(cursor: string | null = null) {
         const query = new URLSearchParams({pageSize: maxPageLoaded})
         if (cursor) query.set("cursor", cursor)

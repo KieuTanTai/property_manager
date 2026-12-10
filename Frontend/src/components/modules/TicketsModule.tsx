@@ -43,7 +43,20 @@ const ticketTypeBadgeClass: Record<TicketType, string> = {
     Violation: "bg-rose-50 text-rose-700 ring-rose-200",
     Feedback: "bg-violet-50 text-violet-700 ring-violet-200",
 }
-const notificationLabel: Record<NotificationType, string> = {Violation: "Vi phạm", Ticket: "Yêu cầu", Other: "Khác"}
+const notificationLabel: Record<NotificationType, string> = {
+    Violation: "Vi phạm",
+    Ticket: "Yêu cầu",
+    ContractSigned: "Hợp đồng đã ký",
+    ContractCanceled: "Hợp đồng đã hủy",
+    Other: "Khác",
+}
+const notificationBadgeClass: Record<NotificationType, string> = {
+    Violation: "bg-rose-50 text-rose-700 ring-rose-200",
+    Ticket: "bg-sky-50 text-sky-700 ring-sky-200",
+    ContractSigned: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    ContractCanceled: "bg-red-100 text-red-900 ring-red-400",
+    Other: "bg-violet-50 text-violet-700 ring-violet-200",
+}
 const notificationRoleLabel: Record<NotificationRecipientRole, string> = {
     Admin: "Admin",
     Manager: "Manager",
@@ -680,7 +693,7 @@ export function TicketsModule({
                         <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0">
                                 <div className="mb-2 flex flex-wrap items-center gap-2"><span
-                                    className="rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">{notificationLabel[item.notificationType]}</span><span
+                                    className={`rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${notificationBadgeClass[item.notificationType]}`}>{notificationLabel[item.notificationType]}</span><span
                                     className="font-mono text-xs text-slate-400">{item.notificationId}</span><span
                                     className="text-xs text-slate-500">Người gửi: {accountDisplayName(item.notificationSenderAccountId)}</span>
                                 </div>

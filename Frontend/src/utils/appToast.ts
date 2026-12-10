@@ -1,7 +1,7 @@
 export type AppToast = {
     id?: string
     kind: "notification" | "payment"
-    notificationType?: "Violation" | "Ticket" | "Other"
+    notificationType?: "Violation" | "Ticket" | "Other" | "ContractSigned" | "ContractCanceled"
     title?: string
     content: string
     meta?: string

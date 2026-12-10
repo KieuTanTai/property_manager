@@ -132,6 +132,36 @@ namespace Contract.Application
 
         #endregion
 
+        public async Task<ContractModel> HandleCustomerPendingContractActionAsync(Guid contractId, Guid accountId,
+            string action, CancellationToken cancellationToken = default)
+        {
+            if (contractId == Guid.Empty || accountId == Guid.Empty)
+                throw new ArgumentException("Contract and account ids are required.");
+
+            var requestedStatus = action switch
+            {
+                "Sign" => EContractStatus.Signed,
+                "Cancel" => EContractStatus.Canceled,
+                _ => throw new ArgumentException("Action must be Sign or Cancel.", nameof(action))
+            };
+
+            var current = await _contractRepository.GetByIdAsync(contractId, cancellationToken)
+                          ?? throw new KeyNotFoundException("Contract was not found.");
+            if (current.ContractAccountId != accountId)
+                throw new UnauthorizedAccessException("This contract does not belong to the authenticated customer.");
+            var validAction = current.ContractStatus switch
+            {
+                EContractStatus.PendingSignature => requestedStatus is EContractStatus.Signed or EContractStatus.Canceled,
+                _ => false
+            };
+            if (!validAction)
+                throw new InvalidOperationException("Customer action does not match the contract's pending state.");
+
+            current.SetContractStatus(requestedStatus);
+            if (requestedStatus != EContractStatus.Canceled) current.SetContractTerminationDate(null);
+            return await UpdateContractAsync(current, cancellationToken: cancellationToken);
+        }
+
         #region TERMINATED
 
         public async Task<int> TerminateContractAsync(Guid contractId, DateTime terminationDate,

@@ -1,5 +1,5 @@
 export type TicketType = "Review" | "Complaint" | "Violation" | "Feedback"
-export type NotificationType = "Violation" | "Ticket" | "Other"
+export type NotificationType = "Violation" | "Ticket" | "Other" | "ContractSigned" | "ContractCanceled"
 export type NotificationRecipientRole = "Admin" | "Manager" | "Inspector" | "Employee" | "Customer"
 
 export type TicketMediaModel = {

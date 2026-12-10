@@ -20,11 +20,15 @@ const SESSION_CHECK_INTERVAL_MS = 15 * 1000
 const notificationTypeLabel: Record<NonNullable<RealtimeNotificationPayload["notificationType"]>, string> = {
     Violation: "Vi phạm",
     Ticket: "Yêu cầu",
+    ContractSigned: "Hợp đồng đã ký",
+    ContractCanceled: "Hợp đồng đã hủy",
     Other: "Khác",
 }
 function normalizeNotificationType(value: unknown): keyof typeof notificationTypeLabel {
     if (value === "Violation" || value === 0 || value === "0") return "Violation"
     if (value === "Ticket" || value === 1 || value === "1") return "Ticket"
+    if (value === "ContractSigned" || value === 3 || value === "3") return "ContractSigned"
+    if (value === "ContractCanceled" || value === 4 || value === "4") return "ContractCanceled"
     return "Other"
 }
 

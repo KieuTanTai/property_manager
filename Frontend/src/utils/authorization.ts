@@ -25,6 +25,8 @@ export const PERMISSIONS = {
     contractReadOwn: "CONTRACT_READ_OWN",
     contractCreate: "CONTRACT_CREATE",
     contractUpdate: "CONTRACT_UPDATE",
+    contractSign: "CONTRACT_SIGN",
+    contractCancel: "CONTRACT_CANCEL",
     contractRegulationRead: "CONTRACT_REGULATION_READ",
     contractRegulationReadOwn: "CONTRACT_REGULATION_READ_OWN",
     contractRegulationCreate: "CONTRACT_REGULATION_CREATE",

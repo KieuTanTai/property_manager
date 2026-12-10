@@ -40,6 +40,7 @@ namespace Gateway.Middleware
             if (!await ValidateAccessTokenAsync(context, accessToken)) return;
             if (!await EstablishAuthenticatedIdentityAsync(context, accessToken)) return;
             if (!await AuthorizeTicketRequestAsync(context, accessToken)) return;
+            if (!await AuthorizeCustomerPendingContractActionAsync(context, accessToken)) return;
             if (!await AuthorizeRegulationRequestAsync(context, accessToken)) return;
             if (!await AuthorizeBusinessCatalogRequestAsync(context, accessToken)) return;
             if (!await AuthorizePremiseManagementRequestAsync(context, accessToken)) return;
@@ -131,6 +132,66 @@ namespace Gateway.Middleware
         #endregion
 
         #region Request Authorization
+
+        private static async Task<bool> AuthorizeCustomerPendingContractActionAsync(
+            HttpContext context, string accessToken)
+        {
+            if (!HttpMethods.IsPost(context.Request.Method)
+                || !IsCustomerPendingContractActionEndpoint(context.Request.Path))
+                return true;
+
+            var action = await ReadCustomerSignatureActionAsync(context.Request);
+            var permission = action switch
+            {
+                "Sign" => "CONTRACT_SIGN",
+                "Cancel" => "CONTRACT_CANCEL",
+                _ => null
+            };
+            var claims = ReadTokenClaims(accessToken);
+            var roles = claims.GetValueOrDefault("roles") ?? [];
+            var permissions = claims.GetValueOrDefault("permissions") ?? [];
+            if (permission is not null
+                && HasRole(roles, "CUSTOMER")
+                && HasPermission(permissions, "CONTRACT_READ_OWN")
+                && HasPermission(permissions, permission))
+                return true;
+
+            await RejectAsync(context, permission is null ? StatusCodes.Status400BadRequest : StatusCodes.Status403Forbidden,
+                permission is null
+                    ? "Action must be Sign or Cancel."
+                    : $"Customer role with {permission} permission is required.");
+            return false;
+        }
+
+        private static bool IsCustomerPendingContractActionEndpoint(PathString path)
+        {
+            var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+            return segments.Length == 4
+                   && segments[0].Equals("api", StringComparison.OrdinalIgnoreCase)
+                   && segments[1].Equals("contract", StringComparison.OrdinalIgnoreCase)
+                   && Guid.TryParse(segments[2], out _)
+                   && segments[3].Equals("customer-pending-action", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static async Task<string?> ReadCustomerSignatureActionAsync(HttpRequest request)
+        {
+            request.EnableBuffering();
+            try
+            {
+                using var document = await JsonDocument.ParseAsync(request.Body,
+                    cancellationToken: request.HttpContext.RequestAborted);
+                request.Body.Position = 0;
+                return document.RootElement.TryGetProperty("action", out var action)
+                       && action.ValueKind == JsonValueKind.String
+                    ? action.GetString()
+                    : null;
+            }
+            catch (JsonException)
+            {
+                request.Body.Position = 0;
+                return null;
+            }
+        }
 
         private static async Task<bool> AuthorizeTicketRequestAsync(HttpContext context, string accessToken)
         {

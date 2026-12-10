@@ -6,6 +6,10 @@ namespace Shared.Enum
 
         Ticket,
 
-        Other
+        Other,
+
+        ContractSigned,
+
+        ContractCanceled
     }
 }

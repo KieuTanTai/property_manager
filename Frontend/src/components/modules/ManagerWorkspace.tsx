@@ -439,7 +439,9 @@ export function ManagerWorkspace({
                                          canCreate={can(PERMISSIONS.contractCreate)}
                                          canUpdate={can(PERMISSIONS.contractUpdate)}
                                          ownOnly={canViewOwnContracts && !can(PERMISSIONS.contractReadList)}
-                                         canRequestCustomerEnd={roleCodes.some((role) => role.toLowerCase() === "customer")}/>}
+                                         canRequestCustomerEnd={roleCodes.some((role) => role.toLowerCase() === "customer")}
+                                         canSignPendingContract={can(PERMISSIONS.contractSign)}
+                                         canCancelPendingContract={can(PERMISSIONS.contractCancel)}/>}
                     {currentActive === "invoices" &&
                         <InvoicesModule roleCodes={roleCodes} permissionCodes={permissionCodes} accountId={accountId}
                                         ownOnly={can(PERMISSIONS.invoiceReadOwn) && !can(PERMISSIONS.invoiceReadList)}/>}
