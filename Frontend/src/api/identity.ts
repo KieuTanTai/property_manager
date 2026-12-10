@@ -12,6 +12,7 @@ import type {
 } from "@/types/identity"
 import {createApiHeaders} from "@/api/authHeaders"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
+import {notifyDatabaseMutation} from "@/api/mutationObserver"
 
 // All frontend API traffic enters through the Gateway.
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "")
@@ -26,6 +27,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         if (error instanceof DOMException && error.name === "AbortError") throw error
         throw new Error(networkErrorMessage("Identity API"))
     }
+
+    notifyDatabaseMutation(response, init, `${apiBase}${path}`)
 
     if (!response.ok) {
         throw new Error(apiErrorMessage(response.status, await response.text(), "Identity request failed."))

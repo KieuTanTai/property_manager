@@ -6,6 +6,7 @@ import {BaseTable, ContractStatusBadge, InvoiceStatusBadge, ModulePageHeader, Pr
 import {formatProfileFullName} from "@/scripts/identity"
 import {formatCompactNumber, formatDate, fmt} from "@/scripts/format"
 import {identityApi} from "@/api/identity"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import type {AccountModel} from "@/types/identity"
 import type {AccountProfileOption} from "@/types/identity"
 import type {Contract, Invoice, Violation} from "@/types/modules"
@@ -119,6 +120,7 @@ function toPremiseStatus(status: PremiseModel["premiseStatus"]): PremiseStatus {
 }
 
 export function StatisticsModule() {
+    const mutationVersion = useDatabaseMutationVersion()
     const [activeTab, setActiveTab] =
         useState<"accounts" | "finance" | "premises" | "contracts" | "violations">(
             "finance",
@@ -149,7 +151,7 @@ export function StatisticsModule() {
     useEffect(() => {
         if (!["finance", "contracts", "violations"].includes(activeTab)) return
         const controller = new AbortController()
-        setAnalyticsLoading(true)
+        if (mutationVersion === 0) setAnalyticsLoading(true)
         setAnalyticsError(null)
         void Promise.all([
             loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal),
@@ -170,7 +172,7 @@ export function StatisticsModule() {
             if (!controller.signal.aborted) setAnalyticsLoading(false)
         })
         return () => controller.abort()
-    }, [activeTab])
+    }, [activeTab, mutationVersion])
 
     useEffect(() => {
         if (!["finance", "contracts", "violations"].includes(activeTab)) return
@@ -188,13 +190,13 @@ export function StatisticsModule() {
         return () => {
             isCurrent = false
         }
-    }, [activeTab])
+    }, [activeTab, mutationVersion])
 
     useEffect(() => {
         if (activeTab !== "premises") return
 
         let isCurrent = true
-        setPremisesLoading(true)
+        if (mutationVersion === 0) setPremisesLoading(true)
         setPremisesError(null)
         void Promise.all([premiseApi.getPremise(), premiseApi.getLocations()])
             .then(([premiseItems, locationItems]) => {
@@ -212,13 +214,13 @@ export function StatisticsModule() {
         return () => {
             isCurrent = false
         }
-    }, [activeTab, premisesReload])
+    }, [activeTab, premisesReload, mutationVersion])
 
     useEffect(() => {
         if (activeTab !== "accounts") return
 
         let isCurrent = true
-        setAccountsLoading(true)
+        if (mutationVersion === 0) setAccountsLoading(true)
         setAccountsError(null)
         void identityApi.getAllAccountsForStatistics()
             .then((items) => {
@@ -235,7 +237,7 @@ export function StatisticsModule() {
         return () => {
             isCurrent = false
         }
-    }, [activeTab, accountsReload])
+    }, [activeTab, accountsReload, mutationVersion])
 
     const tabs = [
         {id: "finance" as const, label: "Tài chính"},

@@ -15,6 +15,7 @@ import type {
     TicketType,
 } from "@/types/tickets"
 import {ticketApi} from "@/api/ticketAndNotification"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {APP_SETTINGS} from "@/config/appSettings"
 import {
     FormField,
@@ -61,6 +62,7 @@ export function TicketsModule({
                                   notificationsAll = false,
                                   roleCodes = []
                               }: TicketsModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const canCreateTicket = !customerMode && roleCodes.length > 0
     const canViewTickets = !customerMode && (canReadOwn || canCreateTicket || canCreateViolation)
     const [tickets, setTickets] = useState<TicketModel[]>([])
@@ -204,7 +206,7 @@ export function TicketsModule({
         }
 
         let isCurrent = true
-        setLoadingTickets(true)
+        if (mutationVersion === 0) setLoadingTickets(true)
         setTicketLoadError(null)
         void ticketApi.tickets().then((items) => {
             if (isCurrent) setTickets([...items].sort((left, right) =>
@@ -219,7 +221,7 @@ export function TicketsModule({
         return () => {
             isCurrent = false
         }
-    }, [canViewTickets, customerMode, ticketReload])
+    }, [canViewTickets, customerMode, ticketReload, mutationVersion])
 
     useEffect(() => {
         if (!customerMode) {
@@ -235,7 +237,7 @@ export function TicketsModule({
         }
 
         let isCurrent = true
-        setLoadingNotifications(true)
+        if (mutationVersion === 0) setLoadingNotifications(true)
         setNotificationLoadError(null)
         const loadNotifications = notificationsAll
             ? ticketApi.notifications()
@@ -255,7 +257,7 @@ export function TicketsModule({
         return () => {
             isCurrent = false
         }
-    }, [accountId, customerMode, notificationReload, notificationsAll])
+    }, [accountId, customerMode, notificationReload, notificationsAll, mutationVersion])
 
     useEffect(() => {
         if (modal !== "notification") return

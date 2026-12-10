@@ -1,6 +1,7 @@
 import type {SubmitEvent} from "react"
 import {useEffect, useMemo, useState} from "react"
 import {contractApi} from "@/api/contracts"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {identityApi} from "@/api/identity"
 import type {ContractModel, ContractViolationModel} from "@/types/contracts"
 import type {AccountProfileOption} from "@/types/identity"
@@ -38,6 +39,7 @@ export function ViolationsModule({
                                      canUpdate = !readOnly,
                                      ownOnly = readOnly
                                  }: ViolationsModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const [contracts, setContracts] = useState<ContractModel[]>([])
     const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
     const [violations, setViolations] = useState<Violation[]>([])
@@ -69,14 +71,18 @@ export function ViolationsModule({
             const mapped = violationItems.map((item: ContractViolationModel) =>
                 mapContractViolationToView(item, contractById.get(item.contractId)?.contractAccountId ?? "—"),
             )
-            setViolations(filterViolationsForAccount(mapped, contractItems, accountId, ownOnly))
+            const visibleViolations = filterViolationsForAccount(mapped, contractItems, accountId, ownOnly)
+            setViolations(visibleViolations)
+            setSelected((current) => current
+                ? visibleViolations.find((item) => item.id === current.id) ?? null
+                : current)
         }).catch((cause: unknown) => {
             if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không tải được danh sách vi phạm.")
         }).finally(() => {
             if (!controller.signal.aborted) setIsLoading(false)
         })
         return () => controller.abort()
-    }, [accountId, ownOnly])
+    }, [accountId, ownOnly, mutationVersion])
 
     useEffect(() => {
         if (ownOnly) {

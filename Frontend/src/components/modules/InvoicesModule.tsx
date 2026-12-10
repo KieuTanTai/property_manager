@@ -6,6 +6,7 @@ import {contractApi} from "@/api/contracts"
 import {loadInvoicesModuleData, toUiReceipt} from "@/api/invoices"
 import {premiseApi} from "@/api/premise"
 import {identityApi} from "@/api/identity"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
 import type {ContractPremiseOption, PremiseModel} from "@/types/premise"
 import type {AccountProfileOption} from "@/types/identity"
@@ -39,6 +40,7 @@ function defaultInvoiceDueDate(paymentDate: string) {
 }
 
 export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: InvoicesModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
     const isCustomer = hasRole(roleCodes, "CUSTOMER")
@@ -146,6 +148,12 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 setReceipts(data.receipts)
                 setContracts(data.contracts)
                 setPremises(data.premises)
+                setSelected((current) => current
+                    ? data.invoices.find((invoice) => invoice.invoiceId === current.invoiceId) ?? null
+                    : current)
+                setSelectedReceipt((current) => current
+                    ? data.receipts.find((receipt) => receipt.receiptId === current.receiptId) ?? null
+                    : current)
             })
             .catch((loadError: unknown) => {
                 if (isActive && !controller.signal.aborted) {
@@ -160,7 +168,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             controller.abort()
             if (loadControllerRef.current === controller) loadControllerRef.current = null
         }
-    }, [canCreateInvoice, canReadReceipts])
+    }, [canCreateInvoice, canReadReceipts, mutationVersion])
 
     useEffect(() => {
         if (ownOnly) {
@@ -819,10 +827,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </select>
                         </FormField>
                         <FormField label="Ngày lập">
-                            <DateInput className={inputCls} required value={invoiceForm.paymentDate} disabled/>
+                            <DateInput className={inputCls} required value={invoiceForm.paymentDate} onChange={() => {}} disabled/>
                         </FormField>
                         <FormField label="Ngày đến hạn (1 tháng + 5 ngày)">
-                            <DateInput className={inputCls} required value={invoiceForm.dueDate} disabled/>
+                            <DateInput className={inputCls} required value={invoiceForm.dueDate} onChange={() => {}} disabled/>
                         </FormField>
                     </div>
 
@@ -1009,10 +1017,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     />
                                 </FormField>
                                 <FormField label="Ngày lập">
-                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate} disabled/>
+                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate} onChange={() => {}} disabled/>
                                 </FormField>
                                 <FormField label="Ngày đến hạn">
-                                    <DateInput className={inputCls} required value={invoiceForm.dueDate} disabled/>
+                                    <DateInput className={inputCls} required value={invoiceForm.dueDate} onChange={() => {}} disabled/>
                                 </FormField>
                                 <FormField label="Trạng thái">
                                     <select

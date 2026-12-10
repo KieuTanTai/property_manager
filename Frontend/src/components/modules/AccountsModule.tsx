@@ -1,5 +1,5 @@
 import type {SubmitEvent} from "react"
-import {useCallback, useEffect, useMemo, useState} from "react"
+import {useCallback, useEffect, useMemo, useRef, useState} from "react"
 import debounce from "lodash.debounce"
 import {identityApi} from "@/api/identity.ts"
 import {compressImageToDataUrl} from "@/utils/compressImage"
@@ -12,6 +12,7 @@ import {hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {avatarDisplayUrl, fallbackAvatarUrl, isStoredImageReference} from "@/utils/avatar"
 import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 import type {AccountsModuleProps, AvatarUploaderProps} from "@/types/componentProps"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 
 const buttonCls = "rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
 function AvatarUploader({file, currentUrl, disabled, onChange}: AvatarUploaderProps) {
@@ -68,6 +69,7 @@ function toProfileDraft(profile: UserProfileModel | null): AccountProfileDraft {
 }
 
 export function AccountsModule({currentAccountId, roleCodes = [], permissionCodes = []}: AccountsModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const [subTab, setSubTab] = useState<"accounts" | "roles" | "permissions">("accounts")
     const isAdmin = hasRole(roleCodes, "ADMIN")
     const isManager = hasRole(roleCodes, "MANAGER")
@@ -117,9 +119,10 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    const hasLoadedPage = useRef(false)
 
-    const loadPage = useCallback(async () => {
-        setLoading(true)
+    const loadPage = useCallback(async (showLoading = true) => {
+        if (showLoading) setLoading(true)
         setError(null)
         try {
             const [roleList, permissionList] = await Promise.all([
@@ -141,11 +144,15 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 cursor = page.isHasMore ? page.nextCursor : null
             } while (cursor)
 
-            setAccounts(accountItems.map((account) => ({
+            const mappedAccounts = accountItems.map((account) => ({
                 ...account,
                 roles: roleList.filter((role) => account.roleCodes.includes(role.roleCode)),
                 additionalPermissions: permissionList.filter((permission) => account.permissionCodes.includes(permission.permissionCode)),
-            })))
+            }))
+            setAccounts(mappedAccounts)
+            setSelectedAccount((current) => current
+                ? mappedAccounts.find((account) => account.accountId === current.accountId) ?? null
+                : current)
             setSelectedRoleId((current) => current || roleList[0]?.roleId || "")
             setCreateForm((current) => ({...current, roleId: current.roleId || roleList[0]?.roleId || ""}))
         } catch (cause) {
@@ -168,8 +175,9 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     }, [status])
 
     useEffect(() => {
-        void loadPage()
-    }, [loadPage])
+        void loadPage(!hasLoadedPage.current)
+        hasLoadedPage.current = true
+    }, [loadPage, mutationVersion])
 
     const selectedRole = roles.find((role) => role.roleId === selectedRoleId) ?? null
     const existingRolePermissionIds = new Set(selectedRole?.permissions.map((permission) => permission.permissionId) ?? [])

@@ -3,13 +3,14 @@ import {APP_SETTINGS} from "@/config/appSettings"
 import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
-import type {PublicPremise} from "@/types/premise"
+import type {PremiseDetailsModel, PublicPremise} from "@/types/premise"
 import type {ContactInfoModel} from "@/types/contracts"
 import {Modal, PremiseStatusBadge, premiseStatusSurface, ProcessingForm, usePopupTransition} from "../modules/shared"
 import {PublicHomeProps} from "@/components/public/types.ts";
 import debounce from "lodash.debounce"
 import {MyAccountDialog} from "./MyAccountDialog"
 import {PremiseLocationMap} from "./PremiseLocationMap"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
 const PREMISE_STATUS_TABS = [
@@ -37,6 +38,22 @@ const cityFromLocation = (location: string) => {
     return (segments[segments.length - 1] ?? location).replace(/^(?:tp\.?|thành phố|tỉnh)\s*/i, "").trim()
 }
 
+function mergePremiseDetails(fallback: PublicPremise, details: PremiseDetailsModel): PublicPremise {
+    return {
+        ...fallback,
+        name: details.premise.premiseName,
+        basePrice: details.premise.premiseBasePrice,
+        floor: details.premise.premiseFloor,
+        position: details.premise.premisePosition,
+        area: details.premise.premiseArea,
+        status: details.premise.premiseStatus.toLowerCase() as PublicPremise["status"],
+        locationId: details.premise.premiseLocationId,
+        location: details.location?.locationAddress ?? "",
+        description: details.premise.premiseDescription ?? "",
+        media: details.images.map((image) => ({id: image.imageId, url: image.imageUrl})),
+    }
+}
+
 export function PublicHome({
                                onManager,
                                onCustomerLogin,
@@ -46,6 +63,7 @@ export function PublicHome({
                                onLogout,
                                onPasswordChanged
                            }: PublicHomeProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const managerNavigationDisabled = Boolean(session && session.roleCodes.length === 0)
     const [query, setQuery] = useState("")
     const [areaRange, setAreaRange] = useState<[number, number] | null>(null)
@@ -128,11 +146,17 @@ export function PublicHome({
     const [contactSuccess, setContactSuccess] = useState<string | null>(null)
     const [contactSending, setContactSending] = useState(false)
     const [selectedPremise, setSelectedPremise] = useState<PublicPremise | null>(null)
+    const [isCheckingPremiseStatus, setIsCheckingPremiseStatus] = useState(false)
+    const premiseDetailLoadSequence = useRef(0)
     const {
         isClosing: isPremiseClosing,
         close: closePremise,
         reopen: reopenPremise
-    } = usePopupTransition(() => setSelectedPremise(null))
+    } = usePopupTransition(() => {
+        premiseDetailLoadSequence.current += 1
+        setIsCheckingPremiseStatus(false)
+        setSelectedPremise(null)
+    })
     const [ownerContact, setOwnerContact] = useState<ContactInfoModel | null>(null)
     const [activeMediaIndex, setActiveMediaIndex] = useState(0)
     const [isImageFullscreen, setIsImageFullscreen] = useState(false)
@@ -161,7 +185,9 @@ export function PublicHome({
         void premiseApi.getPublicPremises(controller.signal).then((premises) => {
             if (active) {
                 setAllPremises(premises)
-                onPremisesLoaded(premises)
+                setSelectedPremise((current) => current
+                    ? premises.find((premise) => premise.id === current.id) ?? null
+                    : current)
             }
         }).catch((cause) => {
             if (active && !controller.signal.aborted) {
@@ -175,7 +201,47 @@ export function PublicHome({
             active = false
             controller.abort()
         }
-    }, [onPremisesLoaded])
+    }, [mutationVersion, onPremisesLoaded])
+
+    useEffect(() => {
+        onPremisesLoaded(allPremises)
+    }, [allPremises, onPremisesLoaded])
+
+    useEffect(() => {
+        let active = true
+        const refreshStatuses = async () => {
+            try {
+                const premises = await premiseApi.getPremise()
+                if (!active) return
+                const statusById = new Map(premises.map((premise) => [
+                    premise.premiseId,
+                    premise.premiseStatus.toLowerCase() as PublicPremise["status"],
+                ]))
+                setAllPremises((current) => current.map((premise) => {
+                    const status = statusById.get(premise.id)
+                    return status ? {...premise, status} : premise
+                }))
+                setSelectedPremise((current) => {
+                    if (!current) return current
+                    const status = statusById.get(current.id)
+                    return status ? {...current, status} : current
+                })
+            } catch {
+                // Keep the last successfully loaded public data and retry on the next refresh.
+            }
+        }
+
+        const refreshIfVisible = () => {
+            if (document.visibilityState === "visible") void refreshStatuses()
+        }
+        const timer = window.setInterval(refreshIfVisible, 15_000)
+        window.addEventListener("focus", refreshIfVisible)
+        return () => {
+            active = false
+            window.clearInterval(timer)
+            window.removeEventListener("focus", refreshIfVisible)
+        }
+    }, [])
     useEffect(() => {
         let isCurrent = true
         void contractApi.contactInfos().then((contacts) => {
@@ -273,12 +339,26 @@ export function PublicHome({
     )
 
     const openPremise = (premise: PublicPremise) => {
+        const loadSequence = ++premiseDetailLoadSequence.current
         setContactPremiseId(premise.id)
         setContactError(null)
         setActiveMediaIndex(0)
         setIsImageFullscreen(false)
         reopenPremise()
         setSelectedPremise(premise)
+        setIsCheckingPremiseStatus(true)
+        void premiseApi.getDetailsById(premise.id).then((details) => {
+            if (loadSequence !== premiseDetailLoadSequence.current) return
+            const latest = mergePremiseDetails(premise, details)
+            setSelectedPremise(latest)
+            setAllPremises((current) => current.map((item) => item.id === latest.id ? latest : item))
+        }).catch(() => {
+            if (loadSequence === premiseDetailLoadSequence.current) {
+                setContactError("Không thể kiểm tra trạng thái mặt bằng. Vui lòng thử lại.")
+            }
+        }).finally(() => {
+            if (loadSequence === premiseDetailLoadSequence.current) setIsCheckingPremiseStatus(false)
+        })
     }
 
     const sendInquiry = async (event: React.SubmitEvent<HTMLFormElement>) => {
@@ -315,8 +395,19 @@ export function PublicHome({
         }
     }
 
-    const requestPremiseConsultation = () => {
-        if (!selectedPremise || selectedPremise.status !== "available") return
+    const requestPremiseConsultation = async () => {
+        if (!selectedPremise || selectedPremise.status !== "available" || isCheckingPremiseStatus) return
+        try {
+            const details = await premiseApi.getDetailsById(selectedPremise.id)
+            const latest = mergePremiseDetails(selectedPremise, details)
+            setSelectedPremise(latest)
+            setAllPremises((current) => current.map((premise) => premise.id === latest.id ? latest : premise))
+            if (latest.status !== "available") return
+        } catch {
+            setContactError("Không thể xác nhận trạng thái mặt bằng. Vui lòng thử lại.")
+            return
+        }
+
         setContactPremiseId(selectedPremise.id)
         closePremise()
         window.setTimeout(() => {
@@ -1050,9 +1141,9 @@ export function PublicHome({
                             <div className="rounded-xl border border-emerald-200 bg-emerald-100/70 p-4 lg:col-span-2">
                                 <p className="text-sm leading-6 text-slate-700">Mặt bằng đang còn trống và có thể tiếp
                                     nhận yêu cầu tư vấn.</p>
-                                <button type="button" onClick={requestPremiseConsultation}
-                                        className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25">
-                                    Yêu cầu tư vấn <span className="material-symbols-outlined text-base"
+                                <button type="button" onClick={requestPremiseConsultation} disabled={isCheckingPremiseStatus}
+                                        className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25 disabled:cursor-wait disabled:opacity-60">
+                                    {isCheckingPremiseStatus ? "Đang kiểm tra trạng thái..." : "Yêu cầu tư vấn"} <span className="material-symbols-outlined text-base"
                                                          aria-hidden="true">arrow_forward</span>
                                 </button>
                             </div> : <div className="rounded-2xl border border-slate-100 bg-slate-50 p-6 lg:col-span-2">

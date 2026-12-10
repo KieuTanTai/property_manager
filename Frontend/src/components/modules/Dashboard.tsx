@@ -3,6 +3,7 @@ import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
 import {ticketApi} from "@/api/ticketAndNotification"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import type {PremiseModel} from "@/types/premise"
 import {fmt} from "@/scripts/format.ts"
 import type {PremiseStatus} from "@/types/premise"
@@ -25,6 +26,7 @@ function StatCard({label, value, sub, color}: StatCardProps) {
 }
 
 export function Dashboard() {
+    const mutationVersion = useDatabaseMutationVersion()
     const [data, setData] = useState<DashboardData>({premises: [], contracts: [], invoices: [], tickets: [], customerAccounts: []})
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
@@ -45,7 +47,7 @@ export function Dashboard() {
             if (!controller.signal.aborted) setIsLoading(false)
         })
         return () => controller.abort()
-    }, [])
+    }, [mutationVersion])
 
     const rented = data.premises.filter((premise) => premise.premiseStatus === "Rented").length
     const available = data.premises.filter((premise) => premise.premiseStatus === "Available").length

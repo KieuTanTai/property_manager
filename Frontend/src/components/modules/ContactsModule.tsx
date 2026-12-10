@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react"
 import type {ContactInfoModel, ContactInfoRequest} from "@/types/contracts"
 import {contractApi} from "@/api/contracts.ts"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm} from "./shared"
 import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
 
@@ -12,6 +13,7 @@ const emptyForm: ContactInfoRequest = {
 }
 
 export function ContactsModule() {
+    const mutationVersion = useDatabaseMutationVersion()
     const [contacts, setContacts] = useState<ContactInfoModel[]>([])
     const [selected, setSelected] = useState<ContactInfoModel | null>(null)
     const [form, setForm] = useState<ContactInfoRequest>(emptyForm)
@@ -25,7 +27,12 @@ export function ContactsModule() {
         let active = true
         contractApi.contactInfos()
             .then((items) => {
-                if (active) setContacts(items)
+                if (active) {
+                    setContacts(items)
+                    setSelected((current) => current
+                        ? items.find((item) => item.contactInfoId === current.contactInfoId) ?? null
+                        : current)
+                }
             })
             .catch((reason: unknown) => {
                 if (active) setError(reason instanceof Error ? reason.message : "Không thể tải thông tin liên hệ.")
@@ -36,7 +43,7 @@ export function ContactsModule() {
         return () => {
             active = false
         }
-    }, [])
+    }, [mutationVersion])
 
     const openContact = (contact: ContactInfoModel) => {
         setSelected(contact)

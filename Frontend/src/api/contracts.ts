@@ -14,6 +14,7 @@ import type {
 import {APP_SETTINGS} from "@/config/appSettings"
 import {createApiHeaders} from "@/api/authHeaders"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
+import {notifyDatabaseMutation} from "@/api/mutationObserver"
 
 const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "")
 const baseReqPageItemsLoaded = String(APP_SETTINGS.pagination.defaultPageLoaded * APP_SETTINGS.pagination.defaultPageSize)
@@ -33,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit, includeAccessToken =
         if (error instanceof DOMException && error.name === "AbortError") throw error
         throw new Error(networkErrorMessage("Contract API"))
     }
+    notifyDatabaseMutation(response, init, `${base}${path}`)
     if (!response.ok) {
         const detail = await response.text()
         if (response.status === 404 && /no (contracts|regulations|violations|invoices|receipts) found/i.test(detail)) {

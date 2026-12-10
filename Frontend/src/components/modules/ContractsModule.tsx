@@ -1,9 +1,10 @@
 import type {SubmitEvent} from "react"
-import {useEffect, useMemo, useState} from "react"
+import {useEffect, useMemo, useRef, useState} from "react"
 import debounce from "lodash.debounce"
 import {contractApi} from "@/api/contracts.ts"
 import {identityApi} from "@/api/identity.ts"
 import {premiseApi} from "@/api/premise"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import type {AccountProfileOption} from "@/types/identity.ts"
 import type {
     ContractForm,
@@ -52,6 +53,8 @@ export function ContractsModule({
                                     canUpdate = !readOnly,
                                     ownOnly = readOnly
                                 }: ContractsModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
+    const hasLoadedContracts = useRef(false)
     const [contracts, setContracts] = useState<ContractModel[]>([])
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
     const [premises, setPremises] = useState<PremiseModel[]>([])
@@ -79,7 +82,7 @@ export function ContractsModule({
     useEffect(() => {
         let active = true
         const load = async () => {
-            setLoading(true)
+            if (!hasLoadedContracts.current) setLoading(true)
             setError(null)
             try {
                 const [allContracts, allRegulations] = await Promise.all([
@@ -110,24 +113,42 @@ export function ContractsModule({
                         ? allContracts.filter((item) => item.contractAccountId.trim().toLowerCase() === normalizedAccountId)
                         : allContracts)
                     setRegulations(allRegulations)
+                    const visibleContracts = ownOnly && normalizedAccountId
+                        ? allContracts.filter((item) => item.contractAccountId.trim().toLowerCase() === normalizedAccountId)
+                        : allContracts
+                    setSelected((current) => current
+                        ? visibleContracts.find((item) => item.contractId === current.contractId) ?? null
+                        : current)
                 }
             } catch (cause) {
                 if (active) setError(cause instanceof Error ? cause.message : "Không tải được hợp đồng.")
             } finally {
-                if (active) setLoading(false)
+                if (active) {
+                    hasLoadedContracts.current = true
+                    setLoading(false)
+                }
             }
         }
         void load()
         return () => {
             active = false
         }
-    }, [accountId, ownOnly])
+    }, [accountId, ownOnly, mutationVersion])
 
     useEffect(() => {
         let active = true
         void premiseApi.getPremise().then((items) => { if (active) setPremises(items) }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng.") })
         return () => { active = false }
-    }, [])
+    }, [mutationVersion])
+
+    useEffect(() => {
+        if (modal !== "detail" || !selected) return
+        let active = true
+        void premiseApi.premisesByContract(selected.contractId)
+            .then((items) => { if (active) setContractPremises(items) })
+            .catch(() => { if (active) setContractPremises([]) })
+        return () => { active = false }
+    }, [modal, mutationVersion, selected?.contractId])
 
     useEffect(() => {
         let active = true

@@ -1,5 +1,6 @@
 import {createApiHeaders} from "@/api/authHeaders"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
+import {notifyDatabaseMutation} from "@/api/mutationObserver"
 import type {
     CreateNotificationRequest,
     CreateTicketRequest,
@@ -21,6 +22,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         if (error instanceof DOMException && error.name === "AbortError") throw error
         throw new Error(networkErrorMessage("Ticket and notification API"))
     }
+    notifyDatabaseMutation(response, init, `${base}${path}`)
     if (!response.ok) throw new Error(apiErrorMessage(response.status, await response.text(), "Ticket request failed."))
     if (response.status === 204) return undefined as T
     return await response.json() as Promise<T>

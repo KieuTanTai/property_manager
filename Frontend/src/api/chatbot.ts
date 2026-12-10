@@ -1,6 +1,7 @@
 import type {ChatConversation, ChatMessage, ChatMessageResponse, SendChatMessageRequest} from "@/types/chatbot"
 import type {PublicPremise} from "@/types/premise"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
+import {notifyDatabaseMutation} from "@/api/mutationObserver"
 
 export class ChatbotApiError extends Error {
     constructor(message: string, readonly status: number) {
@@ -24,6 +25,7 @@ async function request<T>(path: string, accessToken: string, init?: RequestInit)
     } catch {
         throw new ChatbotApiError(networkErrorMessage("chatbot"), 503)
     }
+    notifyDatabaseMutation(response, init, `${apiBase}${path}`)
     if (!response.ok) {
         throw new ChatbotApiError(apiErrorMessage(response.status, await response.text(), "Chatbot request failed."), response.status)
     }

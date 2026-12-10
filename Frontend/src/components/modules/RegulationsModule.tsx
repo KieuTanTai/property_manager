@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react"
 import {contractApi} from "@/api/contracts.ts"
+import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import type {RegulationModel} from "@/types/contracts"
 import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, MoneyInput, ProcessingForm} from "./shared"
 import {fmt, formatDateTime} from "@/scripts/format.ts"
@@ -14,6 +15,7 @@ const EMPTY_FORM: RegulationForm = {
 }
 
 export function RegulationsModule({canCreate = false, canUpdate = false, canRevoke = false}: RegulationsModuleProps) {
+    const mutationVersion = useDatabaseMutationVersion()
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
@@ -27,7 +29,12 @@ export function RegulationsModule({canCreate = false, canUpdate = false, canRevo
         let active = true
         contractApi.regulations()
             .then((page) => {
-                if (active) setRegulations(page.items)
+                if (active) {
+                    setRegulations(page.items)
+                    setSelected((current) => current
+                        ? page.items.find((item) => item.regulationId === current.regulationId) ?? null
+                        : current)
+                }
             })
             .catch((reason: unknown) => {
                 if (active) setError(reason instanceof Error ? reason.message : "Không thể tải danh sách quy định.")
@@ -38,7 +45,7 @@ export function RegulationsModule({canCreate = false, canUpdate = false, canRevo
         return () => {
             active = false
         }
-    }, [])
+    }, [mutationVersion])
 
     const openAdd = () => {
         if (!canCreate) return
