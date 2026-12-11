@@ -19,6 +19,7 @@ import {recordStatuses, statuses} from "@/types/contracts.ts";
 import {
     BaseTable,
     ContractStatusBadge,
+    contractStatusColors,
     DateInput,
     FormField,
     inputCls,
@@ -45,6 +46,14 @@ const emptyForm: ContractForm = {
     premiseIds: []
 }
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+const pendingContractActionLabels = {
+    Approve: "chuyển sang chờ ký",
+    Reject: "hủy",
+    Sign: "ký",
+    Cancel: "hủy",
+} as const
+type PendingContractAction = keyof typeof pendingContractActionLabels
+
 const editableContractStatuses: ContractStatus[] = ["PendingApproval", "PendingSignature", "Signed"]
 const canEditContract = (contract: ContractModel) => editableContractStatuses.includes(contract.contractStatus)
 
@@ -58,7 +67,7 @@ export function ContractsModule({
                                     canSignPendingContract = false,
                                     canCancelPendingContract = false
                                 }: ContractsModuleProps) {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const hasLoadedContracts = useRef(false)
     const [contracts, setContracts] = useState<ContractModel[]>([])
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
@@ -70,6 +79,7 @@ export function ContractsModule({
     const [selected, setSelected] = useState<ContractModel | null>(null)
     const [modal, setModal] = useState<"add" | "detail" | null>(null)
     const [editing, setEditing] = useState(false)
+    const [isDepositManual, setIsDepositManual] = useState(false)
     const [form, setForm] = useState<ContractForm>(emptyForm)
     const [customerIdentityInput, setCustomerIdentityInput] = useState("")
     const [debouncedCustomerIdentityInput, setDebouncedCustomerIdentityInput] = useState("")
@@ -81,10 +91,10 @@ export function ContractsModule({
     const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
-    const [pendingSignatureAction, setPendingSignatureAction] = useState<"Sign" | "Cancel" | null>(null)
-    const [pendingSignatureStep, setPendingSignatureStep] = useState<0 | 1 | 2>(0)
-    const [pendingSignatureBusy, setPendingSignatureBusy] = useState(false)
-    const [pendingSignatureError, setPendingSignatureError] = useState<string | null>(null)
+    const [pendingContractAction, setPendingContractAction] = useState<PendingContractAction | null>(null)
+    const [pendingContractStep, setPendingContractStep] = useState<0 | 1 | 2>(0)
+    const [pendingContractBusy, setPendingContractBusy] = useState(false)
+    const [pendingContractError, setPendingContractError] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
 
@@ -99,7 +109,7 @@ export function ContractsModule({
                         const items: ContractModel[] = []
                         let cursor: string | null = null
                         do {
-                            const page = await contractApi.contracts(cursor)
+                            const page = await contractApi.contracts(cursor, undefined, true)
                             items.push(...page.items)
                             cursor = page.isHasMore ? page.nextCursor : null
                         } while (cursor)
@@ -215,7 +225,10 @@ export function ContractsModule({
         return [account.userProfile?.userProfileId, formatProfileFullName(account.userProfile), account.accountEmail]
             .some((value) => value?.toLocaleLowerCase().includes(query))
     })
+    const calculateDefaultDeposit = (rent: number) =>
+        String(Math.round(rent * APP_SETTINGS.contract.defaultDepositPercentage / 100))
     const openCreate = () => {
+        setIsDepositManual(false)
         setForm({
             ...emptyForm,
             regulationIds: regulations.filter((item) => item.regulationIsActive).map((item) => item.regulationId),
@@ -249,16 +262,16 @@ export function ContractsModule({
         })
         setEditing(true)
     }
-    const startPendingSignatureAction = (action: "Sign" | "Cancel") => {
-        setPendingSignatureAction(action)
-        setPendingSignatureStep(1)
-        setPendingSignatureError(null)
+    const startPendingContractAction = (action: PendingContractAction) => {
+        setPendingContractAction(action)
+        setPendingContractStep(1)
+        setPendingContractError(null)
     }
-    const dismissPendingSignatureAction = () => {
-        if (pendingSignatureBusy) return
-        setPendingSignatureStep(0)
-        setPendingSignatureAction(null)
-        setPendingSignatureError(null)
+    const dismissPendingContractAction = () => {
+        if (pendingContractBusy) return
+        setPendingContractStep(0)
+        setPendingContractAction(null)
+        setPendingContractError(null)
     }
     const createPendingContractNotification = async (action: "Sign" | "Cancel") => {
         const [managers, admins] = await Promise.all([
@@ -285,32 +298,56 @@ export function ContractsModule({
         })
         await ticketApi.addRecipients(notification.notificationId, recipientIds)
     }
-    const executePendingSignatureAction = async () => {
-        if (!selected || !pendingSignatureAction) return
-        if (pendingSignatureStep === 1) {
-            setPendingSignatureStep(2)
+    const executePendingContractAction = async () => {
+        if (!selected || !pendingContractAction || pendingContractBusy) return
+        if (pendingContractStep === 1) {
+            setPendingContractStep(2)
             return
         }
-        setPendingSignatureBusy(true)
-        setPendingSignatureError(null)
+        setPendingContractBusy(true)
+        setPendingContractError(null)
         try {
-            const updated = await contractApi.handleCustomerPendingContractAction(selected.contractId, pendingSignatureAction)
-            setContracts((current) => current.map((item) => item.contractId === updated.contractId ? updated : item))
-            setSelected(updated)
-            setPendingSignatureStep(0)
-            setPendingSignatureAction(null)
-            const successMessage = pendingSignatureAction === "Sign" ? "Đã xác nhận ký hợp đồng." : "Đã hủy hợp đồng."
+            const isStaffAction = pendingContractAction === "Approve" || pendingContractAction === "Reject"
+            if (isStaffAction
+                ? ownOnly || !canUpdate || selected.contractStatus !== "PendingApproval"
+                : !ownOnly || selected.contractStatus !== "PendingSignature" ||
+                    (pendingContractAction === "Sign" ? !canSignPendingContract : !canCancelPendingContract)) return
+
+            const updated = isStaffAction
+                ? await contractApi.updateContract(selected.contractId, {
+                    accountId: selected.contractAccountId,
+                    deposit: selected.contractDeposit,
+                    rentalPrice: selected.contractRentalPrice,
+                    premiseReturnDate: selected.contractPremiseReturnDate,
+                    terminationDate: null,
+                    status: pendingContractAction === "Approve" ? "PendingSignature" : "Canceled",
+                })
+                : await contractApi.handleCustomerPendingContractAction(selected.contractId, pendingContractAction)
+            const next = isStaffAction ? {
+                ...updated,
+                contractViolations: selected.contractViolations,
+                contractInvoices: selected.contractInvoices,
+            } : updated
+            setContracts((current) => current.map((item) => item.contractId === next.contractId ? next : item))
+            setSelected(next)
+            setPendingContractStep(0)
+            setPendingContractAction(null)
+            if (isStaffAction) {
+                setNotice(pendingContractAction === "Approve" ? "Đã chuyển hợp đồng sang chờ ký." : "Đã hủy hợp đồng.")
+                return
+            }
+            const successMessage = pendingContractAction === "Sign" ? "Đã xác nhận ký hợp đồng." : "Đã hủy hợp đồng."
             try {
-                await createPendingContractNotification(pendingSignatureAction)
+                await createPendingContractNotification(pendingContractAction)
                 setNotice(successMessage)
             } catch (cause) {
                 const detail = cause instanceof Error ? cause.message : "không gửi được thông báo"
                 setNotice(`${successMessage} Tuy nhiên, ${detail}`)
             }
         } catch (cause) {
-            setPendingSignatureError(cause instanceof Error ? cause.message : "Không thể cập nhật hợp đồng.")
+            setPendingContractError(cause instanceof Error ? cause.message : "Không thể cập nhật hợp đồng.")
         } finally {
-            setPendingSignatureBusy(false)
+            setPendingContractBusy(false)
         }
     }
     const toggleRegulation = (id: string) => setForm((current) => ({
@@ -485,7 +522,12 @@ export function ContractsModule({
                                 <input type="checkbox" checked={checked} onChange={() => setForm((current) => {
                                     const premiseIds = checked ? current.premiseIds.filter((id) => id !== premise.premiseId) : [...current.premiseIds, premise.premiseId]
                                     const total = premises.filter((item) => premiseIds.includes(item.premiseId)).reduce((sum, item) => sum + item.premiseBasePrice, 0)
-                                    return {...current, premiseIds, rentalPrice: String(total)}
+                                    return {
+                                        ...current,
+                                        premiseIds,
+                                        rentalPrice: String(total),
+                                        deposit: isDepositManual ? current.deposit : calculateDefaultDeposit(total),
+                                    }
                                 })}/>
                                 <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{premise.premiseName} · Tầng {premise.premiseFloor} · {premise.premiseArea} m²</span><span className="text-xs text-slate-500">{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</span></span>
                             </label>
@@ -500,9 +542,31 @@ export function ContractsModule({
                                                                            ...form,
                                                                            premiseReturnDate: value
                                                                        })}/></FormField>
-                <FormField label="Tiền đặt cọc (VND)"><MoneyInput className={inputCls} required min="1"
-                                                             disabled={edit && isTerminalStatus}
-                                                             value={form.deposit} onValueChange={(deposit) => setForm({...form, deposit})}/></FormField>
+                <FormField label="Tiền đặt cọc (VND)">
+                    <div className="relative">
+                        <MoneyInput className={`${inputCls} pr-24`} required min="1"
+                                    disabled={(modal === "add" && !isDepositManual) || (edit && isTerminalStatus)}
+                                    value={form.deposit}
+                                    onValueChange={(deposit) => setForm((current) => ({...current, deposit}))}/>
+                        {modal === "add" && <button
+                            type="button"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            title={isDepositManual ? "Chuyển về tự tính tiền cọc" : "Cho phép nhập tiền cọc thủ công"}
+                            aria-label={isDepositManual ? "Tự tính tiền đặt cọc" : "Nhập tiền đặt cọc thủ công"}
+                            onClick={() => {
+                                if (isDepositManual) {
+                                    setIsDepositManual(false)
+                                    setForm((current) => ({
+                                        ...current,
+                                        deposit: calculateDefaultDeposit(Number(current.rentalPrice)),
+                                    }))
+                                } else {
+                                    setIsDepositManual(true)
+                                }
+                            }}
+                        >{isDepositManual ? "Tự tính" : "Nhập tay"}</button>}
+                    </div>
+                </FormField>
                 <FormField label="Giá thuê tổng (VND/tháng)"><MoneyInput className={inputCls} required min="1" disabled={!edit || isTerminalStatus} readOnly={!edit || isTerminalStatus}
                                                          value={form.rentalPrice} onValueChange={(rentalPrice) => setForm({...form, rentalPrice})}/></FormField>
             </div>
@@ -512,7 +576,8 @@ export function ContractsModule({
                                                                                                    onChange={(event) => setForm({
                                                                                                        ...form,
                                                                                                        status: event.target.value as ContractStatus
-                                                                                                   })}>{allowedContractStatuses(selected?.contractStatus ?? form.status).map((status) =>
+                                                                                                   })}>{allowedContractStatuses(selected?.contractStatus ?? form.status)
+                        .filter((status) => selected?.contractStatus !== "PendingApproval" || status === "PendingApproval").map((status) =>
                     <option key={status}
                             value={status}>{recordStatuses[status]}</option>)}</select>{form.status === "Expired" && !canMarkExpired && <p className="mt-1 text-xs text-red-600">Chỉ có thể chuyển sang Hết hạn từ ngày hoàn trả mặt bằng đã xác nhận.</p>}</FormField><FormField
                     label="Ngày chấm dứt"><DateInput className={inputCls} required={form.status === "Terminated"} disabled={(isTerminalStatus && form.status !== "Terminated") || form.status === "PendingSignature" || form.status === "Signed"} value={form.terminationDate}
@@ -626,6 +691,34 @@ export function ContractsModule({
                     header: "Trạng thái",
                     render: (item) => <ContractStatusBadge status={item.contractStatus}/>
                 },
+                ...(filter === "PendingApproval" && !ownOnly && canUpdate ? [{
+                    key: "quickActions",
+                    header: "Thao tác",
+                    headerClassName: "px-3 py-3 text-center font-medium",
+                    cellClassName: "px-3 py-2 text-center",
+                    render: (item: ContractModel) => <div className="flex items-center justify-center gap-1.5">
+                        <button
+                            type="button"
+                            className="rounded-md border border-blue-200 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                            disabled={pendingContractBusy}
+                            onClick={(event) => {
+                                event.stopPropagation()
+                                openDetail(item)
+                                startPendingContractAction("Approve")
+                            }}
+                        >Chờ ký</button>
+                        <button
+                            type="button"
+                            className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            disabled={pendingContractBusy}
+                            onClick={(event) => {
+                                event.stopPropagation()
+                                openDetail(item)
+                                startPendingContractAction("Reject")
+                            }}
+                        >Hủy hợp đồng</button>
+                    </div>,
+                }] : []),
             ]}
         />
         {modal === "add" && <Modal title="Tạo hợp đồng mới" onClose={() => setModal(null)} wide>
@@ -640,7 +733,14 @@ export function ContractsModule({
             </ProcessingForm>
         </Modal>}
         {modal === "detail" && selected &&
-            <Modal title={editing ? "Chỉnh sửa hợp đồng" : "Chi tiết hợp đồng"} onClose={() => setModal(null)}
+            <Modal title={editing ? "Chỉnh sửa hợp đồng" : "Chi tiết hợp đồng"}
+                   headerAction={!editing && canUpdate && canEditContract(selected) && (
+                       <button type="button" className={`${button} shrink-0 whitespace-nowrap bg-blue-600 text-white`}
+                               onClick={startEdit}>Chỉnh sửa</button>
+                   )}
+                   onClose={() => {
+                if (pendingContractStep === 0) setModal(null)
+            }} isClosing={pendingContractStep > 0 ? false : undefined}
                    wide>{editing ? <ProcessingForm processing={saving} onSubmit={save}>{renderForm(true)}
                 {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
                 <div className="flex justify-end gap-2">
@@ -705,26 +805,28 @@ export function ContractsModule({
                             <li className="text-xs text-slate-400">Chưa có vi phạm.</li>}</ul>
                     </section>
                 </div>
-                <div className="mt-5 flex justify-end gap-2">
-                    {ownOnly && selected.contractStatus === "PendingSignature" && canSignPendingContract &&
-                        <button className={`${button} bg-emerald-600 text-white`} onClick={() => startPendingSignatureAction("Sign")}>Xác nhận ký</button>}
+                <div className="mt-5 flex flex-wrap justify-end gap-2">
+                    <button type="button" className={`${button} border border-slate-200`} onClick={() => setModal(null)}>Đóng</button>
+                    {!ownOnly && canUpdate && selected.contractStatus === "PendingApproval" && <>
+                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`} onClick={() => startPendingContractAction("Reject")}>Hủy</button>
+                        <button type="button" className={`${button} ${contractStatusColors.PendingSignature}`} onClick={() => startPendingContractAction("Approve")}>Chờ ký</button>
+                    </>}
                     {ownOnly && selected.contractStatus === "PendingSignature" && canCancelPendingContract &&
-                        <button className={`${button} bg-red-600 text-white`} onClick={() => startPendingSignatureAction("Cancel")}>Hủy hợp đồng</button>}
+                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`} onClick={() => startPendingContractAction("Cancel")}>Hủy hợp đồng</button>}
+                    {ownOnly && selected.contractStatus === "PendingSignature" && canSignPendingContract &&
+                        <button type="button" className={`${button} ${contractStatusColors.Signed}`} onClick={() => startPendingContractAction("Sign")}>Xác nhận ký</button>}
                     {ownOnly && canRequestCustomerEnd && selected.contractStatus === "Signed" && <CustomerContractEndAction contract={selected} onComplete={() => { setModal(null); setNotice("Đã gửi yêu cầu xử lý hợp đồng.") }} />}
-                    <button className={`${button} border border-slate-200`} onClick={() => setModal(null)}>Đóng</button>
-                    {canUpdate && canEditContract(selected) &&
-                        <button className={`${button} bg-blue-600 text-white`} onClick={startEdit}>Chỉnh sửa</button>}
                 </div>
-                {pendingSignatureStep > 0 && pendingSignatureAction && <Modal title={pendingSignatureAction === "Sign" ? "Xác nhận ký hợp đồng" : "Xác nhận hủy hợp đồng"} onClose={dismissPendingSignatureAction}>
-                    <p className="text-sm text-slate-700">{pendingSignatureStep === 1
-                        ? `Bạn sắp ${pendingSignatureAction === "Sign" ? "xác nhận ký" : "hủy"} hợp đồng ${selected.contractId}. Tiếp tục để xác nhận lần cuối.`
-                        : `Xác nhận lần cuối: ${pendingSignatureAction === "Sign" ? "ký" : "hủy"} hợp đồng này?`}</p>
-                    {pendingSignatureError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{pendingSignatureError}</p>}
-                    <div className="mt-5 flex justify-end gap-2">
-                        <button type="button" className={`${button} border border-slate-200`} disabled={pendingSignatureBusy} onClick={dismissPendingSignatureAction}>Quay lại</button>
-                        <button type="button" className={`${button} ${pendingSignatureAction === "Sign" ? "bg-emerald-600" : "bg-red-600"} text-white`} disabled={pendingSignatureBusy} onClick={() => void executePendingSignatureAction()}>{pendingSignatureBusy ? "Đang xử lý..." : pendingSignatureStep === 1 ? "Xác nhận tiếp" : "Xác nhận"}</button>
-                    </div>
-                </Modal>}
             </div>}</Modal>}
+        {modal === "detail" && selected && pendingContractStep > 0 && pendingContractAction && <Modal title={`Xác nhận ${pendingContractActionLabels[pendingContractAction]}`} onClose={dismissPendingContractAction}>
+            <p className="text-sm text-slate-700">{pendingContractStep === 1
+                ? `Hợp đồng ${selected.contractId}. Chọn “Xác nhận tiếp” để sang bước cuối.`
+                : `Bạn có chắc muốn ${pendingContractActionLabels[pendingContractAction]} hợp đồng này?`}</p>
+            {pendingContractError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{pendingContractError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+                <button type="button" className={`${button} border border-slate-200`} disabled={pendingContractBusy} onClick={dismissPendingContractAction}>Quay lại</button>
+                <button type="button" className={`${button} ${contractStatusColors[pendingContractAction === "Approve" ? "PendingSignature" : pendingContractAction === "Sign" ? "Signed" : "Canceled"]}`} disabled={pendingContractBusy} onClick={() => void executePendingContractAction()}>{pendingContractBusy ? "Đang xử lý..." : pendingContractStep === 1 ? "Xác nhận tiếp" : "Xác nhận"}</button>
+            </div>
+        </Modal>}
     </div>
 }

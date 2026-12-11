@@ -15,7 +15,7 @@ const EMPTY_FORM: RegulationForm = {
 }
 
 export function RegulationsModule({canCreate = false, canUpdate = false, canRevoke = false}: RegulationsModuleProps) {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [regulations, setRegulations] = useState<RegulationModel[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)

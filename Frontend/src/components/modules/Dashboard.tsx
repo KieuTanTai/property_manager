@@ -26,13 +26,14 @@ function StatCard({label, value, sub, color}: StatCardProps) {
 }
 
 export function Dashboard() {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [data, setData] = useState<DashboardData>({premises: [], contracts: [], invoices: [], tickets: [], customerAccounts: []})
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
 
     useEffect(() => {
         const controller = new AbortController()
+        setError(null)
         void Promise.all([
             premiseApi.getPremise(controller.signal),
             loadCursorPages((cursor, signal) => contractApi.contracts(cursor, signal), controller.signal),
@@ -98,13 +99,13 @@ export function Dashboard() {
         {error && <p role="alert"
                      className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard label="Mặt bằng đang thuê" value={isLoading ? "—" : rented}
+            <StatCard label="Mặt bằng đang thuê" value={isLoading ? "Đang tính…" : error ? "—" : rented}
                       sub={isLoading ? undefined : `${available} còn trống`} color="bg-blue-500"/>
-            <StatCard label="Hợp đồng hiệu lực" value={isLoading ? "—" : activeContracts} sub="Đã ký kết"
+            <StatCard label="Hợp đồng hiệu lực" value={isLoading ? "Đang tính…" : error ? "—" : activeContracts} sub="Đã ký kết"
                       color="bg-emerald-500"/>
-            <StatCard label="Doanh thu đã thu" value={isLoading ? "—" : fmt(totalRevenue)}
+            <StatCard label="Doanh thu đã thu" value={isLoading ? "Đang tính…" : error ? "—" : fmt(totalRevenue)}
                       sub="Từ hóa đơn đã thanh toán" color="bg-violet-500"/>
-            <StatCard label="Hóa đơn quá hạn" value={isLoading ? "—" : overdueInvoices}
+            <StatCard label="Hóa đơn quá hạn" value={isLoading ? "Đang tính…" : error ? "—" : overdueInvoices}
                       sub={`${unresolvedViolations} vi phạm chưa xử lý`} color="bg-red-500"/>
         </div>
 

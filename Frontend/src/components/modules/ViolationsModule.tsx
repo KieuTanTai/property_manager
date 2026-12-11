@@ -39,7 +39,7 @@ export function ViolationsModule({
                                      canUpdate = !readOnly,
                                      ownOnly = readOnly
                                  }: ViolationsModuleProps) {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [contracts, setContracts] = useState<ContractModel[]>([])
     const [customerAccounts, setCustomerAccounts] = useState<AccountProfileOption[]>([])
     const [violations, setViolations] = useState<Violation[]>([])
@@ -148,8 +148,9 @@ export function ViolationsModule({
         incidentLocation.trim() ? `Địa điểm: ${incidentLocation.trim()}` : "",
         incidentDescription.trim() ? `Mô tả: ${incidentDescription.trim()}` : "",
     ].filter(Boolean).join(" | ")
-    const matchingContracts = contracts.filter((contract) => getContractLabel(contract).toLocaleLowerCase()
-        .includes(contractSearch.trim().toLocaleLowerCase()))
+    const matchingContracts = contracts.filter((contract) =>
+        contract.contractStatus === "Signed"
+        && getContractLabel(contract).toLocaleLowerCase().includes(contractSearch.trim().toLocaleLowerCase()))
 
     const visible = useMemo(() => violations.filter((item) =>
         filter === "all" || (filter === "deleted" ? item.deleted : !item.deleted && item.resolved === (filter === "resolved")),
@@ -178,6 +179,7 @@ export function ViolationsModule({
 
     const save = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
+        if (modal === "view" && (!canUpdate || !selected || selected.resolved || selected.deleted)) return
         const violationContent = modal === "add" ? violationMessage : form.content.trim()
         const violationPenalty = modal === "add" ? selectedPenaltyTotal : Number(form.penaltyAmount)
         if (!form.contractId || !violationContent.trim() || !form.date || !form.dueDate || violationPenalty < 0
@@ -190,18 +192,18 @@ export function ViolationsModule({
                     contractId: form.contractId,
                     violationContent: form.content.trim(),
                     violationPenaltyAmount: Number(form.penaltyAmount),
-                    violationDate: form.date,
+                    violationDate: `${form.date}T00:00:00`,
                 })
                 const updated = mapContractViolationToView(result, getTenant(result.contractId))
-                const preservedStatus = selected.resolved
-                setViolations((current) => current.map((item) => item.id === updated.id ? {...updated, resolved: preservedStatus} : item))
+                setViolations((current) => current.map((item) => item.id === updated.id ? updated : item))
                 closeModal()
             } else if (modal === "add") {
+                const time = incidentTime || "00:00"
                 const result = await contractApi.createViolation({
                     contractId: form.contractId,
                     violationContent,
                     violationPenaltyAmount: violationPenalty,
-                    violationDate: form.date,
+                    violationDate: `${form.date}T${time}`,
                 })
                 const created = mapContractViolationToView(result, getTenant(result.contractId))
                 setViolations((current) => [created, ...current])
@@ -255,7 +257,9 @@ export function ViolationsModule({
         setModal("add")
     }
 
-    const disabled = readOnly || (modal === "view" && !isEditing)
+    const canEditSelected = canUpdate && selected && !selected.resolved && !selected.deleted
+    const disabled = readOnly || (modal === "view" && (!isEditing || !canEditSelected))
+    const displayedViolation = modal === "view" && disabled && selected ? selected : form
 
     return <div>
         <ModulePageHeader
@@ -343,7 +347,8 @@ export function ViolationsModule({
                 {modal === "view" && selected &&
                     <FormField label="Mã vi phạm"><input className={inputCls} value={selected.id}
                                                          disabled/></FormField>}
-                {modal === "view" ? <FormField label="Người vi phạm"><input className={inputCls} value={form.tenant} disabled/></FormField> :
+                {modal === "view" ? <FormField label="Người vi phạm"><input className={inputCls}
+                    value={selected ? getTenant(selected.contractId) : displayedViolation.tenant} disabled/></FormField> :
                     <FormField label="Hợp đồng · khách thuê"><div className="relative">
                         <input required className={inputCls} value={contractSearch} disabled={readOnly}
                                placeholder="Chọn hợp đồng / khách thuê (tìm theo CCCD, tên hoặc mã hợp đồng)"
@@ -395,32 +400,37 @@ export function ViolationsModule({
                     {selectedRegulations.length > 0 && <p className="mt-1 text-xs text-slate-500">Đã chọn {selectedRegulations.length} quy định · Tổng phạt {fmt(selectedPenaltyTotal)}.</p>}
                     {violationMessage.length > 1000 && <p className="mt-1 text-xs text-red-600">Nội dung đã vượt giới hạn 1.000 ký tự.</p>}
                 </FormField>}
+                <div className={modal === "add" ? "grid items-end gap-x-4 sm:grid-cols-3" : undefined}>
+                    {modal === "add" && <FormField label="Thời gian xảy ra">
+                        <input type="time" className={`${inputCls} h-10`} value={incidentTime}
+                               onChange={(event) => setIncidentTime(event.target.value)}/>
+                    </FormField>}
+                    <FormField label="Ngày vi phạm">
+                        <DateInput required className={inputCls} value={displayedViolation.date}
+                                   disabled={disabled} onChange={(value) => setForm((current) => ({
+                                       ...current,
+                                       date: value,
+                                       dueDate: getDefaultViolationDueDate(value),
+                                   }))}/>
+                    </FormField>
+                    <FormField label="Hạn xử lý (tự động sau 1 tháng)">
+                        <DateInput required className={inputCls} value={displayedViolation.dueDate} disabled onChange={() => {}}/>
+                    </FormField>
+                </div>
                 {modal === "add" && <>
-                    <FormField label="Thời gian xảy ra"><input type="time" className={inputCls} value={incidentTime}
-                        onChange={(event) => setIncidentTime(event.target.value)}/></FormField>
                     <FormField label="Địa điểm"><input className={inputCls} maxLength={250} value={incidentLocation}
                         onChange={(event) => setIncidentLocation(event.target.value)} placeholder="Nhập địa điểm xảy ra vi phạm"/></FormField>
                     <FormField label="Mô tả"><textarea className={inputCls} maxLength={700} rows={3} value={incidentDescription}
                         onChange={(event) => setIncidentDescription(event.target.value)} placeholder="Mô tả chi tiết vi phạm"/></FormField>
                 </>}
-                <FormField label="Ngày vi phạm"><DateInput required className={inputCls} value={form.date}
-                                                            disabled={disabled} onChange={(value) => setForm((current) => ({
-                                                                ...current,
-                                                                date: value,
-                                                                dueDate: getDefaultViolationDueDate(value),
-                                                            }))}/></FormField>
-                <FormField label="Hạn xử lý (tự động sau 1 tháng)"><DateInput required className={inputCls}
-                                                                              value={form.dueDate}
-                                                                              disabled
-                                                                              onChange={() => {}}/></FormField>
                 <FormField label="Nội dung vi phạm"><textarea required maxLength={1000} rows={3} className={inputCls}
-                                                              value={modal === "add" ? violationMessage : form.content} disabled={disabled || modal === "add"}
+                                                              value={modal === "add" ? violationMessage : displayedViolation.content} disabled={disabled || modal === "add"}
                                                               onChange={(event) => setForm({
                                                                   ...form,
                                                                   content: event.target.value
                                                               })}/></FormField>
                 <FormField label="Tiền phạt (₫)"><MoneyInput min="0" className={inputCls}
-                                                        value={modal === "add" ? selectedPenaltyTotal : form.penaltyAmount} disabled={disabled || modal === "add"}
+                                                        value={modal === "add" ? selectedPenaltyTotal : displayedViolation.penaltyAmount} disabled={disabled || modal === "add"}
                                                         onValueChange={(value) => setForm({...form, penaltyAmount: value === "" ? 0 : Number(value)})}/>{modal === "add" && selectedRegulations.length > 0 && <p className="mt-1 text-xs text-slate-500">Mức phạt lấy từ các quy định đã chọn.</p>}</FormField>
                 {modal === "view" && <FormField label="Trạng thái"><input className={inputCls}
                                                                            value={selected?.resolved ? "Đã xử lý" : "Chưa xử lý"}
@@ -432,7 +442,7 @@ export function ViolationsModule({
                         </button>
                         <button type="submit" disabled={saving || !form.contractId || selectedRegulationIds.length === 0 || violationMessage.length > 1000 || !violationMessage.trim()}
                                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Ghi nhận"}</button>
-                    </> : !canUpdate ? <>
+                    </> : !canEditSelected ? <>
                         <button type="button" onClick={closeModal}
                                 className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng</button>
                     </> : isEditing ? <>
@@ -450,7 +460,10 @@ export function ViolationsModule({
                         {selected && canUpdate && !selected.resolved && !selected.deleted &&
                             <button type="button" disabled={saving} onClick={() => hardDelete(selected)}
                                     className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-50">Xóa</button>}
-                        {canUpdate && !selected?.resolved && !selected?.deleted && <button type="button" onClick={() => setIsEditing(true)}
+                        {selected && <button type="button" onClick={() => {
+                            setForm(selected)
+                            setIsEditing(true)
+                        }}
                                               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Chỉnh
                             sửa
                         </button>}

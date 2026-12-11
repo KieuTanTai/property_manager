@@ -13,6 +13,7 @@ export type InvoiceStatusBadgeProps = { status: InvoiceStatus }
 export type TicketTypeBadgeProps = { type: TicketType }
 export type ModalProps = {
     title: string
+    headerAction?: ReactNode
     onClose: () => void
     children: ReactNode
     wide?: boolean

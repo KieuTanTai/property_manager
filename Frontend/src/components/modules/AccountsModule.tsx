@@ -69,7 +69,7 @@ function toProfileDraft(profile: UserProfileModel | null): AccountProfileDraft {
 }
 
 export function AccountsModule({currentAccountId, roleCodes = [], permissionCodes = []}: AccountsModuleProps) {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [subTab, setSubTab] = useState<"accounts" | "roles" | "permissions">("accounts")
     const isAdmin = hasRole(roleCodes, "ADMIN")
     const isManager = hasRole(roleCodes, "MANAGER")
@@ -90,6 +90,7 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     useEffect(() => () => updateDebouncedSearch.cancel(), [updateDebouncedSearch])
     const [roleFilter, setRoleFilter] = useState("all")
     const [selectedAccount, setSelectedAccount] = useState<AccountModel | null>(null)
+    const accountPageStatus = selectedAccount ? "all" : status
     const selectedAccountIsCurrent = !!selectedAccount && selectedAccount.accountId.toLowerCase() === currentAccountId.toLowerCase()
     const assignableRoles = isManager && !isAdmin
         ? roles.filter((role) => ["employee", "inspector"].includes(role.roleCode.toLowerCase()))
@@ -120,8 +121,10 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     const hasLoadedPage = useRef(false)
+    const latestPageLoad = useRef(0)
 
     const loadPage = useCallback(async (showLoading = true) => {
+        const load = ++latestPageLoad.current
         if (showLoading) setLoading(true)
         setError(null)
         try {
@@ -129,17 +132,15 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 identityApi.getAllRolesWithPermissions(),
                 identityApi.getAllPermissions(),
             ])
-            setRoles(roleList)
-            setPermissions(permissionList)
-
             const accountItems: AccountModel[] = []
             let cursor: string | null = null
             do {
                 const page = await identityApi.getAccountsPageByStatus(
                     cursor,
                     APP_SETTINGS.pagination.maxPageLoaded * APP_SETTINGS.pagination.defaultPageSize,
-                    status,
+                    accountPageStatus,
                 )
+                if (load !== latestPageLoad.current) return
                 accountItems.push(...page.items)
                 cursor = page.isHasMore ? page.nextCursor : null
             } while (cursor)
@@ -149,6 +150,8 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
                 roles: roleList.filter((role) => account.roleCodes.includes(role.roleCode)),
                 additionalPermissions: permissionList.filter((permission) => account.permissionCodes.includes(permission.permissionCode)),
             }))
+            setRoles(roleList)
+            setPermissions(permissionList)
             setAccounts(mappedAccounts)
             setSelectedAccount((current) => current
                 ? mappedAccounts.find((account) => account.accountId === current.accountId) ?? null
@@ -156,23 +159,25 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
             setSelectedRoleId((current) => current || roleList[0]?.roleId || "")
             setCreateForm((current) => ({...current, roleId: current.roleId || roleList[0]?.roleId || ""}))
         } catch (cause) {
+            if (load !== latestPageLoad.current) return
             const message = cause instanceof Error ? cause.message : "Không tải được dữ liệu Identity."
             if (message === "Không tìm thấy dữ liệu.") {
                 setAccounts([])
                 try {
                     const [roleList, permissionList] = await Promise.all([identityApi.getAllRolesWithPermissions(), identityApi.getAllPermissions()])
+                    if (load !== latestPageLoad.current) return
                     setRoles(roleList)
                     setPermissions(permissionList)
                 } catch (roleCause) {
-                    setError(roleCause instanceof Error ? roleCause.message : message)
+                    if (load === latestPageLoad.current) setError(roleCause instanceof Error ? roleCause.message : message)
                 }
             } else {
                 setError(message)
             }
         } finally {
-            setLoading(false)
+            if (load === latestPageLoad.current) setLoading(false)
         }
-    }, [status])
+    }, [accountPageStatus])
 
     useEffect(() => {
         void loadPage(!hasLoadedPage.current)
@@ -202,9 +207,10 @@ export function AccountsModule({currentAccountId, roleCodes = [], permissionCode
             .map((permission) => [permission.permissionCode.toUpperCase(), permission] as const),
     ).values()].sort((left, right) => left.permissionName.localeCompare(right.permissionName))
     const visibleAccounts = accounts.filter((account) => {
+        const matchesStatus = status === "all" || account.accountIsActive === (status === "active")
         const matchesSearch = !debouncedSearch || `${accountName(account)} ${account.accountEmail}`.toLocaleLowerCase("vi").includes(debouncedSearch.toLocaleLowerCase("vi"))
         const matchesRole = roleFilter === "all" || account.roles.some((role) => role.roleId === roleFilter)
-        return matchesSearch && matchesRole
+        return matchesStatus && matchesSearch && matchesRole
     })
 
     const runAction = async (action: () => Promise<unknown>, successMessage: string) => {
