@@ -2,6 +2,7 @@ import type {InputHTMLAttributes, SubmitEvent} from "react"
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react"
 import debounce from "lodash.debounce"
 import {APP_SETTINGS} from "@/config/appSettings"
+import {recordStatuses} from "@/types/contracts"
 import type {PremiseStatus} from "@/types/premise"
 import type {ContractStatus, InvoiceStatus, TicketType} from "@/types/modules.ts"
 import type {
@@ -176,39 +177,21 @@ export function PremiseStatusBadge({status}: PremiseStatusBadgeProps) {
     )
 }
 
+export const contractStatusColors: Record<ContractStatus, string> = {
+    PendingApproval: "bg-amber-100 text-amber-700 border border-amber-200",
+    PendingSignature: "bg-sky-100 text-sky-700 border border-sky-200",
+    Signed: "bg-emerald-100 text-emerald-700 border border-emerald-200",
+    Canceled: "contract-status-canceled bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200",
+    Expired: "bg-orange-100 text-orange-700 border border-orange-200",
+    Terminated: "bg-red-100 text-red-700 border border-red-200",
+}
+
 export function ContractStatusBadge({status}: ContractStatusBadgeProps) {
-    const map: Record<ContractStatus, { label: string; cls: string }> = {
-        PendingApproval: {
-            label: "Chờ duyệt",
-            cls: "bg-amber-100 text-amber-700 border border-amber-200",
-        },
-        PendingSignature: {
-            label: "Chờ ký",
-            cls: "bg-sky-100 text-sky-700 border border-sky-200",
-        },
-        Signed: {
-            label: "Đã ký",
-            cls: "bg-emerald-100 text-emerald-700 border border-emerald-200",
-        },
-        Canceled: {
-            label: "Đã hủy",
-            cls: "contract-status-canceled bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200",
-        },
-        Expired: {
-            label: "Hết hạn",
-            cls: "bg-orange-100 text-orange-700 border border-orange-200",
-        },
-        Terminated: {
-            label: "Đã chấm dứt",
-            cls: "bg-red-100 text-red-700 border border-red-200",
-        },
-    }
-    const {label, cls} = map[status]
     return (
         <span
-            className={`inline-flex w-full min-w-30 max-w-35 items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${cls}`}
+            className={`inline-flex w-full min-w-30 max-w-35 items-center justify-center rounded px-2 py-0.5 text-center text-xs font-medium ${contractStatusColors[status]}`}
         >
-      {label}
+      {recordStatuses[status]}
     </span>
     )
 }
@@ -454,6 +437,7 @@ export function BaseTable<T>({
 
 export function Modal({
                           title,
+                          headerAction,
                           onClose,
                           children,
                           wide = false,
@@ -495,11 +479,12 @@ export function Modal({
                         className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
                     ><span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span></button>}
                     <h3
-                        className="text-base font-semibold text-gray-900"
+                        className={`text-base font-semibold text-gray-900 ${headerAction ? "mr-auto whitespace-nowrap" : ""}`}
                         style={{fontFamily: "Open Sans, sans-serif"}}
                     >
                         {title}
                     </h3>
+                    {headerAction}
                     {closePlacement !== "left" && <button
                         type="button"
                         onClick={requestClose}

@@ -13,7 +13,7 @@ const emptyForm: ContactInfoRequest = {
 }
 
 export function ContactsModule() {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [contacts, setContacts] = useState<ContactInfoModel[]>([])
     const [selected, setSelected] = useState<ContactInfoModel | null>(null)
     const [form, setForm] = useState<ContactInfoRequest>(emptyForm)
@@ -106,6 +106,7 @@ export function ContactsModule() {
         setForm((current) => ({...current, [field]: value}))
 
     const formDisabled = !isEditing && !isAdding
+    const displayedContact = formDisabled && selected ? selected : form
 
     return (
         <div>
@@ -170,23 +171,23 @@ export function ContactsModule() {
                     <ProcessingForm processing={saving} onSubmit={save}>
                         <div className="grid gap-4">
                             <FormField label="Email"><input required type="email" maxLength={255}
-                                                            disabled={formDisabled} value={form.contactInfoEmail}
+                                                            disabled={formDisabled} value={displayedContact.contactInfoEmail}
                                                             onChange={(event) => setField("contactInfoEmail", event.target.value)}
                                                             className={inputCls}/></FormField>
                             <FormField label="Số điện thoại"><input required type="tel" inputMode="numeric" maxLength={10}
                                                                     pattern={VIETNAMESE_PHONE_NUMBER_PATTERN} disabled={formDisabled}
-                                                                    value={form.contactInfoPhone}
+                                                                    value={displayedContact.contactInfoPhone}
                                                                     onChange={(event) => setField("contactInfoPhone", event.target.value)}
                                                                     className={inputCls}/>
                                 {(isEditing || isAdding) && form.contactInfoPhone && !isVietnamesePhoneNumberValid(form.contactInfoPhone) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
                             </FormField>
                             <FormField label="Địa chỉ"><textarea required maxLength={255} disabled={formDisabled}
-                                                                 rows={3} value={form.contactInfoAddress}
+                                                                 rows={3} value={displayedContact.contactInfoAddress}
                                                                  onChange={(event) => setField("contactInfoAddress", event.target.value)}
                                                                  className={inputCls}/></FormField>
                             <FormField label="Liên kết mạng xã hội"><input type="url" maxLength={255}
                                                                            disabled={formDisabled}
-                                                                           value={form.contactSocialLink ?? ""}
+                                                                           value={displayedContact.contactSocialLink ?? ""}
                                                                            onChange={(event) => setField("contactSocialLink", event.target.value)}
                                                                            placeholder="https://..."
                                                                            className={inputCls}/></FormField>
@@ -202,7 +203,10 @@ export function ContactsModule() {
                                 <button type="button" onClick={() => selected && void remove(selected)}
                                         className="mr-auto rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Xóa
                                 </button>
-                                <button type="button" onClick={() => setIsEditing(true)}
+                                <button type="button" onClick={() => {
+                                    if (selected) openContact(selected)
+                                    setIsEditing(true)
+                                }}
                                         className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Chỉnh
                                     sửa
                                 </button>

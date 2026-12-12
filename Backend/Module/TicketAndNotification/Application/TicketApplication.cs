@@ -1,6 +1,7 @@
 using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
+using Shared.Messaging;
 using TicketAndNotification.Interfaces.Application;
 using TicketAndNotification.Interfaces.Repository;
 using TicketAndNotification.Models.Ticket;
@@ -11,7 +12,8 @@ namespace TicketAndNotification.Application
         IUnitOfWork unitOfWork,
         ITicketRepository ticketRepository,
         ILogger<TicketApplication> logger,
-        ILogPool logPool) : ITicketApplication
+        ILogPool logPool,
+        IRabbitMqPublisher rabbitPublisher) : ITicketApplication
     {
         private const string Module = "TicketAndNotification";
 
@@ -24,6 +26,7 @@ namespace TicketAndNotification.Application
         private readonly ITicketRepository _ticketRepository = ticketRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
+        private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
         public async Task<TicketModel> CreateCustomerContractEndRequestAsync(Guid contractId, Guid accountId,
             string action, string? reason,
             CancellationToken cancellationToken = default)
@@ -108,6 +111,7 @@ namespace TicketAndNotification.Application
                 "Ticket creation operation started.");
             await _ticketRepository.AddAsync(ticket, cancellationToken);
             await SaveChangesOrThrowAsync("create ticket", cancellationToken);
+            PublishTicketEvent(ticket, "TICKET_CREATED");
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Ticket creation completed.");
             return ticket;
@@ -142,6 +146,7 @@ namespace TicketAndNotification.Application
                 "Ticket update operation started.");
             await _ticketRepository.UpdateAsync(ticket, cancellationToken);
             await SaveChangesOrThrowAsync("update ticket", cancellationToken);
+            PublishTicketEvent(ticket, "TICKET_UPDATED");
             _logger.LogLayerInformation(_logPool, Module, Layer,
                 "Ticket update completed.");
             return ticket;
@@ -166,6 +171,27 @@ namespace TicketAndNotification.Application
         #endregion
 
         #region PRIVATE
+
+        private void PublishTicketEvent(TicketModel ticket, string eventType)
+        {
+            var eventId = Guid.NewGuid();
+            var message = new
+            {
+                eventId, eventType, ticketId = ticket.TicketId,
+                accountId = ticket.TicketAccountId, ticketType = ticket.TicketType.ToString(),
+                resolved = ticket.TicketIsResolved,
+                occurredAtEpochMillis = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+            try
+            {
+                var key = eventType == "TICKET_CREATED" ? "ticket.event.created" : "ticket.event.updated";
+                _rabbit.Publish("tickets.events", key, message, eventId.ToString());
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Could not publish ticket event after save. TicketId={TicketId}", ticket.TicketId);
+            }
+        }
 
         private async Task<int> SaveChangesOrThrowAsync(
             string operation,

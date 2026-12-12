@@ -6,15 +6,18 @@ using Contract.Utils.Enum;
 using Microsoft.EntityFrameworkCore;
 using Shared.Enum;
 using Shared.Persistence.Record.Payment;
+using Shared.Messaging;
 
 namespace Contract.Application
 {
     public sealed class OnlinePaymentApplication(
         ContractDbContext dbContext,
-        IOnlinePaymentClient paymentClient)
+        IOnlinePaymentClient paymentClient,
+        IRabbitMqPublisher rabbitPublisher)
     {
         private readonly ContractDbContext _db = dbContext;
         private readonly IOnlinePaymentClient _paymentClient = paymentClient;
+        private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
 
         public async Task<string> CreatePaymentUrlAsync(Guid invoiceId, Guid accountId,
             string ipAddress, CancellationToken cancellationToken = default)
@@ -88,6 +91,19 @@ namespace Contract.Application
                 await _db.Receipts.AddAsync(receipt, cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
+                var eventId = $"{payment.InvoiceId}:{payment.TransactionReference}";
+                try
+                {
+                    _rabbit.Publish("tickets.events", "invoice.payment.succeeded", new
+                    {
+                        invoiceId = payment.InvoiceId, accountId = payment.AccountId,
+                        amount = payment.Amount, paymentDate = payment.PaymentDate,
+                        transactionReference = payment.TransactionReference,
+                        gatewayTransactionNumber = payment.GatewayTransactionNumber,
+                        transactionInfo = payment.TransactionInfo, bankName = payment.BankName
+                    }, eventId);
+                }
+                catch { /* Persistence is committed; messaging failures must not fail the payment callback. */ }
                 return true;
             }
             catch

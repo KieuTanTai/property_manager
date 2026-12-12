@@ -126,7 +126,8 @@ export type CreateContractRequest = {
     premiseIds: string[]
 }
 
-export type UpdateContractRequest = Omit<CreateContractRequest, "premiseIds"> & {
+export type UpdateContractRequest = Omit<CreateContractRequest, "premiseIds" | "regulationIds"> & {
+    regulationIds?: CreateContractRequest["regulationIds"]
     status: ContractStatus
     terminationDate: string | null
 }

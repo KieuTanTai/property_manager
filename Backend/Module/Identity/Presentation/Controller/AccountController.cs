@@ -85,6 +85,24 @@ namespace Identity.Presentation.Controller
 
         #region GET
 
+        [HttpGet("~/internal/accounts/{accountId:guid}/email")]
+        public async Task<IActionResult> GetAccountEmailForInternalServiceAsync(
+            [FromRoute] Guid accountId, CancellationToken cancellationToken = default)
+        {
+            var expectedKey = _configuration["INTERNAL_GATEWAY_API_KEY"];
+            var providedKey = Request.Headers["X-Internal-Gateway-Key"].ToString();
+            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
+                return Unauthorized();
+            var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
+            var providedBytes = Encoding.UTF8.GetBytes(providedKey);
+            if (expectedBytes.Length != providedBytes.Length ||
+                !CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes))
+                return Unauthorized();
+
+            var account = await _accountApplication.GetAccountByIdAsync(accountId, cancellationToken);
+            return account is null ? NotFound() : Ok(new { email = account.AccountEmail });
+        }
+
         [RequireHttps]
         [HttpGet("analytics")]
         public async Task<IActionResult> GetAnalyticsAccountAsync([FromQuery] Guid? cursor, [FromQuery] int pageSize = 5, [FromQuery] bool isGetProfile = true, CancellationToken cancellationToken = default)

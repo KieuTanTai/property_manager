@@ -1,5 +1,6 @@
 using Shared.Interfaces;
 using Shared.Logging;
+using Shared.Messaging;
 using TicketAndNotification.Interfaces.Application;
 using TicketAndNotification.Interfaces.Repository;
 using TicketAndNotification.Interfaces.Services;
@@ -13,7 +14,8 @@ namespace TicketAndNotification.Application
         INotificationRepository notificationRepository,
         INotificationRealtimePublisher notificationPublisher,
         ILogger<NotificationRecipientApplication> logger,
-        ILogPool logPool) : INotificationRecipientApplication
+        ILogPool logPool,
+        IRabbitMqPublisher rabbitPublisher) : INotificationRecipientApplication
     {
         private const string Module = "TicketAndNotification";
 
@@ -30,6 +32,7 @@ namespace TicketAndNotification.Application
         private readonly INotificationRecipientRepository _recipientRepository = recipientRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
+        private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
 
         #region GET
 
@@ -141,6 +144,7 @@ namespace TicketAndNotification.Application
 
                 await _notificationPublisher.PublishToRecipientAsync(
                     recipient.AccountId, notification, cancellationToken);
+                PublishDeliveryEvent(recipient, notification.NotificationType.ToString());
             }
         }
 
@@ -161,6 +165,25 @@ namespace TicketAndNotification.Application
 
             await _notificationPublisher.PublishToRecipientAsync(
                 recipient.AccountId, notification, cancellationToken);
+            PublishDeliveryEvent(recipient, notification.NotificationType.ToString());
+        }
+
+        private void PublishDeliveryEvent(NotificationRecipientModel recipient, string notificationType)
+        {
+            var eventId = Guid.NewGuid();
+            try
+            {
+                _rabbit.Publish("tickets.events", "notification.event.sent", new
+                {
+                    eventId, eventType = "NOTIFICATION_SENT", notificationId = recipient.NotificationId,
+                    recipientAccountId = recipient.AccountId, notificationType,
+                    occurredAtEpochMillis = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                }, eventId.ToString());
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Could not publish notification delivery event. NotificationId={NotificationId}", recipient.NotificationId);
+            }
         }
 
         private async Task<int> SaveChangesOrThrowAsync(

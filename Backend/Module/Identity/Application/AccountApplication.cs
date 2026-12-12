@@ -286,6 +286,11 @@ namespace Identity.Application
             return accountModel;
         }
 
+        public Task<AccountModel?> GetAccountByIdAsync(Guid accountId, CancellationToken cancellationToken = default)
+        {
+            return _accountRepository.GetByIdAsync(accountId, cancellationToken);
+        }
+
         public async Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingByStatusAsync(Guid? cursor, int pageSize, bool isActive, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Account status paging operation started.");

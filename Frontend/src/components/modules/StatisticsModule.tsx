@@ -120,7 +120,7 @@ function toPremiseStatus(status: PremiseModel["premiseStatus"]): PremiseStatus {
 }
 
 export function StatisticsModule() {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const [activeTab, setActiveTab] =
         useState<"accounts" | "finance" | "premises" | "contracts" | "violations">(
             "finance",
@@ -296,6 +296,7 @@ export function StatisticsModule() {
         date: violation.violationDate,
         dueDate: violation.violationDueDate,
         resolved: violation.violationIsResolved,
+        deleted: violation.violationIsDeleted,
     }))
 
     const invoicePaid = INVOICES.filter((invoice) => invoice.status === "paid").reduce((sum, invoice) => sum + invoice.totalAmount, 0)

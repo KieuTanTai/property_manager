@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared.DIContainer;
 using Shared.Interfaces;
 using Shared.Logging;
+using Shared.Messaging;
 
 namespace Contract.Infrastructure.DIContainer
 {
@@ -46,6 +47,7 @@ namespace Contract.Infrastructure.DIContainer
             #region CACHE
 
             services.AddSharedHybridCache();
+            services.AddSharedRabbitMq(configuration);
 
             #endregion
 

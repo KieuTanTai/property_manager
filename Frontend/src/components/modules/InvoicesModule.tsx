@@ -1,9 +1,9 @@
-import {useEffect, useRef, useState} from "react"
+import {useEffect, useState} from "react"
 import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, MoneyInput, selectCls,} from "./shared"
 import type {InvoiceStatus} from "@/types/modules.ts"
 import type {InvoiceDetail, InvoiceTab, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {contractApi} from "@/api/contracts"
-import {loadInvoicesModuleData, toUiReceipt} from "@/api/invoices"
+import {loadInvoicesModuleData, toUiInvoice, toUiReceipt} from "@/api/invoices"
 import {premiseApi} from "@/api/premise"
 import {identityApi} from "@/api/identity"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
@@ -14,8 +14,57 @@ import {createUuidV7} from "@/scripts/ids.ts"
 import {formatDate, formatDateTime, fmt, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {formatProfileFullName} from "@/scripts/identity"
-import {allocateContractRent} from "@/scripts/invoices"
+import {APP_SETTINGS} from "@/config/appSettings"
+import {allocateContractRent, calculateUtilityFees, formatUtilityQuantity, isUtilityQuantityValid, isUtilityUsageValid} from "@/scripts/invoices"
+import type {UtilityUsage} from "@/scripts/invoices"
 import type {InvoicesModuleProps} from "@/types/componentProps"
+
+const emptyUtilityUsage: UtilityUsage = {electricityKwh: "", waterCubicMeters: ""}
+const {electricityPerKwh, waterPerCubicMeter, maxElectricityKwh, maxWaterCubicMeters} = APP_SETTINGS.invoice
+
+function UtilityUsageInput({label, value, onChange, fee, rate, unit, max}: {
+    label: string
+    value: string
+    onChange: (value: string) => void
+    fee: number
+    rate: number
+    unit: string
+    max: number
+}) {
+    const price = value === "" || !Number.isFinite(fee) ? `${fmt(rate)}/${unit}` : fmt(fee)
+    const formatted = formatUtilityQuantity(value)
+    return <label className="flex min-w-0 cursor-text items-center gap-2 rounded-lg border border-gray-200 bg-white pl-3 focus-within:border-transparent focus-within:ring-2 focus-within:ring-blue-500">
+        <span className="max-w-[45%] shrink-0 truncate text-xs text-gray-500" title={price}>{price}</span>
+        <input aria-label={label} type="text" inputMode="decimal" required
+               className="min-w-0 flex-1 bg-transparent py-2 pr-3 text-right text-sm text-gray-900 outline-none"
+               title={`Tối đa ${formatUtilityQuantity(String(max))} ${unit}`}
+               value={formatted}
+               onChange={(event) => {
+                   const input = event.currentTarget
+                   const cursor = input.selectionStart ?? input.value.length
+                   const edit = event.nativeEvent as InputEvent
+                   const text = edit.inputType === "insertText" && edit.data === "."
+                       ? input.value.slice(0, cursor - 1) + "," + input.value.slice(cursor)
+                       : input.value
+                   const quantity = text.replace(/\./g, "").replace(",", ".")
+                   if (quantity !== "" && !isUtilityQuantityValid(quantity, Infinity)) return
+
+                   const exceedsMax = Number(quantity) > max
+                   const next = exceedsMax ? String(max) : quantity
+
+                   let remaining = text.slice(0, cursor).replace(/\./g, "").length
+                   const display = formatUtilityQuantity(next)
+                   let position = exceedsMax ? display.length : 0
+                   while (position < display.length && remaining > 0) {
+                       if (display[position++] !== ".") remaining--
+                   }
+                   if (edit.inputType === "deleteContentForward" && display[position] === ".") position++
+                   input.value = display
+                   input.setSelectionRange(position, position)
+                   onChange(next)
+               }}/>
+    </label>
+}
 
 const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
     cash: "Tiền mặt",
@@ -40,7 +89,7 @@ function defaultInvoiceDueDate(paymentDate: string) {
 }
 
 export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: InvoicesModuleProps) {
-    const mutationVersion = useDatabaseMutationVersion()
+    const mutationVersion = useDatabaseMutationVersion(true)
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
     const isCustomer = hasRole(roleCodes, "CUSTOMER")
@@ -95,17 +144,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     })
     const [detailForm, setDetailForm] = useState({
         premiseId: "",
-        electricityFee: "",
-        waterFee: "",
-        garbageFee: "",
+        ...emptyUtilityUsage,
     })
-    const [createDetailFees, setCreateDetailFees] = useState<Record<string, {
-        electricityFee: string
-        waterFee: string
-        garbageFee: string
-    }>>({})
+    const [createDetailUsage, setCreateDetailUsage] = useState<Record<string, UtilityUsage>>({})
     const [createPremiseIds, setCreatePremiseIds] = useState<string[]>([])
-    const loadControllerRef = useRef<AbortController | null>(null)
 
     const ownContractIds = new Set(contracts.filter((contract) => contract.contractAccountId === accountId).map((contract) => contract.contractId))
     const visibleInvoices = ownOnly ? invoices.filter((invoice) => ownContractIds.has(invoice.invoiceContractId)) : invoices
@@ -122,27 +164,12 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         .filter((invoice) => invoice.invoiceStatus !== "paid")
         .reduce((sum, invoice) => sum + (invoice.invoiceTotalAmount ?? 0), 0)
 
-    const refreshData = async () => {
-        loadControllerRef.current?.abort()
-        const controller = new AbortController()
-        loadControllerRef.current = controller
-        const data = await loadInvoicesModuleData(canReadReceipts, controller.signal)
-        setInvoices(data.invoices)
-        setDetails(data.details)
-        setReceipts(data.receipts)
-        setContracts(data.contracts)
-        setPremises(data.premises)
-        return data
-    }
-
+    // Successful writes emit a mutation event, which reloads the lists here.
     useEffect(() => {
-        let isActive = true
-        loadControllerRef.current?.abort()
         const controller = new AbortController()
-        loadControllerRef.current = controller
         void loadInvoicesModuleData(canReadReceipts, controller.signal)
             .then((data) => {
-                if (!isActive) return
+                if (controller.signal.aborted) return
                 setInvoices(data.invoices)
                 setDetails(data.details)
                 setReceipts(data.receipts)
@@ -156,19 +183,15 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     : current)
             })
             .catch((loadError: unknown) => {
-                if (isActive && !controller.signal.aborted) {
+                if (!controller.signal.aborted) {
                     setError(loadError instanceof Error ? loadError.message : "Không tải được dữ liệu hóa đơn.")
                 }
             })
             .finally(() => {
-                if (isActive && !controller.signal.aborted) setIsLoading(false)
+                if (!controller.signal.aborted) setIsLoading(false)
             })
-        return () => {
-            isActive = false
-            controller.abort()
-            if (loadControllerRef.current === controller) loadControllerRef.current = null
-        }
-    }, [canCreateInvoice, canReadReceipts, mutationVersion])
+        return () => controller.abort()
+    }, [canReadReceipts, mutationVersion])
 
     useEffect(() => {
         if (ownOnly) {
@@ -236,7 +259,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             status: "unpaid",
         })
         setCreatePremiseIds([])
-        setCreateDetailFees({})
+        setCreateDetailUsage({})
         setContractPremises([])
         setInvoiceModal("add")
     }
@@ -246,7 +269,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const selectInvoiceContract = async (contractId: string) => {
         setInvoiceForm((current) => ({...current, contractId}))
         setCreatePremiseIds([])
-        setCreateDetailFees({})
+        setCreateDetailUsage({})
         setContractPremises([])
         if (!contractId) return
         setIsLoadingContractPremises(true)
@@ -254,9 +277,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             const items = await premiseApi.premisesByContract(contractId)
             setContractPremises(items)
             setCreatePremiseIds(items.map((item) => item.premiseId))
-            setCreateDetailFees(Object.fromEntries(items.map((item) => [item.premiseId, {
-                electricityFee: "", waterFee: "", garbageFee: "",
-            }])))
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng thuộc hợp đồng.")
         } finally {
@@ -270,9 +290,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         setContractPremises([])
         setDetailForm({
             premiseId: "",
-            electricityFee: "",
-            waterFee: "",
-            garbageFee: "",
+            ...emptyUtilityUsage,
         })
         void premiseApi.premisesByContract(invoice.invoiceContractId)
             .then((items) => {
@@ -286,44 +304,24 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     }
 
     const addInvoice = async () => {
-        const contract = contracts.find((item) => item.contractId === invoiceForm.contractId)
-        if (!contract) return
-        const rentByPremise = allocateContractRent(contract.contractRentalPrice, contractPremises)
-        const invoiceDetails = createPremiseIds.map((premiseId) => {
-            const fees = createDetailFees[premiseId]
-            return {
-                premiseId,
-                rentalPrice: rentByPremise[premiseId] ?? 0,
-                electricityFee: Number(fees?.electricityFee),
-                waterFee: Number(fees?.waterFee),
-                garbageFee: Number(fees?.garbageFee),
-            }
-        })
-        const totalAmount = invoiceDetails.reduce(
-            (sum, detail) => sum + detail.rentalPrice + detail.electricityFee + detail.waterFee + detail.garbageFee,
-            0,
-        ) + createInvoiceViolations.reduce((sum, violation) => sum + (violation.violationPenaltyAmount ?? 0), 0)
+        if (!selectedCreateContract || !createInvoiceDetailsValid) return
         await runMutation(async () => {
             const created = await contractApi.createInvoice({
                 invoiceId: createUuidV7(),
                 contractId: invoiceForm.contractId,
-                totalAmount,
+                totalAmount: createInvoiceTotal,
                 status: "Unpaid",
-                details: invoiceDetails,
+                details: createInvoiceDetails,
             })
-            const data = await refreshData()
-            const invoice = data.invoices.find((item) => item.invoiceId === created.invoiceId)
-            if (invoice) {
-                setSelected(invoice)
-                setInvoiceModal("detail")
-            } else {
-                setInvoiceModal(null)
-            }
+            setSelected(toUiInvoice(created))
+            setIsEditing(false)
+            setDetailForm({premiseId: "", ...emptyUtilityUsage})
+            setInvoiceModal("detail")
         })
     }
 
     const startEditing = () => {
-        if (!selected) return
+        if (!selected || !canUpdateInvoice || selected.invoiceStatus === "paid") return
         setInvoiceForm({
             contractId: selected.invoiceContractId,
             paymentDate: toDateInput(selected.invoicePaymentDate),
@@ -338,7 +336,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     }
 
     const updateInvoice = async () => {
-        if (!selected) return
+        if (!selected || !canUpdateInvoice || selected.invoiceStatus === "paid") return
         await runMutation(async () => {
             await contractApi.updateInvoice(selected.invoiceId, {
                 contractId: invoiceForm.contractId,
@@ -352,12 +350,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     waterFee: detail.invoiceDetailWaterFee,
                     garbageFee: detail.invoiceDetailGarbageFee,
                 })),
-            })
-            await refreshData()
-            setSelected({
-                ...selected,
-                invoiceContractId: invoiceForm.contractId,
-                invoiceStatus: invoiceForm.status
             })
             setIsEditing(false)
         })
@@ -392,7 +384,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
 
     const addReceipt = async () => {
         await runMutation(async () => {
-            await contractApi.createReceipt({
+            const created = await contractApi.createReceipt({
                 invoiceId: receiptForm.invoiceId,
                 createdByAccountId: receiptForm.createdByAccountId,
                 paymentMethod: paymentMethodValues[receiptForm.paymentMethod],
@@ -403,33 +395,23 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 transactionInfo: receiptForm.transactionInfo.trim() || null,
                 bankName: receiptForm.bankName.trim() || null,
             })
-            await refreshData()
+            setReceipts((current) => current.some((receipt) => receipt.receiptId === created.receiptId)
+                ? current
+                : [...current, toUiReceipt(created)])
             setReceiptModal(false)
         })
     }
 
     const addInvoiceDetail = async () => {
-        if (!selected) return
+        if (!selected || !canUpdateInvoice || selected.invoiceStatus === "paid") return
         const contract = contracts.find((item) => item.contractId === selected.invoiceContractId)
         const contractedPremise = contractPremises.find((premise) => premise.premiseId === detailForm.premiseId)
         const rentAlreadyBilled = details
             .filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId)
             .reduce((sum, item) => sum + item.invoiceDetailRentalPrice, 0)
         const remainingContractRent = Math.max(0, (contract?.contractRentalPrice ?? 0) - rentAlreadyBilled)
-        const electricityFee = Number(detailForm.electricityFee)
-        const waterFee = Number(detailForm.waterFee)
-        const garbageFee = Number(detailForm.garbageFee)
-        if (
-            !contract || !contractedPremise ||
-            !detailForm.premiseId ||
-            [
-                detailForm.electricityFee,
-                detailForm.waterFee,
-                detailForm.garbageFee,
-            ].some((value) => value === "") ||
-            [electricityFee, waterFee, garbageFee].some((value) => value < 0)
-        )
-            return
+        if (!contract || !contractedPremise || !availablePremiseIds.includes(detailForm.premiseId) || !isUtilityUsageValid(detailForm)) return
+        const {electricityFee, waterFee, garbageFee} = calculateUtilityFees(detailForm)
 
         const nextDetails = [
             ...details.filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId),
@@ -459,8 +441,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     garbageFee: detail.invoiceDetailGarbageFee,
                 })),
             })
-            await refreshData()
-            setDetailForm({premiseId: "", electricityFee: "", waterFee: "", garbageFee: ""})
+            setDetailForm({premiseId: "", ...emptyUtilityUsage})
         })
     }
 
@@ -478,7 +459,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                 selectedReceipt.receiptInvoiceId,
                 {paymentMethod: paymentMethodValues[receiptEditPaymentMethod]},
             )
-            await refreshData()
             setSelectedReceipt(toUiReceipt(updated))
             setReceiptEditPaymentMethod(null)
         })
@@ -549,33 +529,23 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const createRentByPremise = selectedCreateContract
         ? allocateContractRent(selectedCreateContract.contractRentalPrice, contractPremises)
         : {}
-    const detailTotal =
-        detailRent +
-        (Number(detailForm.electricityFee) || 0) +
-        (Number(detailForm.waterFee) || 0) +
-        (Number(detailForm.garbageFee) || 0)
-    const createInvoiceDetailsValid =
-        createPremiseIds.length > 0 &&
-        createPremiseIds.every((premiseId) => {
-            const fees = createDetailFees[premiseId]
-            return fees && [fees.electricityFee, fees.waterFee, fees.garbageFee].every(
-                (value) => value !== "" && Number(value) >= 0,
-            )
-        })
+    const detailFees = calculateUtilityFees(detailForm)
+    const detailTotal = detailRent + detailFees.electricityFee + detailFees.waterFee + detailFees.garbageFee
+    const createInvoiceDetailsValid = createPremiseIds.length > 0 && createPremiseIds.every((premiseId) =>
+        isUtilityUsageValid(createDetailUsage[premiseId] ?? emptyUtilityUsage),
+    )
+    const createInvoiceDetails = createPremiseIds.map((premiseId) => ({
+        premiseId,
+        rentalPrice: createRentByPremise[premiseId] ?? 0,
+        ...calculateUtilityFees(createDetailUsage[premiseId] ?? emptyUtilityUsage),
+    }))
     const createInvoiceViolations = (contracts.find((item) => item.contractId === invoiceForm.contractId)?.contractViolations ?? [])
         .filter((violation) => !violation.violationIsResolved && !contracts
             .find((item) => item.contractId === invoiceForm.contractId)?.contractInvoices
             .some((invoice) => invoice.invoiceViolations?.some((linked) => linked.violationId === violation.violationId)))
-    const createInvoiceTotal = createPremiseIds.reduce((sum, premiseId) => {
-        const fees = createDetailFees[premiseId]
-        return (
-            sum +
-            (createRentByPremise[premiseId] ?? 0) +
-            (Number(fees?.electricityFee) || 0) +
-            (Number(fees?.waterFee) || 0) +
-            (Number(fees?.garbageFee) || 0)
-        )
-    }, 0) + createInvoiceViolations.reduce((sum, violation) => sum + (violation.violationPenaltyAmount ?? 0), 0)
+    const createInvoiceTotal = createInvoiceDetails.reduce((sum, detail) =>
+        sum + detail.rentalPrice + detail.electricityFee + detail.waterFee + detail.garbageFee, 0,
+    ) + createInvoiceViolations.reduce((sum, violation) => sum + (violation.violationPenaltyAmount ?? 0), 0)
     const receivedFor = (invoiceId: string) =>
         receipts
             .filter((receipt) => receipt.receiptInvoiceId === invoiceId)
@@ -839,7 +809,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             <p className="font-semibold text-blue-950">Hóa đơn cho {getTenantName(selectedCreateContract)}</p>
                             <p className="mt-1 text-xs text-blue-800">Mã hồ sơ: {getProfileId(selectedCreateContract)}</p>
                             <p className="mt-1 break-all font-mono text-[11px] text-blue-700">Mã hợp đồng: {selectedCreateContract.contractId}</p>
-                            <p className="mt-2 text-xs text-blue-800">Tiền thuê được lấy theo từng mặt bằng trong hợp đồng; chỉ các khoản điện, nước và rác được nhập tại đây.</p>
+                            <p className="mt-2 text-xs text-blue-800">Nhập lượng điện và nước đã sử dụng cho từng mặt bằng.</p>
                         </div>
                     )}
 
@@ -851,17 +821,14 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     className="sticky top-0 z-10 grid grid-cols-5 gap-3 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-400">
                                     <span>Mặt bằng</span>
                                     <span className="text-right">Tiền thuê</span>
-                                    <span className="text-right">Tiền điện</span>
-                                    <span className="text-right">Tiền nước</span>
-                                    <span className="text-right">Phí rác</span>
+                                    <span className="text-right">Điện (kWh)</span>
+                                    <span className="text-right">Nước (m³)</span>
+                                    <span className="text-right">Phí rác cố định</span>
                                 </div>
                                 {contractPremises.map((premise) => {
                                     const premiseId = premise.premiseId
-                                    const fees = createDetailFees[premiseId] ?? {
-                                        electricityFee: "",
-                                        waterFee: "",
-                                        garbageFee: "",
-                                    }
+                                    const usage = createDetailUsage[premiseId] ?? emptyUtilityUsage
+                                    const fees = calculateUtilityFees(usage)
                                     return (
                                         <div
                                             key={premiseId}
@@ -883,57 +850,31 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         VND
                       </span>
                                             </div>
-                                            <MoneyInput
-                                                className={`${inputCls} text-right`}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={fees.electricityFee}
-                                                onValueChange={(electricityFee) => {
-                                                    setCreateDetailFees({
-                                                        ...createDetailFees,
-                                                        [premiseId]: {
-                                                            ...fees,
-                                                            electricityFee,
-                                                        },
-                                                    })
-                                                }}
-                                                placeholder="Bắt buộc"
+                                            <UtilityUsageInput
+                                                label={`Điện (kWh) · ${premise.premiseName}`}
+                                                value={usage.electricityKwh}
+                                                fee={fees.electricityFee}
+                                                rate={electricityPerKwh}
+                                                unit="kWh"
+                                                max={maxElectricityKwh}
+                                                onChange={(electricityKwh) => setCreateDetailUsage((current) => ({
+                                                    ...current,
+                                                    [premiseId]: {...usage, electricityKwh},
+                                                }))}
                                             />
-                                            <MoneyInput
-                                                className={`${inputCls} text-right`}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={fees.waterFee}
-                                                onValueChange={(waterFee) => {
-                                                    setCreateDetailFees({
-                                                        ...createDetailFees,
-                                                        [premiseId]: {
-                                                            ...fees,
-                                                            waterFee,
-                                                        },
-                                                    })
-                                                }}
-                                                placeholder="Bắt buộc"
+                                            <UtilityUsageInput
+                                                label={`Nước (m³) · ${premise.premiseName}`}
+                                                value={usage.waterCubicMeters}
+                                                fee={fees.waterFee}
+                                                rate={waterPerCubicMeter}
+                                                unit="m³"
+                                                max={maxWaterCubicMeters}
+                                                onChange={(waterCubicMeters) => setCreateDetailUsage((current) => ({
+                                                    ...current,
+                                                    [premiseId]: {...usage, waterCubicMeters},
+                                                }))}
                                             />
-                                            <MoneyInput
-                                                className={`${inputCls} text-right`}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={fees.garbageFee}
-                                                onValueChange={(garbageFee) => {
-                                                    setCreateDetailFees({
-                                                        ...createDetailFees,
-                                                        [premiseId]: {
-                                                            ...fees,
-                                                            garbageFee,
-                                                        },
-                                                    })
-                                                }}
-                                                placeholder="Bắt buộc"
-                                            />
+                                            <span className="text-right text-sm text-gray-700">{fmt(fees.garbageFee)}</span>
                                         </div>
                                     )
                                 })}
@@ -1001,7 +942,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     panelClassName="!max-w-[90rem]"
                 >
                     <>
-                    {isEditing ? (
+                    {isEditing && selected.invoiceStatus !== "paid" ? (
                         <div className="mb-6 border-b border-gray-100 pb-5">
                             <div className="grid grid-cols-4 gap-x-4">
                                 <FormField label="Contract ID">
@@ -1068,7 +1009,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 </div>
                                 <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
                                     <InvoiceStatusBadge status={selected.invoiceStatus}/>
-                                    {canUpdateInvoice && <button
+                                    {canUpdateInvoice && selected.invoiceStatus !== "paid" && <button
                                         onClick={startEditing}
                                         className="shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
                                     >
@@ -1230,7 +1171,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             <p className="mt-2 text-right text-sm font-semibold text-red-700">Tổng tiền phạt: {fmt(selected.invoiceViolationTotalAmount ?? selected.invoiceViolations.reduce((sum, item) => sum + item.amount, 0))}</p>
                         </section>
                     </div>
-                        {!isCustomer && <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
+                        {canUpdateInvoice && selected.invoiceStatus !== "paid" && <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
                             <div className="flex items-center justify-between mb-4">
                                 <div>
                                     <p className="text-sm font-bold text-gray-900">
@@ -1247,7 +1188,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             </div>
                             {availablePremiseIds.length ? (
                                 <>
-                                    <div className="grid grid-cols-5 gap-x-3">
+                                    <div className="grid grid-cols-2 gap-x-3 md:grid-cols-3 lg:grid-cols-5">
                                         <FormField label="Mặt bằng">
                                             <select
                                                 className={selectCls}
@@ -1280,35 +1221,24 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </span>
                                             </div>
                                         </FormField>
-                                        <FormField label="Tiền điện">
-                                            <MoneyInput
-                                                className={inputCls}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={detailForm.electricityFee}
-                                                onValueChange={(electricityFee) => setDetailForm({...detailForm, electricityFee})}
-                                            />
+                                        <FormField label="Điện (kWh)">
+                                            <UtilityUsageInput label="Điện (kWh)" value={detailForm.electricityKwh}
+                                                               fee={detailFees.electricityFee} rate={electricityPerKwh}
+                                                               unit="kWh" max={maxElectricityKwh}
+                                                               onChange={(electricityKwh) => setDetailForm((current) => ({
+                                                                   ...current, electricityKwh,
+                                                               }))}/>
                                         </FormField>
-                                        <FormField label="Tiền nước">
-                                            <MoneyInput
-                                                className={inputCls}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={detailForm.waterFee}
-                                                onValueChange={(waterFee) => setDetailForm({...detailForm, waterFee})}
-                                            />
+                                        <FormField label="Nước (m³)">
+                                            <UtilityUsageInput label="Nước (m³)" value={detailForm.waterCubicMeters}
+                                                               fee={detailFees.waterFee} rate={waterPerCubicMeter}
+                                                               unit="m³" max={maxWaterCubicMeters}
+                                                               onChange={(waterCubicMeters) => setDetailForm((current) => ({
+                                                                   ...current, waterCubicMeters,
+                                                               }))}/>
                                         </FormField>
-                                        <FormField label="Phí rác">
-                                            <MoneyInput
-                                                className={inputCls}
-                                                min="0"
-                                                step="1"
-                                                required
-                                                value={detailForm.garbageFee}
-                                                onValueChange={(garbageFee) => setDetailForm({...detailForm, garbageFee})}
-                                            />
+                                        <FormField label="Phí rác cố định">
+                                            <p className="py-2 text-sm text-gray-700">{fmt(detailFees.garbageFee)}</p>
                                         </FormField>
                                     </div>
                                     <div className="flex justify-end">
@@ -1317,11 +1247,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                             disabled={
                                                 isSaving ||
                                                 !detailForm.premiseId ||
-                                                [
-                                                    detailForm.electricityFee,
-                                                    detailForm.waterFee,
-                                                    detailForm.garbageFee,
-                                                ].some((value) => value === "" || Number(value) < 0)
+                                                !availablePremiseIds.includes(detailForm.premiseId) ||
+                                                !isUtilityUsageValid(detailForm)
                                             }
                                             className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
                                         >
