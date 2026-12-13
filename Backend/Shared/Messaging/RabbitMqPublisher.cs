@@ -6,14 +6,19 @@ namespace Shared.Messaging
 {
     public sealed class RabbitMqPublisher : IRabbitMqPublisher, IDisposable
     {
-        private readonly RabbitMqOptions _options;
-        private readonly IConnection? _connection;
         private readonly IModel? _channel;
+
+        private readonly IConnection? _connection;
+
+        private readonly RabbitMqOptions _options;
 
         public RabbitMqPublisher(IOptions<RabbitMqOptions> options)
         {
             _options = options.Value;
-            if (!_options.Enabled) return;
+            if (!_options.Enabled)
+            {
+                return;
+            }
             var factory = new ConnectionFactory
             {
                 HostName = Environment.GetEnvironmentVariable("RABBITMQ_HOST") ?? _options.HostName,
@@ -25,8 +30,8 @@ namespace Shared.Messaging
             };
             _connection = factory.CreateConnection("SharedMessagingClient");
             _channel = _connection.CreateModel();
-            _channel.ExchangeDeclare(_options.Exchange, ExchangeType.Topic, durable: true);
-            _channel.ExchangeDeclare(_options.DeadLetterExchange, ExchangeType.Topic, durable: true);
+            _channel.ExchangeDeclare(_options.Exchange, ExchangeType.Topic, true);
+            _channel.ExchangeDeclare(_options.DeadLetterExchange, ExchangeType.Topic, true);
             DeclareQueue(_options.TicketQueue, "tickets.events.dead");
             DeclareQueue(_options.InvoicePaymentQueue, "invoice.payment.confirmation.dead");
             _channel.QueueDeclare(_options.TicketDeadLetterQueue, true, false, false);
@@ -38,13 +43,10 @@ namespace Shared.Messaging
             _channel.QueueBind(_options.InvoicePaymentQueue, _options.Exchange, "invoice.payment.succeeded");
         }
 
-        private void DeclareQueue(string name, string deadLetterKey)
+        public void Dispose()
         {
-            _channel!.QueueDeclare(name, true, false, false, new Dictionary<string, object>
-            {
-                ["x-dead-letter-exchange"] = _options.DeadLetterExchange,
-                ["x-dead-letter-routing-key"] = deadLetterKey
-            });
+            _channel?.Dispose();
+            _connection?.Dispose();
         }
 
         public void Publish(string exchange, string routingKey, object message, string? messageId = null)
@@ -53,21 +55,28 @@ namespace Shared.Messaging
             ArgumentException.ThrowIfNullOrWhiteSpace(routingKey);
             ArgumentNullException.ThrowIfNull(message);
             if (!_options.Enabled || _channel is null)
+            {
                 throw new InvalidOperationException("RabbitMQ publishing is disabled.");
+            }
             if (!string.Equals(exchange, _options.Exchange, StringComparison.Ordinal))
+            {
                 throw new InvalidOperationException($"RabbitMQ exchange '{exchange}' is not configured.");
+            }
             var properties = _channel.CreateBasicProperties();
             properties.Persistent = true;
             properties.ContentType = "application/json";
             properties.MessageId = messageId;
-            _channel.BasicPublish(exchange, routingKey, mandatory: false, properties,
+            _channel.BasicPublish(exchange, routingKey, false, properties,
                 JsonSerializer.SerializeToUtf8Bytes(message));
         }
 
-        public void Dispose()
+        private void DeclareQueue(string name, string deadLetterKey)
         {
-            _channel?.Dispose();
-            _connection?.Dispose();
+            _channel!.QueueDeclare(name, true, false, false, new Dictionary<string, object>
+            {
+                ["x-dead-letter-exchange"] = _options.DeadLetterExchange,
+                ["x-dead-letter-routing-key"] = deadLetterKey
+            });
         }
     }
 }

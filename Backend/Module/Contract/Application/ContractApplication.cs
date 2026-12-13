@@ -59,7 +59,10 @@ namespace Contract.Application
             }
 
             await SaveChangesOrThrowAsync("create", cancellationToken);
-            if (premiseIds is null || premiseIds.Count == 0) throw new ArgumentException("At least one premise must be selected.", nameof(premiseIds));
+            if (premiseIds is null || premiseIds.Count == 0)
+            {
+                throw new ArgumentException("At least one premise must be selected.", nameof(premiseIds));
+            }
             var rentalPrice = await _premiseSyncClient.AssignPremisesAsync(contract.ContractId, premiseIds, cancellationToken);
             contract.SetContractRentalPrice(rentalPrice);
             await _contractRepository.UpdateAsync(contract, cancellationToken);
@@ -93,7 +96,8 @@ namespace Contract.Application
 
             var isEndedStatus = contract.ContractStatus is
                 EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated;
-            var shouldUpdateRegulations = !isEndedStatus && regulationIds is not null
+            var shouldUpdateRegulations = !isEndedStatus
+                                          && regulationIds is not null
                                           && !currentRegulationIds.SetEquals(regulationIds);
 
             await _contractRepository.UpdateAsync(contract, cancellationToken);
@@ -119,13 +123,16 @@ namespace Contract.Application
                 EContractStatus.Signed => "Rented",
                 EContractStatus.Canceled or EContractStatus.Expired => "Available",
                 EContractStatus.Terminated => "Available",
-                _ => null,
+                _ => null
             };
             if (premiseStatus is not null)
+            {
                 await _premiseSyncClient.SetPremisesStatusAsync(contract.ContractId, premiseStatus, cancellationToken);
+            }
 
-            contract.SetContractRegulations(regulations ?? await ResolveRegulationsAsync(
-                currentRegulationIds, false, cancellationToken));
+            contract.SetContractRegulations(regulations
+                                            ?? await ResolveRegulationsAsync(
+                                                currentRegulationIds, false, cancellationToken));
             _logger.LogLayerInformation(_logPool, Module, Layer, "Contract updated.");
             return contract;
         }
@@ -136,7 +143,9 @@ namespace Contract.Application
             string action, CancellationToken cancellationToken = default)
         {
             if (contractId == Guid.Empty || accountId == Guid.Empty)
+            {
                 throw new ArgumentException("Contract and account ids are required.");
+            }
 
             var requestedStatus = action switch
             {
@@ -148,17 +157,24 @@ namespace Contract.Application
             var current = await _contractRepository.GetByIdAsync(contractId, cancellationToken)
                           ?? throw new KeyNotFoundException("Contract was not found.");
             if (current.ContractAccountId != accountId)
+            {
                 throw new UnauthorizedAccessException("This contract does not belong to the authenticated customer.");
+            }
             var validAction = current.ContractStatus switch
             {
                 EContractStatus.PendingSignature => requestedStatus is EContractStatus.Signed or EContractStatus.Canceled,
                 _ => false
             };
             if (!validAction)
+            {
                 throw new InvalidOperationException("Customer action does not match the contract's pending state.");
+            }
 
             current.SetContractStatus(requestedStatus);
-            if (requestedStatus != EContractStatus.Canceled) current.SetContractTerminationDate(null);
+            if (requestedStatus != EContractStatus.Canceled)
+            {
+                current.SetContractTerminationDate(null);
+            }
             return await UpdateContractAsync(current, cancellationToken: cancellationToken);
         }
 
@@ -257,7 +273,7 @@ namespace Contract.Application
             {
                 throw new ArgumentException("Canceled, expired, or terminated contracts cannot be modified.");
             }
-            
+
             var isEndedStatus = requested.ContractStatus is
                 EContractStatus.Canceled or EContractStatus.Expired or EContractStatus.Terminated;
             if (isEndedStatus)
@@ -286,8 +302,8 @@ namespace Contract.Application
                 EContractStatus.PendingSignature => requested.ContractStatus is
                     EContractStatus.PendingSignature or EContractStatus.Signed or EContractStatus.Canceled,
                 EContractStatus.Signed => requested.ContractStatus is EContractStatus.Signed or EContractStatus.Terminated
-                    || requested.ContractStatus == EContractStatus.Expired
-                    && DateTime.UtcNow.Date >= current.ContractPremiseReturnDate.Date,
+                                          || requested.ContractStatus == EContractStatus.Expired
+                                          && DateTime.UtcNow.Date >= current.ContractPremiseReturnDate.Date,
                 _ => false
             };
             if (!transitionAllowed)
@@ -297,8 +313,8 @@ namespace Contract.Application
             }
 
             if (requested.ContractStatus != EContractStatus.Terminated
-                || (requested.ContractTerminationDate.HasValue
-                    && requested.ContractTerminationDate.Value <= DateTime.UtcNow))
+                || requested.ContractTerminationDate.HasValue
+                && requested.ContractTerminationDate.Value <= DateTime.UtcNow)
             {
                 if (requested.ContractStatus == EContractStatus.Expired
                     && DateTime.UtcNow.Date <= current.ContractPremiseReturnDate.Date)

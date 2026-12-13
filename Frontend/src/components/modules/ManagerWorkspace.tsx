@@ -17,7 +17,11 @@ import {TicketsModule} from "./TicketsModule"
 import {ViolationsModule} from "./ViolationsModule"
 import {DateInput, Modal} from "./shared"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
-import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
+import {
+    isVietnamesePhoneNumberValid,
+    VIETNAMESE_PHONE_NUMBER_ERROR,
+    VIETNAMESE_PHONE_NUMBER_PATTERN
+} from "@/utils/phoneValidation"
 
 const NAV: {
     id: Module;
@@ -96,7 +100,7 @@ const getInitialModule = (): Module =>
 
 type WorkspaceTheme = "light" | "dim" | "dark"
 const WORKSPACE_THEME_KEY = "managerspace.workspace-theme"
-const workspaceThemes: {id: WorkspaceTheme; label: string; icon: string}[] = [
+const workspaceThemes: { id: WorkspaceTheme; label: string; icon: string }[] = [
     {id: "light", label: "Sáng", icon: "light_mode"},
     {id: "dim", label: "Dịu", icon: "contrast"},
     {id: "dark", label: "Tối", icon: "dark_mode"},
@@ -343,13 +347,15 @@ export function ManagerWorkspace({
         permissionCodes.some((code) => code.toUpperCase() === permission.permissionCode.toUpperCase()))
 
     return (
-        <div className="manager-workspace flex h-dvh overflow-hidden" data-theme={workspaceTheme} style={{fontFamily: "Open Sans, sans-serif"}}>
+        <div className="manager-workspace flex h-dvh overflow-hidden" data-theme={workspaceTheme}
+             style={{fontFamily: "Open Sans, sans-serif"}}>
             <aside className="manager-sidebar sticky top-0 flex h-dvh w-64 shrink-0 flex-col">
                 <div className="border-b px-5 py-5" style={{borderColor: "rgba(255,255,255,0.06)"}}>
                     <div className="flex items-center gap-2.5">
                         <div
                             className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 to-sky-400 text-white shadow-lg shadow-teal-900/20"
-                            style={{fontFamily: "Open Sans, sans-serif"}}><span className="material-symbols-outlined" aria-hidden="true">apartment</span>
+                            style={{fontFamily: "Open Sans, sans-serif"}}><span className="material-symbols-outlined"
+                                                                                aria-hidden="true">apartment</span>
                         </div>
                         <div>
                             <div className="text-sm font-semibold leading-tight text-white"
@@ -408,16 +414,22 @@ export function ManagerWorkspace({
             <main className="manager-main flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <header className="manager-topbar flex shrink-0 items-center justify-between px-6 py-3 lg:px-9">
                     <div className="flex items-center gap-3 text-sm font-semibold">
-                        <span className="material-symbols-outlined text-teal-600" aria-hidden="true">{nav.find((item) => item.id === currentActive)?.icon}</span>
+                        <span className="material-symbols-outlined text-teal-600"
+                              aria-hidden="true">{nav.find((item) => item.id === currentActive)?.icon}</span>
                         {nav.find((item) => item.id === currentActive)?.label}
                     </div>
                     <div className="flex items-center gap-3">
-                        <div className="manager-theme-switch flex items-center rounded-xl p-1" role="group" aria-label="Chế độ hiển thị">
+                        <div className="manager-theme-switch flex items-center rounded-xl p-1" role="group"
+                             aria-label="Chế độ hiển thị">
                             {workspaceThemes.map((theme) => <button key={theme.id} type="button"
-                                aria-label={`Chế độ ${theme.label.toLowerCase()}`} aria-pressed={workspaceTheme === theme.id}
-                                title={theme.label} onClick={() => setWorkspaceTheme(theme.id)}
-                                className={`manager-theme-option flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${workspaceTheme === theme.id ? "is-active" : ""}`}>
-                                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">{theme.icon}</span><span className="hidden sm:inline">{theme.label}</span>
+                                                                    aria-label={`Chế độ ${theme.label.toLowerCase()}`}
+                                                                    aria-pressed={workspaceTheme === theme.id}
+                                                                    title={theme.label}
+                                                                    onClick={() => setWorkspaceTheme(theme.id)}
+                                                                    className={`manager-theme-option flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${workspaceTheme === theme.id ? "is-active" : ""}`}>
+                                <span className="material-symbols-outlined text-[17px]"
+                                      aria-hidden="true">{theme.icon}</span><span
+                                className="hidden sm:inline">{theme.label}</span>
                             </button>)}
                         </div>
                         <button type="button" onClick={onHome}
@@ -458,7 +470,8 @@ export function ManagerWorkspace({
                                                                    canHandleContractRequests={can(PERMISSIONS.ticketContractRequestHandle)}
                                                                    canReadOwn={canReadOwnTickets}/>}
                     {currentActive === "notifications" &&
-                        <TicketsModule key={`notifications-${accountId}`} accountId={accountId} customerMode ownOnly={!isManagementRole}
+                        <TicketsModule key={`notifications-${accountId}`} accountId={accountId} customerMode
+                                       ownOnly={!isManagementRole}
                                        notificationsAll={isManagementRole && !hasExplicitNotificationReadOwn}
                                        roleCodes={roleCodes}
                                        canReadOwn={canReadOwnTickets}/>}
@@ -540,7 +553,9 @@ export function ManagerWorkspace({
                                                 dateOfBirth: value
                                             }))}
                                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
-                                        <label className="text-xs text-slate-600">Điện thoại<input type="tel" inputMode="numeric" maxLength={10}
+                                        <label className="text-xs text-slate-600">Điện thoại<input type="tel"
+                                                                                                   inputMode="numeric"
+                                                                                                   maxLength={10}
                                                                                                    pattern={VIETNAMESE_PHONE_NUMBER_PATTERN}
                                                                                                    value={ownProfileDraft.phoneNumber}
                                                                                                    onChange={(event) => setOwnProfileDraft((draft) => ({
@@ -548,7 +563,9 @@ export function ManagerWorkspace({
                                                                                                        phoneNumber: event.target.value
                                                                                                    }))}
                                                                                                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
-                                            {ownProfileDraft.phoneNumber && !isVietnamesePhoneNumberValid(ownProfileDraft.phoneNumber) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                            {ownProfileDraft.phoneNumber && !isVietnamesePhoneNumberValid(ownProfileDraft.phoneNumber) &&
+                                                <span
+                                                    className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
                                         </label>
                                         <label className="text-xs text-slate-600 sm:col-span-2">Địa chỉ<input
                                             maxLength={255} value={ownProfileDraft.address}
@@ -642,52 +659,58 @@ export function ManagerWorkspace({
                                 setPasswordError(null)
                                 setPasswordNotice(null)
                                 setIsChangingOwnPassword(true)
-                            }} className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Cập nhật mật khẩu</button>}
+                            }}
+                                                               className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Cập
+                                nhật mật khẩu</button>}
                         </div>
                         {passwordNotice && <p role="status"
                                               className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{passwordNotice}</p>}
                         {isChangingOwnPassword && <>
-                        <p className="mb-3 text-xs text-slate-500">{hasPassword ? "Nhập mật khẩu hiện tại để xác nhận thay đổi." : "Tài khoản chưa có mật khẩu. Hãy tạo mật khẩu để có thể đăng nhập bằng email."}</p>
-                        {passwordError && <p role="alert"
-                                             className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{passwordError}</p>}
-                        <form onSubmit={changeOwnPassword} className="grid gap-3 sm:grid-cols-3">
-                            {hasPassword && <label className="text-xs text-slate-600">Mật khẩu hiện tại<input required
-                                                                                                              type="password"
-                                                                                                              autoComplete="current-password"
-                                                                                                              value={passwordDraft.oldPassword}
-                                                                                                              onChange={(event) => setPasswordDraft((draft) => ({
-                                                                                                                  ...draft,
-                                                                                                                  oldPassword: event.target.value
-                                                                                                              }))}
-                                                                                                              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>}
-                            <label className="text-xs text-slate-600">Mật khẩu mới<input required minLength={8}
-                                                                                         type="password"
-                                                                                         autoComplete="new-password"
-                                                                                         value={passwordDraft.newPassword}
-                                                                                         onChange={(event) => setPasswordDraft((draft) => ({
-                                                                                             ...draft,
-                                                                                             newPassword: event.target.value
-                                                                                         }))}
-                                                                                         className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
-                            <label className="text-xs text-slate-600">Xác nhận mật khẩu mới<input required minLength={8}
-                                                                                                  type="password"
-                                                                                                  autoComplete="new-password"
-                                                                                                  value={passwordDraft.confirmPassword}
-                                                                                                  onChange={(event) => setPasswordDraft((draft) => ({
-                                                                                                      ...draft,
-                                                                                                      confirmPassword: event.target.value
-                                                                                                  }))}
-                                                                                                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
-                            <div className="sm:col-span-3">
-                                <button type="button" disabled={passwordSaving} onClick={() => {
-                                    setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
-                                    setPasswordError(null)
-                                    setIsChangingOwnPassword(false)
-                                }} className="mr-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Hủy</button>
-                                <button disabled={passwordSaving}
-                                        className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{passwordSaving ? "Đang lưu..." : "Cập nhật mật khẩu"}</button>
-                            </div>
-                        </form>
+                            <p className="mb-3 text-xs text-slate-500">{hasPassword ? "Nhập mật khẩu hiện tại để xác nhận thay đổi." : "Tài khoản chưa có mật khẩu. Hãy tạo mật khẩu để có thể đăng nhập bằng email."}</p>
+                            {passwordError && <p role="alert"
+                                                 className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{passwordError}</p>}
+                            <form onSubmit={changeOwnPassword} className="grid gap-3 sm:grid-cols-3">
+                                {hasPassword &&
+                                    <label className="text-xs text-slate-600">Mật khẩu hiện tại<input required
+                                                                                                      type="password"
+                                                                                                      autoComplete="current-password"
+                                                                                                      value={passwordDraft.oldPassword}
+                                                                                                      onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                                          ...draft,
+                                                                                                          oldPassword: event.target.value
+                                                                                                      }))}
+                                                                                                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>}
+                                <label className="text-xs text-slate-600">Mật khẩu mới<input required minLength={8}
+                                                                                             type="password"
+                                                                                             autoComplete="new-password"
+                                                                                             value={passwordDraft.newPassword}
+                                                                                             onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                                 ...draft,
+                                                                                                 newPassword: event.target.value
+                                                                                             }))}
+                                                                                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                <label className="text-xs text-slate-600">Xác nhận mật khẩu mới<input required
+                                                                                                      minLength={8}
+                                                                                                      type="password"
+                                                                                                      autoComplete="new-password"
+                                                                                                      value={passwordDraft.confirmPassword}
+                                                                                                      onChange={(event) => setPasswordDraft((draft) => ({
+                                                                                                          ...draft,
+                                                                                                          confirmPassword: event.target.value
+                                                                                                      }))}
+                                                                                                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label>
+                                <div className="sm:col-span-3">
+                                    <button type="button" disabled={passwordSaving} onClick={() => {
+                                        setPasswordDraft({oldPassword: "", newPassword: "", confirmPassword: ""})
+                                        setPasswordError(null)
+                                        setIsChangingOwnPassword(false)
+                                    }}
+                                            className="mr-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Hủy
+                                    </button>
+                                    <button disabled={passwordSaving}
+                                            className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{passwordSaving ? "Đang lưu..." : "Cập nhật mật khẩu"}</button>
+                                </div>
+                            </form>
                         </>}
                     </section>
                     <div className="mt-4 flex justify-end">

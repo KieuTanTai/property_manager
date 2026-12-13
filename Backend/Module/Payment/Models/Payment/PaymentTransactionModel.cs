@@ -156,14 +156,26 @@ namespace Payment.Models.Payment
 
         #region Domain helper
 
-        public bool IsPending => PaymentStatus == EPaymentStatus.Pending;
+        public bool IsPending
+        {
+            get => PaymentStatus == EPaymentStatus.Pending;
+        }
 
-        public bool IsSucceeded => PaymentStatus == EPaymentStatus.Succeeded;
+        public bool IsSucceeded
+        {
+            get => PaymentStatus == EPaymentStatus.Succeeded;
+        }
 
-        public bool IsNeedsReview => PaymentStatus == EPaymentStatus.NeedsReview;
+        public bool IsNeedsReview
+        {
+            get => PaymentStatus == EPaymentStatus.NeedsReview;
+        }
 
-        public bool IsFinalized => PaymentStatus is EPaymentStatus.Succeeded
-            or EPaymentStatus.Failed or EPaymentStatus.Expired or EPaymentStatus.NeedsReview;
+        public bool IsFinalized
+        {
+            get => PaymentStatus is EPaymentStatus.Succeeded
+                or EPaymentStatus.Failed or EPaymentStatus.Expired or EPaymentStatus.NeedsReview;
+        }
 
         #endregion
     }

@@ -3,11 +3,16 @@ import type {ContractStatus} from "@/types/contracts"
 
 export function allowedContractStatuses(current: ContractStatus): ContractStatus[] {
     switch (current) {
-        case "PendingApproval": return ["PendingApproval", "PendingSignature", "Canceled"]
-        case "PendingSignature": return ["PendingSignature", "Signed", "Canceled"]
-        case "Signed": return ["Signed", "Expired", "Terminated"]
-        case "Expired": return ["Expired"]
-        default: return []
+        case "PendingApproval":
+            return ["PendingApproval", "PendingSignature", "Canceled"]
+        case "PendingSignature":
+            return ["PendingSignature", "Signed", "Canceled"]
+        case "Signed":
+            return ["Signed", "Expired", "Terminated"]
+        case "Expired":
+            return ["Expired"]
+        default:
+            return []
     }
 }
 

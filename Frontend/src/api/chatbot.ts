@@ -1,5 +1,4 @@
 import type {ChatConversation, ChatMessage, ChatMessageResponse, SendChatMessageRequest} from "@/types/chatbot"
-import type {PublicPremise} from "@/types/premise"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
 import {notifyDatabaseMutation} from "@/api/mutationObserver"
 

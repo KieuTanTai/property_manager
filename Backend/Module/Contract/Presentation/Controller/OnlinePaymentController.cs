@@ -22,7 +22,9 @@ namespace Contract.Presentation.Controller
             CancellationToken cancellationToken = default)
         {
             if (!Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out var accountId))
+            {
                 return Unauthorized("Authenticated account is required to pay an invoice.");
+            }
 
             try
             {
@@ -57,7 +59,9 @@ namespace Contract.Presentation.Controller
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(transactionReference))
+            {
                 return BadRequest("VNPay transaction reference is required.");
+            }
 
             try
             {
@@ -89,7 +93,9 @@ namespace Contract.Presentation.Controller
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(transactionReference))
+            {
                 return BadRequest("VNPay transaction reference is required.");
+            }
             try
             {
                 var completed = await application.CompletePaymentAsync(transactionReference,
@@ -98,7 +104,11 @@ namespace Contract.Presentation.Controller
             }
             catch (InvalidOperationException ex)
             {
-                return Ok(new { Completed = false, Failed = true, Message = ex.Message });
+                return Ok(new
+                {
+                    Completed = false, Failed = true,
+                    ex.Message
+                });
             }
             catch (Exception ex)
             {
@@ -106,5 +116,4 @@ namespace Contract.Presentation.Controller
             }
         }
     }
-
 }

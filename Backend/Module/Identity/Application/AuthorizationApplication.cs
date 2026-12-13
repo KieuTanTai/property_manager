@@ -1,6 +1,6 @@
+using Identity.Application.Record.Cache;
 using Identity.Interfaces.IApplication;
 using Identity.Interfaces.IRepository;
-using Identity.Application.Record.Cache;
 using Identity.Models.Account;
 using Identity.Models.Permission;
 using Identity.Models.Role;
@@ -33,9 +33,9 @@ namespace Identity.Application
 
         private readonly ILogPool _logPool = logPool;
 
-        private readonly IMemoryCache _memoryCache = memoryCache;
-
         private readonly ILogger<AuthorizationApplication> _logger = logger;
+
+        private readonly IMemoryCache _memoryCache = memoryCache;
 
         private readonly IBaseAuthorizationRepository<PermissionModel, ESystemPermissionCode, Guid> _permissionRepository = permissionRepository;
 
@@ -181,7 +181,10 @@ namespace Identity.Application
                     await _accountRoleRepository.AddAsync(accountRole, cancellationToken);
                 }
                 var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-                if (affectedRows > 0) InvalidateAccountCache(accountId);
+                if (affectedRows > 0)
+                {
+                    InvalidateAccountCache(accountId);
+                }
                 return affectedRows;
             }
             catch (OperationCanceledException canceledException)
@@ -229,9 +232,11 @@ namespace Identity.Application
             try
             {
                 var existingRole = await _roleRepository.GetByIdAsync(roleModel.RoleId, cancellationToken)
-                    ?? throw new InvalidOperationException($"Role {roleModel.RoleId} was not found.");
+                                   ?? throw new InvalidOperationException($"Role {roleModel.RoleId} was not found.");
                 if (string.Equals(existingRole.RoleCode, nameof(ESystemRoleCode.Admin), StringComparison.OrdinalIgnoreCase))
+                {
                     throw new ArgumentException("Cannot update admin roles.", nameof(roleModel));
+                }
 
                 var desiredPermissionIds = permissionIds.Distinct().ToHashSet();
                 var existingPermissions = await _rolePermissionRepository.GetByRoleIdAsync(roleModel.RoleId, cancellationToken);
@@ -250,15 +255,19 @@ namespace Identity.Application
                     await _rolePermissionRepository.AddAsync(permission, cancellationToken);
 
                 var roleMetadataChanged = existingRole.RoleName != roleModel.RoleName
-                    || existingRole.RoleDescription != roleModel.RoleDescription
-                    || existingRole.RoleIsActive != roleModel.RoleIsActive;
+                                          || existingRole.RoleDescription != roleModel.RoleDescription
+                                          || existingRole.RoleIsActive != roleModel.RoleIsActive;
                 if (roleMetadataChanged)
                 {
                     existingRole.SetRoleName(roleModel.RoleName);
                     if (roleModel.RoleDescription is null)
+                    {
                         existingRole.ClearRoleDescription();
+                    }
                     else
+                    {
                         existingRole.SetRoleDescription(roleModel.RoleDescription);
+                    }
                     existingRole.SetRoleIsActive(roleModel.RoleIsActive);
                     await _roleRepository.UpdateAsync(existingRole, cancellationToken);
                 }
@@ -297,7 +306,10 @@ namespace Identity.Application
                     await _accountRoleRepository.AddAsync(role, cancellationToken);
 
                 var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-                if (affectedRows > 0) InvalidateAccountCache(accountId);
+                if (affectedRows > 0)
+                {
+                    InvalidateAccountCache(accountId);
+                }
                 return affectedRows;
             }
             catch (OperationCanceledException canceledException)
@@ -320,12 +332,15 @@ namespace Identity.Application
                 _memoryCache.Remove($"identity:account:role:{roleCode}");
             _memoryCache.TryGetValue(accountKey, out RecordIdentityCacheEntry<AccountModel>? cachedAccountEntry);
             _memoryCache.Remove(accountKey);
-            if (cachedAccountEntry is null) return;
+            if (cachedAccountEntry is null)
+            {
+                return;
+            }
             var cachedAccount = cachedAccountEntry.Fields;
             var normalizedEmail = cachedAccount.AccountEmail.Trim().ToUpperInvariant();
-            foreach (var roles in new[] {false, true})
-            foreach (var permissions in new[] {false, true})
-            foreach (var profile in new[] {false, true})
+            foreach (var roles in new[] { false, true })
+            foreach (var permissions in new[] { false, true })
+            foreach (var profile in new[] { false, true })
                 _memoryCache.Remove($"identity:account:email:{normalizedEmail}:roles:{roles}:permissions:{permissions}:profile:{profile}");
         }
 
@@ -468,7 +483,10 @@ namespace Identity.Application
                     await _accountAdditionalPermissionRepository.AddAsync(permission, cancellationToken);
 
                 var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-                if (affectedRows > 0) InvalidateAccountCache(accountId);
+                if (affectedRows > 0)
+                {
+                    InvalidateAccountCache(accountId);
+                }
                 return affectedRows;
             }
             catch (OperationCanceledException canceledException)

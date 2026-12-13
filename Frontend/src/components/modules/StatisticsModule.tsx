@@ -4,11 +4,10 @@ import type {ContractModel, ContractViolationModel, MonthlyInvoiceModel} from "@
 import {recordStatuses, statuses as contractStatuses} from "@/types/contracts"
 import {BaseTable, ContractStatusBadge, InvoiceStatusBadge, ModulePageHeader, PremiseStatusBadge} from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
-import {formatCompactNumber, formatDate, fmt} from "@/scripts/format"
+import {fmt, formatCompactNumber, formatDate} from "@/scripts/format"
 import {identityApi} from "@/api/identity"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
-import type {AccountModel} from "@/types/identity"
-import type {AccountProfileOption} from "@/types/identity"
+import type {AccountModel, AccountProfileOption} from "@/types/identity"
 import type {Contract, Invoice, Violation} from "@/types/modules"
 import {premiseApi} from "@/api/premise"
 import type {LocationModel, PremiseModel, PremiseStatus} from "@/types/premise"
@@ -606,9 +605,21 @@ export function StatisticsModule() {
                         <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1 w-fit">
                             {([
                                 {status: "all" as const, label: "Tất cả", count: INVOICES.length},
-                                {status: "unpaid" as const, label: "Chưa thanh toán", count: INVOICES.filter((invoice) => invoice.status === "unpaid").length},
-                                {status: "paid" as const, label: "Đã thanh toán", count: INVOICES.filter((invoice) => invoice.status === "paid").length},
-                                {status: "overdue" as const, label: "Quá hạn", count: INVOICES.filter((invoice) => invoice.status === "overdue").length},
+                                {
+                                    status: "unpaid" as const,
+                                    label: "Chưa thanh toán",
+                                    count: INVOICES.filter((invoice) => invoice.status === "unpaid").length
+                                },
+                                {
+                                    status: "paid" as const,
+                                    label: "Đã thanh toán",
+                                    count: INVOICES.filter((invoice) => invoice.status === "paid").length
+                                },
+                                {
+                                    status: "overdue" as const,
+                                    label: "Quá hạn",
+                                    count: INVOICES.filter((invoice) => invoice.status === "overdue").length
+                                },
                             ]).map(({status, label, count}) => (
                                 <button
                                     key={status}
@@ -777,8 +788,16 @@ export function StatisticsModule() {
                             <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
                                 {([
                                     {status: "all" as const, label: "Tất cả", count: internalAccounts.length},
-                                    {status: "active" as const, label: "Hoạt động", count: internalAccounts.filter((account) => account.accountIsActive).length},
-                                    {status: "inactive" as const, label: "Vô hiệu", count: internalAccounts.filter((account) => !account.accountIsActive).length},
+                                    {
+                                        status: "active" as const,
+                                        label: "Hoạt động",
+                                        count: internalAccounts.filter((account) => account.accountIsActive).length
+                                    },
+                                    {
+                                        status: "inactive" as const,
+                                        label: "Vô hiệu",
+                                        count: internalAccounts.filter((account) => !account.accountIsActive).length
+                                    },
                                 ]).map(({status, label, count}) => (
                                     <button
                                         key={status}
@@ -829,7 +848,8 @@ export function StatisticsModule() {
                                     cellClassName: "max-w-48 truncate px-4 py-3 text-xs font-semibold text-gray-900",
                                     render: (account) => {
                                         const fullName = formatProfileFullName(account.userProfile)
-                                        return <span title={fullName || account.accountEmail}>{fullName || "Chưa có hồ sơ"}</span>
+                                        return <span
+                                            title={fullName || account.accountEmail}>{fullName || "Chưa có hồ sơ"}</span>
                                     },
                                 },
                                 {
@@ -1188,7 +1208,8 @@ export function StatisticsModule() {
                                     cellClassName: "max-w-48 truncate px-4 py-3 text-xs text-gray-700",
                                     render: (contract) => <div>
                                         <p className="truncate font-medium">{contract.tenant}</p>
-                                        {contract.accountEmail && <p className="truncate text-gray-400">{contract.accountEmail}</p>}
+                                        {contract.accountEmail &&
+                                            <p className="truncate text-gray-400">{contract.accountEmail}</p>}
                                     </div>,
                                 },
                                 {
@@ -1325,8 +1346,16 @@ export function StatisticsModule() {
                         <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1 w-fit">
                             {([
                                 {status: "all" as const, label: "Tất cả", count: VIOLATIONS.length},
-                                {status: "unresolved" as const, label: "Chưa xử lý", count: VIOLATIONS.filter((violation) => !violation.resolved).length},
-                                {status: "resolved" as const, label: "Đã xử lý", count: VIOLATIONS.filter((violation) => violation.resolved).length},
+                                {
+                                    status: "unresolved" as const,
+                                    label: "Chưa xử lý",
+                                    count: VIOLATIONS.filter((violation) => !violation.resolved).length
+                                },
+                                {
+                                    status: "resolved" as const,
+                                    label: "Đã xử lý",
+                                    count: VIOLATIONS.filter((violation) => violation.resolved).length
+                                },
                             ]).map(({status, label, count}) => (
                                 <button
                                     key={status}

@@ -1,15 +1,15 @@
-using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Shared.DIContainer;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Messaging;
+using TicketAndNotification.Infrastructure.Messaging;
 using TicketAndNotification.Infrastructure.Persistence.DbContext;
 using TicketAndNotification.Infrastructure.Repository;
 using TicketAndNotification.Infrastructure.Repository.NotificationRepository;
 using TicketAndNotification.Infrastructure.Repository.TicketRepository;
 using TicketAndNotification.Infrastructure.SignalR;
-using TicketAndNotification.Infrastructure.Messaging;
 using TicketAndNotification.Interfaces.Repository;
 using TicketAndNotification.Interfaces.Services;
 

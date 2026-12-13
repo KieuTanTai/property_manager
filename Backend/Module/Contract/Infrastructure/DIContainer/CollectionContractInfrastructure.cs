@@ -68,8 +68,8 @@ namespace Contract.Infrastructure.DIContainer
                 });
             services.AddScoped<IEmailSender, SmtpEmailSender>();
             services.AddHttpClient<IContractPremiseSyncClient, ContractPremiseSyncClient>();
-            services.AddHttpClient<Contract.Interfaces.Services.IOnlinePaymentClient,
-                Contract.Infrastructure.Services.OnlinePaymentClient>();
+            services.AddHttpClient<IOnlinePaymentClient,
+                OnlinePaymentClient>();
             services.AddHostedService<ContractLifecycleBackgroundService>();
 
             #endregion

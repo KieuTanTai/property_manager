@@ -12,6 +12,8 @@ from backend.apps.services.chat.models import ConversationModel, MessageModel
 
 # Singleton application instance
 DEFAULT_LOGGER = logging.getLogger(__name__)
+
+
 class ConversationListView(APIView):
     def get(self, request):
         account_id, error = authenticated_account_id(request)

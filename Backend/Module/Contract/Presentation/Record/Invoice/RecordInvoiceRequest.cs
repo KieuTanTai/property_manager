@@ -20,7 +20,5 @@ namespace Contract.Presentation.Record.Invoice
 
     public sealed record RecordInvoiceUpdateRequest(
         [Required] Guid ContractId,
-        [Range(typeof(decimal), "0", "79228162514264337593543950335")] decimal? TotalAmount,
-        EInvoiceStatus Status,
-        IReadOnlyCollection<RecordInvoiceDetailRequest>? Details = null);
+        EInvoiceStatus Status);
 }

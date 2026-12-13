@@ -11,7 +11,11 @@ import debounce from "lodash.debounce"
 import {MyAccountDialog} from "./MyAccountDialog"
 import {PremiseLocationMap} from "./PremiseLocationMap"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
-import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
+import {
+    isVietnamesePhoneNumberValid,
+    VIETNAMESE_PHONE_NUMBER_ERROR,
+    VIETNAMESE_PHONE_NUMBER_PATTERN
+} from "@/utils/phoneValidation"
 
 const PREMISE_STATUS_TABS = [
     {key: "all", label: "Tất cả"},
@@ -426,11 +430,13 @@ export function PublicHome({
 
     return (
         <div className="public-home min-h-screen bg-[#f4f8f6] text-slate-900">
-            <header className="sticky top-0 z-40 border-b border-white/10 bg-[#142422]/95 text-white shadow-lg shadow-emerald-950/10 backdrop-blur">
+            <header
+                className="sticky top-0 z-40 border-b border-white/10 bg-[#142422]/95 text-white shadow-lg shadow-emerald-950/10 backdrop-blur">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
                     <a href="#top" className="flex items-center gap-3" aria-label="ManagerSpace trang chủ">
                         <span
-                            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 to-sky-400 text-white shadow-lg shadow-teal-900/20"><span className="material-symbols-outlined" aria-hidden="true">apartment</span></span>
+                            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 to-sky-400 text-white shadow-lg shadow-teal-900/20"><span
+                            className="material-symbols-outlined" aria-hidden="true">apartment</span></span>
                         <span>
               <span className="block text-sm font-semibold tracking-wide">ManagerSpace</span>
               <span className="block text-[11px] text-slate-400">Mặt bằng kinh doanh</span>
@@ -587,7 +593,8 @@ export function PublicHome({
                                                    setPage(1)
                                                }}
                                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${statusTab === tab.key ? "bg-[#111b2e] text-white shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>
-                                    {tab.label}<span className={`min-w-5 rounded-full px-1 text-center text-[10px] ${statusTab === tab.key ? "bg-white/15 text-white" : "bg-white text-slate-500"}`}>{count}</span>
+                                    {tab.label}<span
+                                    className={`min-w-5 rounded-full px-1 text-center text-[10px] ${statusTab === tab.key ? "bg-white/15 text-white" : "bg-white text-slate-500"}`}>{count}</span>
                                 </button>
                             })}
                         </div>
@@ -622,26 +629,37 @@ export function PublicHome({
                                 <button type="button" aria-expanded={isPriceFilterOpen} aria-haspopup="dialog"
                                         onClick={() => setIsPriceFilterOpen((open) => !open)}
                                         className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 ${priceRange ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
-                                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+                                    <span className="material-symbols-outlined text-[20px]"
+                                          aria-hidden="true">payments</span>
                                     Giá/tháng
-                                    {priceRange && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs">{formatPrice(selectedMinPrice)}–{formatPrice(selectedMaxPrice)}</span>}
-                                    <span className="material-symbols-outlined text-base" aria-hidden="true">{isPriceFilterOpen ? "keyboard_arrow_up" : "keyboard_arrow_down"}</span>
+                                    {priceRange && <span
+                                        className="rounded-full bg-blue-100 px-2 py-0.5 text-xs">{formatPrice(selectedMinPrice)}–{formatPrice(selectedMaxPrice)}</span>}
+                                    <span className="material-symbols-outlined text-base"
+                                          aria-hidden="true">{isPriceFilterOpen ? "keyboard_arrow_up" : "keyboard_arrow_down"}</span>
                                 </button>
                                 {isPriceFilterOpen && <div role="dialog" aria-label="Lọc theo giá thuê"
-                                                             className="absolute left-0 z-30 mt-2 w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/10 ui-switch-enter">
+                                                           className="absolute left-0 z-30 mt-2 w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/10 ui-switch-enter">
                                     <div className="flex items-start justify-between gap-3">
-                                        <div><p className="text-sm font-semibold text-slate-900">Khoảng giá thuê mỗi tháng</p><p className="mt-1 text-xs text-slate-500">Kéo hai đầu để chọn khoảng giá.</p></div>
-                                        <button type="button" aria-label="Đóng bộ lọc giá" onClick={() => setIsPriceFilterOpen(false)}
+                                        <div><p className="text-sm font-semibold text-slate-900">Khoảng giá thuê mỗi
+                                            tháng</p><p className="mt-1 text-xs text-slate-500">Kéo hai đầu để chọn
+                                            khoảng giá.</p></div>
+                                        <button type="button" aria-label="Đóng bộ lọc giá"
+                                                onClick={() => setIsPriceFilterOpen(false)}
                                                 className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
                                             <span className="material-symbols-outlined" aria-hidden="true">close</span>
                                         </button>
                                     </div>
                                     <p className="mt-4 text-sm font-semibold text-blue-700">{premisesLoading ? "Đang tải…" : `${formatPrice(selectedMinPrice)} – ${formatPrice(selectedMaxPrice)}`}</p>
-                                    <div className={`relative mt-2 flex h-11 items-center px-2 ${premisesLoading || allPremises.length === 0 ? "opacity-50" : ""}`}>
+                                    <div
+                                        className={`relative mt-2 flex h-11 items-center px-2 ${premisesLoading || allPremises.length === 0 ? "opacity-50" : ""}`}>
                                         <div className="absolute left-2 right-2 h-1.5 rounded-full bg-slate-200">
-                                            <div className="absolute inset-y-0 rounded-full bg-blue-600" style={{left: `${selectedMinPricePercent}%`, right: `${100 - selectedMaxPricePercent}%`}}/>
+                                            <div className="absolute inset-y-0 rounded-full bg-blue-600" style={{
+                                                left: `${selectedMinPricePercent}%`,
+                                                right: `${100 - selectedMaxPricePercent}%`
+                                            }}/>
                                         </div>
-                                        <input type="range" min={priceBounds.min} max={priceBounds.max} step={PRICE_STEP}
+                                        <input type="range" min={priceBounds.min} max={priceBounds.max}
+                                               step={PRICE_STEP}
                                                value={selectedMinPrice} aria-label="Giá tối thiểu"
                                                aria-valuetext={`${formatPrice(selectedMinPrice)} mỗi tháng`}
                                                disabled={premisesLoading || allPremises.length === 0}
@@ -650,9 +668,11 @@ export function PublicHome({
                                             const value = Math.min(Number(event.target.value), selectedMaxPrice)
                                             setPriceRange([value, selectedMaxPrice])
                                             setPage(1)
-                                        }} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
+                                        }}
+                                               className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
                                                style={{zIndex: activePriceThumb === "min" ? 30 : 20}}/>
-                                        <input type="range" min={priceBounds.min} max={priceBounds.max} step={PRICE_STEP}
+                                        <input type="range" min={priceBounds.min} max={priceBounds.max}
+                                               step={PRICE_STEP}
                                                value={selectedMaxPrice} aria-label="Giá tối đa"
                                                aria-valuetext={`${formatPrice(selectedMaxPrice)} mỗi tháng`}
                                                disabled={premisesLoading || allPremises.length === 0}
@@ -661,14 +681,22 @@ export function PublicHome({
                                             const value = Math.max(Number(event.target.value), selectedMinPrice)
                                             setPriceRange([selectedMinPrice, value])
                                             setPage(1)
-                                        }} className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
+                                        }}
+                                               className="dual-area-range absolute inset-x-0 top-1/2 z-20 w-full -translate-y-1/2"
                                                style={{zIndex: activePriceThumb === "max" ? 30 : 20}}/>
                                     </div>
                                     <div className="mt-3 flex items-center justify-between">
-                                        <button type="button" onClick={() => {setPriceRange(null); setPage(1)}}
-                                                className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Đặt lại</button>
+                                        <button type="button" onClick={() => {
+                                            setPriceRange(null);
+                                            setPage(1)
+                                        }}
+                                                className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Đặt
+                                            lại
+                                        </button>
                                         <button type="button" onClick={() => setIsPriceFilterOpen(false)}
-                                                className="rounded-lg bg-[#111b2e] px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Áp dụng</button>
+                                                className="rounded-lg bg-[#111b2e] px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Áp
+                                            dụng
+                                        </button>
                                     </div>
                                 </div>}
                             </div>
@@ -802,7 +830,8 @@ export function PublicHome({
                                             <div
                                                 className="mt-3 flex min-h-16 gap-4 border-y border-slate-100 py-3 text-sm">
                                                 <div><p className="text-xs text-slate-400">Diện tích</p><p
-                                                    className="mt-1 font-semibold text-slate-800">{formatArea(premise.area)}</p><p className="mt-1 text-xs font-semibold text-blue-700">Từ {Number(premise.basePrice).toLocaleString("vi-VN")} ₫/tháng</p>
+                                                    className="mt-1 font-semibold text-slate-800">{formatArea(premise.area)}</p>
+                                                    <p className="mt-1 text-xs font-semibold text-blue-700">Từ {Number(premise.basePrice).toLocaleString("vi-VN")} ₫/tháng</p>
                                                 </div>
                                                 <div><p className="text-xs text-slate-400">Vị trí</p><p
                                                     className="mt-1 font-semibold text-slate-800">Tầng {premise.floor} ·
@@ -831,23 +860,37 @@ export function PublicHome({
                             tìm thấy mặt bằng phù hợp.</div>
                     )}
                     {pageCount > 1 && <div className="mt-8 flex justify-center">
-                        <nav className="inline-flex items-center gap-2 rounded-xl bg-slate-50 p-1" aria-label="Phân trang mặt bằng">
-                            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước"
+                        <nav className="inline-flex items-center gap-2 rounded-xl bg-slate-50 p-1"
+                             aria-label="Phân trang mặt bằng">
+                            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1}
+                                    aria-label="Trang trước"
                                     className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35">
                                 <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                             </button>
-                            <span className="flex min-w-16 items-center justify-center gap-1 text-sm text-slate-500" aria-live="polite">
-                                {isEditingPage ? <input type="number" min={1} max={pageCount} step={1} autoFocus aria-label="Chuyển đến trang" value={pageInput}
-                                    onChange={(event) => setPageInput(event.target.value)} onBlur={commitPageInput} onKeyDown={(event) => {
+                            <span className="flex min-w-16 items-center justify-center gap-1 text-sm text-slate-500"
+                                  aria-live="polite">
+                                {isEditingPage ? <input type="number" min={1} max={pageCount} step={1} autoFocus
+                                                        aria-label="Chuyển đến trang" value={pageInput}
+                                                        onChange={(event) => setPageInput(event.target.value)}
+                                                        onBlur={commitPageInput} onKeyDown={(event) => {
                                         if (event.key === "Enter") commitPageInput()
-                                        if (event.key === "Escape") { setPageInput(String(currentPage)); setIsEditingPage(false) }
-                                    }} className="w-12 rounded-lg border border-blue-300 px-1 py-1 text-center font-semibold text-blue-700 outline-none focus:ring-2 focus:ring-blue-200"/> :
-                                    <button type="button" aria-label={`Trang hiện tại ${currentPage}, bấm để nhập số trang`}
-                                        onClick={() => { setPageInput(String(currentPage)); setIsEditingPage(true) }}
-                                        className="rounded-lg px-2 py-1 font-semibold text-blue-700 transition hover:bg-blue-50">{currentPage}</button>}
+                                        if (event.key === "Escape") {
+                                            setPageInput(String(currentPage));
+                                            setIsEditingPage(false)
+                                        }
+                                    }}
+                                                        className="w-12 rounded-lg border border-blue-300 px-1 py-1 text-center font-semibold text-blue-700 outline-none focus:ring-2 focus:ring-blue-200"/> :
+                                    <button type="button"
+                                            aria-label={`Trang hiện tại ${currentPage}, bấm để nhập số trang`}
+                                            onClick={() => {
+                                                setPageInput(String(currentPage));
+                                                setIsEditingPage(true)
+                                            }}
+                                            className="rounded-lg px-2 py-1 font-semibold text-blue-700 transition hover:bg-blue-50">{currentPage}</button>}
                                 <span>/</span>{pageCount}
                             </span>
-                            <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Trang sau"
+                            <button type="button" onClick={() => setPage(currentPage + 1)}
+                                    disabled={currentPage === pageCount} aria-label="Trang sau"
                                     className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35">
                                 <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                             </button>
@@ -965,7 +1008,8 @@ export function PublicHome({
                                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                                     placeholder="0912345678"/>
                                     {contactPhoneNumber && !isVietnamesePhoneNumberValid(contactPhoneNumber) &&
-                                        <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                        <span
+                                            className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
                                 </label>
                                 <label className="block sm:col-span-2"><span
                                     className="mb-1.5 block text-xs font-medium text-slate-600">Mặt bằng quan tâm</span><select
@@ -1150,10 +1194,12 @@ export function PublicHome({
                             <div className="rounded-xl border border-emerald-200 bg-emerald-100/70 p-4 lg:col-span-2">
                                 <p className="text-sm leading-6 text-slate-700">Mặt bằng đang còn trống và có thể tiếp
                                     nhận yêu cầu tư vấn.</p>
-                                <button type="button" onClick={requestPremiseConsultation} disabled={isCheckingPremiseStatus}
+                                <button type="button" onClick={requestPremiseConsultation}
+                                        disabled={isCheckingPremiseStatus}
                                         className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25 disabled:cursor-wait disabled:opacity-60">
-                                    {isCheckingPremiseStatus ? "Đang kiểm tra trạng thái..." : "Yêu cầu tư vấn"} <span className="material-symbols-outlined text-base"
-                                                         aria-hidden="true">arrow_forward</span>
+                                    {isCheckingPremiseStatus ? "Đang kiểm tra trạng thái..." : "Yêu cầu tư vấn"} <span
+                                    className="material-symbols-outlined text-base"
+                                    aria-hidden="true">arrow_forward</span>
                                 </button>
                             </div> : <div className="rounded-2xl border border-slate-100 bg-slate-50 p-6 lg:col-span-2">
                                 <h3 className="text-lg font-semibold text-slate-900">Mặt bằng hiện không nhận tư

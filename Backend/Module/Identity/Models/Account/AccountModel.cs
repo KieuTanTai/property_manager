@@ -122,7 +122,7 @@ namespace Identity.Models.Account
         {
             UserProfile = userProfile;
         }
-        
+
         public void SetGoogleId(string googleId)
         {
             AccountGoogleId = ModelFieldGuard.Required(googleId, 255, nameof(googleId));

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using MailKit.Net.Smtp;
@@ -19,12 +18,17 @@ namespace TicketAndNotification.Infrastructure.Messaging
         ILogger<InvoicePaymentEmailWorker> logger) : BackgroundService
     {
         private readonly RabbitMqOptions _rabbit = rabbitOptions.Value;
-        private IConnection? _connection;
+
         private IModel? _channel;
+
+        private IConnection? _connection;
 
         protected override Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            if (!_rabbit.Enabled) return Task.CompletedTask;
+            if (!_rabbit.Enabled)
+            {
+                return Task.CompletedTask;
+            }
             var factory = new ConnectionFactory
             {
                 HostName = Environment.GetEnvironmentVariable("RABBITMQ_HOST") ?? _rabbit.HostName,
@@ -38,8 +42,7 @@ namespace TicketAndNotification.Infrastructure.Messaging
             _channel = _connection.CreateModel();
             _channel.BasicQos(0, 1, false);
             var consumer = new AsyncEventingBasicConsumer(_channel);
-            consumer.Received += async (_, delivery) =>
-            {
+            consumer.Received += async (_, delivery) => {
                 try
                 {
                     await SendConfirmationAsync(delivery.Body.ToArray(), stoppingToken);
@@ -50,9 +53,8 @@ namespace TicketAndNotification.Infrastructure.Messaging
                     logger.LogError(exception, "Invoice payment confirmation processing failed; message will be retried.");
                     if (_channel.IsOpen)
                     {
-                        var retries = delivery.BasicProperties.Headers is { } headers &&
-                                      headers.TryGetValue("x-retry-count", out var retryValue)
-                            ? Convert.ToInt32(System.Text.Encoding.UTF8.GetString((byte[])retryValue), CultureInfo.InvariantCulture)
+                        var retries = delivery.BasicProperties.Headers is {} headers && headers.TryGetValue("x-retry-count", out var retryValue)
+                            ? Convert.ToInt32(Encoding.UTF8.GetString((byte[])retryValue), CultureInfo.InvariantCulture)
                             : 0;
                         if (retries < 2)
                         {
@@ -89,7 +91,9 @@ namespace TicketAndNotification.Infrastructure.Messaging
             var internalKey = Environment.GetEnvironmentVariable("INTERNAL_GATEWAY_API_KEY")
                               ?? configuration["INTERNAL_GATEWAY_API_KEY"] ?? string.Empty;
             if (string.IsNullOrWhiteSpace(internalKey))
+            {
                 throw new InvalidOperationException("INTERNAL_GATEWAY_API_KEY is required for payment emails.");
+            }
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{identityUrl}/internal/accounts/{accountId}/email");
             request.Headers.Add("X-Internal-Gateway-Key", internalKey);
             using var response = await clients.CreateClient(nameof(InvoicePaymentEmailWorker))
@@ -97,7 +101,10 @@ namespace TicketAndNotification.Infrastructure.Messaging
             response.EnsureSuccessStatusCode();
             var account = await response.Content.ReadFromJsonAsync<AccountEmail>(cancellationToken: cancellationToken)
                           ?? throw new InvalidOperationException("Identity returned an empty email response.");
-            if (string.IsNullOrWhiteSpace(account.Email)) throw new InvalidOperationException("Identity returned no account email.");
+            if (string.IsNullOrWhiteSpace(account.Email))
+            {
+                throw new InvalidOperationException("Identity returned no account email.");
+            }
 
             var smtpHost = configuration["EmailSettings:SmtpServer"] ?? "smtp.gmail.com";
             var smtpPort = int.TryParse(configuration["EmailSettings:SmtpPort"], out var configuredPort) ? configuredPort : 587;
@@ -105,7 +112,9 @@ namespace TicketAndNotification.Infrastructure.Messaging
             var smtpPassword = Environment.GetEnvironmentVariable("CONTRACT_SMTP_PASSWORD")
                                ?? configuration["EmailSettings:SmtpPassword"] ?? string.Empty;
             if (string.IsNullOrWhiteSpace(smtpUser) || string.IsNullOrWhiteSpace(smtpPassword))
+            {
                 throw new InvalidOperationException("EmailSettings SMTP username and password are required.");
+            }
             var from = Environment.GetEnvironmentVariable("CONTRACT_SMTP_FROM") ?? configuration["EmailSettings:From"] ?? smtpUser;
             var reference = Optional(root, "transactionReference");
             var bank = Optional(root, "bankName");
@@ -115,13 +124,13 @@ namespace TicketAndNotification.Infrastructure.Messaging
             message.Subject = $"Xác nhận thanh toán hóa đơn {invoiceId}";
             message.Body = new TextPart("plain")
             {
-                Text = "Xin chào,\n\n" +
-                       $"Hệ thống xác nhận hóa đơn {invoiceId} đã được thanh toán thành công.\n" +
-                       $"Số tiền: {amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND\n" +
-                       $"Thời gian thanh toán: {paymentDate.ToString("dd/MM/yyyy HH:mm:ss zzz", CultureInfo.GetCultureInfo("vi-VN"))}\n" +
-                       (string.IsNullOrWhiteSpace(reference) ? string.Empty : $"Mã giao dịch: {reference}\n") +
-                       (string.IsNullOrWhiteSpace(bank) ? string.Empty : $"Ngân hàng: {bank}\n") +
-                       "\nTrân trọng,\nProperty Manager"
+                Text = "Xin chào,\n\n"
+                       + $"Hệ thống xác nhận hóa đơn {invoiceId} đã được thanh toán thành công.\n"
+                       + $"Số tiền: {amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND\n"
+                       + $"Thời gian thanh toán: {paymentDate.ToString("dd/MM/yyyy HH:mm:ss zzz", CultureInfo.GetCultureInfo("vi-VN"))}\n"
+                       + (string.IsNullOrWhiteSpace(reference) ? string.Empty : $"Mã giao dịch: {reference}\n")
+                       + (string.IsNullOrWhiteSpace(bank) ? string.Empty : $"Ngân hàng: {bank}\n")
+                       + "\nTrân trọng,\nProperty Manager"
             };
             using var smtp = new SmtpClient();
             await smtp.ConnectAsync(smtpHost, smtpPort, SecureSocketOptions.StartTls, cancellationToken);
@@ -131,13 +140,17 @@ namespace TicketAndNotification.Infrastructure.Messaging
             logger.LogInformation("Invoice payment confirmation email sent for invoice {InvoiceId}.", invoiceId);
         }
 
-        private static string Required(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null &&
-            !string.IsNullOrWhiteSpace(value.ToString()) ? value.ToString() :
-                throw new InvalidOperationException($"Invoice payment event is missing {name}.");
+        private static string Required(JsonElement element, string name)
+        {
+            return element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null && !string.IsNullOrWhiteSpace(value.ToString())
+                ? value.ToString()
+                : throw new InvalidOperationException($"Invoice payment event is missing {name}.");
+        }
 
-        private static string Optional(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : string.Empty;
+        private static string Optional(JsonElement element, string name)
+        {
+            return element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : string.Empty;
+        }
 
         public override void Dispose()
         {

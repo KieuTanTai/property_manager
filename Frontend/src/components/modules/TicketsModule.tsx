@@ -17,14 +17,7 @@ import type {
 import {ticketApi} from "@/api/ticketAndNotification"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {APP_SETTINGS} from "@/config/appSettings"
-import {
-    FormField,
-    inputCls,
-    Modal,
-    ModulePageHeader,
-    ProcessingForm,
-    selectCls,
-} from "./shared"
+import {FormField, inputCls, Modal, ModulePageHeader, ProcessingForm, selectCls,} from "./shared"
 import {ImageAttachments} from "./ImageAttachments"
 import {hasRole} from "@/utils/authorization"
 import type {TicketsModuleProps} from "@/types/componentProps"
@@ -522,7 +515,7 @@ export function TicketsModule({
         {notice && <div role="status"
                         className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
         {accountNameLookupError && <div role="alert"
-                                       className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                                        className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <span>{accountNameLookupError}</span>
             <button type="button" className={`${button} border border-amber-200 bg-white`}
                     onClick={() => setAccountNameReload((current) => current + 1)}>Thử tải lại tên
@@ -541,12 +534,12 @@ export function TicketsModule({
                 <div role="tablist" aria-label="Lọc trạng thái yêu cầu"
                      className="flex min-w-0 gap-1 overflow-x-auto">
                     {(["all", "open", "resolved"] as const).map((item) =>
-                    <button key={item} onClick={() => {
-                        setFilter(item)
-                        setTicketPage(1)
-                    }}
-                            role="tab" aria-selected={filter === item}
-                            className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${filter === item ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"}`}>{item === "all" ? "Tất cả" : item === "open" ? "Chưa xử lý" : "Đã xử lý"}</button>)}</div>
+                        <button key={item} onClick={() => {
+                            setFilter(item)
+                            setTicketPage(1)
+                        }}
+                                role="tab" aria-selected={filter === item}
+                                className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${filter === item ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"}`}>{item === "all" ? "Tất cả" : item === "open" ? "Chưa xử lý" : "Đã xử lý"}</button>)}</div>
                 <label className="mb-2 flex items-center gap-2 text-sm text-slate-600">
                     <span>Loại yêu cầu</span>
                     <select className={selectCls} aria-label="Lọc theo loại yêu cầu"
@@ -569,7 +562,8 @@ export function TicketsModule({
                         <div className="mb-2 flex flex-wrap items-center gap-2"><span
                             className={`rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${ticketTypeBadgeClass[ticket.ticketType]}`}>{ticketLabel[ticket.ticketType]}</span><span
                             className="font-mono text-xs text-slate-400">{ticket.ticketId}</span><span
-                            className="text-xs text-slate-500">Người yêu cầu: {accountDisplayName(ticket.ticketAccountId)}</span></div>
+                            className="text-xs text-slate-500">Người yêu cầu: {accountDisplayName(ticket.ticketAccountId)}</span>
+                        </div>
                         <p className="whitespace-pre-wrap text-sm text-slate-800">{ticket.ticketContent}</p><p
                         className="mt-2 text-xs text-slate-400">Tạo
                         lúc {formatDateTime(ticket.ticketCreatedAt)}</p>
@@ -578,7 +572,8 @@ export function TicketsModule({
                         <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Đã xử lý</span> :
                         <div className="flex flex-col items-end gap-2">
                             <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Chưa xử lý</span>
-                            {!ownOnly && <button className={`${button} bg-blue-600 text-white`} disabled={saving || (isContractEndRequest(ticket) && !canHandleContractRequests)}
+                            {!ownOnly && <button className={`${button} bg-blue-600 text-white`}
+                                                 disabled={saving || (isContractEndRequest(ticket) && !canHandleContractRequests)}
                                                  onClick={() => void run(async () => {
                                                      const updated = await ticketApi.updateTicket(ticket, true)
                                                      setTickets((current) => current.map((item) => item.ticketId === updated.ticketId
@@ -825,52 +820,65 @@ export function TicketsModule({
                                     aria-label="Lọc người nhận theo vai trò"
                                 >
                                     <option value="all">Tất cả vai trò</option>
-                                    {allowedRecipientRoles.map((role) => <option key={role} value={role}>{notificationRoleLabel[role]}</option>)}
+                                    {allowedRecipientRoles.map((role) => <option key={role}
+                                                                                 value={role}>{notificationRoleLabel[role]}</option>)}
                                 </select>
                             </div>
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs text-slate-500">Hoặc chọn người nhận riêng lẻ theo kết quả lọc.</p>
+                                <p className="text-xs text-slate-500">Hoặc chọn người nhận riêng lẻ theo kết quả
+                                    lọc.</p>
                                 <div className="flex gap-2">
-                                    <button type="button" className="text-xs font-semibold text-blue-700 hover:underline"
+                                    <button type="button"
+                                            className="text-xs font-semibold text-blue-700 hover:underline"
                                             onClick={() => setSelectedRecipientAccountIds((current) => [...new Set([...current, ...filteredRecipientAccounts.map(({account}) => account.accountId)])])}
-                                            disabled={!filteredRecipientAccounts.length}>Chọn tất cả kết quả</button>
-                                    <button type="button" className="text-xs font-semibold text-slate-600 hover:underline"
-                                            onClick={() => setSelectedRecipientAccountIds([])}>Bỏ chọn cá nhân</button>
+                                            disabled={!filteredRecipientAccounts.length}>Chọn tất cả kết quả
+                                    </button>
+                                    <button type="button"
+                                            className="text-xs font-semibold text-slate-600 hover:underline"
+                                            onClick={() => setSelectedRecipientAccountIds([])}>Bỏ chọn cá nhân
+                                    </button>
                                 </div>
                             </div>
                             {loadingRecipientAccounts ? (
                                 <p className="py-4 text-center text-sm text-slate-500">Đang tải người nhận...</p>
                             ) : recipientAccountsError ? null : filteredRecipientAccounts.length === 0 ? (
-                                <p className="py-4 text-center text-sm text-slate-500">Không tìm thấy tài khoản phù hợp.</p>
-                            ) : <ul className="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
-                                {filteredRecipientAccounts.map(({account, roles}) => {
-                                    const profile = account.userProfile
-                                    const name = [profile?.userProfileFirstName, profile?.userProfileLastName].filter(Boolean).join(" ")
-                                    const isRoleSelected = roles.some((role) => selectedRecipientRoles.includes(role))
-                                    const checked = (isRoleSelected && !excludedRecipientAccountIds.includes(account.accountId))
-                                        || selectedRecipientAccountIds.includes(account.accountId)
-                                    return <li key={account.accountId}>
-                                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
-                                            <input type="checkbox" checked={checked}
-                                                   onChange={(event) => {
-                                                       const isChecked = event.target.checked
-                                                       setSelectedRecipientAccountIds((current) => isChecked
-                                                           ? [...new Set([...current, account.accountId])]
-                                                           : current.filter((id) => id !== account.accountId))
-                                                       setExcludedRecipientAccountIds((current) => isChecked
-                                                           ? current.filter((id) => id !== account.accountId)
-                                                           : isRoleSelected ? [...new Set([...current, account.accountId])] : current)
-                                                   }}/>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-sm font-medium text-slate-800">{account.accountEmail}</span>
-                                                <span className="block truncate text-xs text-slate-500">{name || "Chưa có hồ sơ"} · Hồ sơ: {profile?.userProfileId ?? "Chưa liên kết"}</span>
+                                    <p className="py-4 text-center text-sm text-slate-500">Không tìm thấy tài khoản phù
+                                        hợp.</p>
+                                ) :
+                                <ul className="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+                                    {filteredRecipientAccounts.map(({account, roles}) => {
+                                        const profile = account.userProfile
+                                        const name = [profile?.userProfileFirstName, profile?.userProfileLastName].filter(Boolean).join(" ")
+                                        const isRoleSelected = roles.some((role) => selectedRecipientRoles.includes(role))
+                                        const checked = (isRoleSelected && !excludedRecipientAccountIds.includes(account.accountId))
+                                            || selectedRecipientAccountIds.includes(account.accountId)
+                                        return <li key={account.accountId}>
+                                            <label
+                                                className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
+                                                <input type="checkbox" checked={checked}
+                                                       onChange={(event) => {
+                                                           const isChecked = event.target.checked
+                                                           setSelectedRecipientAccountIds((current) => isChecked
+                                                               ? [...new Set([...current, account.accountId])]
+                                                               : current.filter((id) => id !== account.accountId))
+                                                           setExcludedRecipientAccountIds((current) => isChecked
+                                                               ? current.filter((id) => id !== account.accountId)
+                                                               : isRoleSelected ? [...new Set([...current, account.accountId])] : current)
+                                                       }}/>
+                                                <span className="min-w-0 flex-1">
+                                                <span
+                                                    className="block truncate text-sm font-medium text-slate-800">{account.accountEmail}</span>
+                                                <span
+                                                    className="block truncate text-xs text-slate-500">{name || "Chưa có hồ sơ"} · Hồ sơ: {profile?.userProfileId ?? "Chưa liên kết"}</span>
                                             </span>
-                                            <span className="shrink-0 text-xs text-slate-500">{roles.map((role) => notificationRoleLabel[role]).join(", ")}</span>
-                                        </label>
-                                    </li>
-                                })}
-                            </ul>}
-                            <p className="mt-2 text-xs text-slate-500">Đã chọn riêng: {selectedRecipientAccountIds.length} tài khoản</p>
+                                                <span
+                                                    className="shrink-0 text-xs text-slate-500">{roles.map((role) => notificationRoleLabel[role]).join(", ")}</span>
+                                            </label>
+                                        </li>
+                                    })}
+                                </ul>}
+                            <p className="mt-2 text-xs text-slate-500">Đã chọn
+                                riêng: {selectedRecipientAccountIds.length} tài khoản</p>
                         </div>
                     </fieldset>
                     <div className="flex justify-end gap-2">

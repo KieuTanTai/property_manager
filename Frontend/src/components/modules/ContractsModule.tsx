@@ -14,8 +14,8 @@ import type {
     ContractStatus,
     RegulationModel
 } from "@/types/contracts.ts"
-import type {PremiseModel} from "@/types/premise"
 import {recordStatuses, statuses} from "@/types/contracts.ts";
+import type {PremiseModel} from "@/types/premise"
 import {
     BaseTable,
     ContractStatusBadge,
@@ -23,15 +23,15 @@ import {
     DateInput,
     FormField,
     inputCls,
-    MoneyInput,
     Modal,
     ModulePageHeader,
+    MoneyInput,
     ProcessingForm,
     selectCls
 } from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
 import {allowedContractStatuses, canManuallyUpdateExpiredContract, toDateInput} from "@/scripts/contracts.ts"
-import {formatDate, formatDateTime, fmt} from "@/scripts/format.ts"
+import {fmt, formatDate, formatDateTime} from "@/scripts/format.ts"
 import {APP_SETTINGS} from "@/config/appSettings.ts"
 import {CustomerContractEndAction} from "./CustomerContractEndAction"
 
@@ -156,17 +156,29 @@ export function ContractsModule({
 
     useEffect(() => {
         let active = true
-        void premiseApi.getPremise().then((items) => { if (active) setPremises(items) }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng.") })
-        return () => { active = false }
+        void premiseApi.getPremise().then((items) => {
+            if (active) setPremises(items)
+        }).catch((cause) => {
+            if (active) setError(cause instanceof Error ? cause.message : "Không tải được mặt bằng.")
+        })
+        return () => {
+            active = false
+        }
     }, [mutationVersion])
 
     useEffect(() => {
         if (modal !== "detail" || !selected) return
         let active = true
         void premiseApi.premisesByContract(selected.contractId)
-            .then((items) => { if (active) setContractPremises(items) })
-            .catch(() => { if (active) setContractPremises([]) })
-        return () => { active = false }
+            .then((items) => {
+                if (active) setContractPremises(items)
+            })
+            .catch(() => {
+                if (active) setContractPremises([])
+            })
+        return () => {
+            active = false
+        }
     }, [modal, mutationVersion, selected?.contractId])
 
     useEffect(() => {
@@ -197,7 +209,9 @@ export function ContractsModule({
         })).then((entries) => {
             if (active) setContractPremiseCounts(Object.fromEntries(entries))
         })
-        return () => { active = false }
+        return () => {
+            active = false
+        }
     }, [contracts])
 
     const visibleContracts = contracts
@@ -311,7 +325,7 @@ export function ContractsModule({
             if (isStaffAction
                 ? ownOnly || !canUpdate || selected.contractStatus !== "PendingApproval"
                 : !ownOnly || selected.contractStatus !== "PendingSignature" ||
-                    (pendingContractAction === "Sign" ? !canSignPendingContract : !canCancelPendingContract)) return
+                (pendingContractAction === "Sign" ? !canSignPendingContract : !canCancelPendingContract)) return
 
             const updated = isStaffAction
                 ? await contractApi.updateContract(selected.contractId, {
@@ -491,7 +505,8 @@ export function ContractsModule({
                                         className="border-l border-slate-200 px-3 text-slate-500 hover:bg-slate-50"
                                         aria-label="Mở danh sách khách hàng" aria-expanded={customerPickerOpen}
                                         onClick={() => setCustomerPickerOpen((open) => !open)}>
-                                    <span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span>
+                                    <span className="material-symbols-outlined"
+                                          aria-hidden="true">keyboard_arrow_down</span>
                                 </button>
                             </div>
                             {customerPickerOpen && <div id="contract-customer-options" role="listbox"
@@ -518,7 +533,8 @@ export function ContractsModule({
                     <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-2">
                         {premises.filter((premise) => premise.premiseStatus.toLowerCase() === "available").map((premise) => {
                             const checked = form.premiseIds.includes(premise.premiseId)
-                            return <label key={premise.premiseId} className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-slate-50">
+                            return <label key={premise.premiseId}
+                                          className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-slate-50">
                                 <input type="checkbox" checked={checked} onChange={() => setForm((current) => {
                                     const premiseIds = checked ? current.premiseIds.filter((id) => id !== premise.premiseId) : [...current.premiseIds, premise.premiseId]
                                     const total = premises.filter((item) => premiseIds.includes(item.premiseId)).reduce((sum, item) => sum + item.premiseBasePrice, 0)
@@ -529,19 +545,22 @@ export function ContractsModule({
                                         deposit: isDepositManual ? current.deposit : calculateDefaultDeposit(total),
                                     }
                                 })}/>
-                                <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{premise.premiseName} · Tầng {premise.premiseFloor} · {premise.premiseArea} m²</span><span className="text-xs text-slate-500">{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</span></span>
+                                <span className="min-w-0 flex-1"><span
+                                    className="block text-sm font-medium">{premise.premiseName} · Tầng {premise.premiseFloor} · {premise.premiseArea} m²</span><span
+                                    className="text-xs text-slate-500">{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</span></span>
                             </label>
                         })}
-                        {!premises.some((premise) => premise.premiseStatus.toLowerCase() === "available") && <p className="p-2 text-sm text-slate-500">Không còn mặt bằng trống.</p>}
+                        {!premises.some((premise) => premise.premiseStatus.toLowerCase() === "available") &&
+                            <p className="p-2 text-sm text-slate-500">Không còn mặt bằng trống.</p>}
                     </div>
                 </FormField>}
                 <FormField label="Ngày hoàn trả mặt bằng"><DateInput className={inputCls} required
-                                                                       value={form.premiseReturnDate}
-                                                                       disabled={edit && isTerminalStatus}
-                                                                       onChange={(value) => setForm({
-                                                                           ...form,
-                                                                           premiseReturnDate: value
-                                                                       })}/></FormField>
+                                                                     value={form.premiseReturnDate}
+                                                                     disabled={edit && isTerminalStatus}
+                                                                     onChange={(value) => setForm({
+                                                                         ...form,
+                                                                         premiseReturnDate: value
+                                                                     })}/></FormField>
                 <FormField label="Tiền đặt cọc (VND)">
                     <div className="relative">
                         <MoneyInput className={`${inputCls} pr-24`} required min="1"
@@ -567,8 +586,14 @@ export function ContractsModule({
                         >{isDepositManual ? "Tự tính" : "Nhập tay"}</button>}
                     </div>
                 </FormField>
-                <FormField label="Giá thuê tổng (VND/tháng)"><MoneyInput className={inputCls} required min="1" disabled={!edit || isTerminalStatus} readOnly={!edit || isTerminalStatus}
-                                                         value={form.rentalPrice} onValueChange={(rentalPrice) => setForm({...form, rentalPrice})}/></FormField>
+                <FormField label="Giá thuê tổng (VND/tháng)"><MoneyInput className={inputCls} required min="1"
+                                                                         disabled={!edit || isTerminalStatus}
+                                                                         readOnly={!edit || isTerminalStatus}
+                                                                         value={form.rentalPrice}
+                                                                         onValueChange={(rentalPrice) => setForm({
+                                                                             ...form,
+                                                                             rentalPrice
+                                                                         })}/></FormField>
             </div>
             {edit &&
                 <div className="grid gap-x-4 sm:grid-cols-2"><FormField label="Trạng thái"><select className={selectCls}
@@ -577,17 +602,26 @@ export function ContractsModule({
                                                                                                        ...form,
                                                                                                        status: event.target.value as ContractStatus
                                                                                                    })}>{allowedContractStatuses(selected?.contractStatus ?? form.status)
-                        .filter((status) => selected?.contractStatus !== "PendingApproval" || status === "PendingApproval").map((status) =>
-                    <option key={status}
-                            value={status}>{recordStatuses[status]}</option>)}</select>{form.status === "Expired" && !canMarkExpired && <p className="mt-1 text-xs text-red-600">Chỉ có thể chuyển sang Hết hạn từ ngày hoàn trả mặt bằng đã xác nhận.</p>}</FormField><FormField
-                    label="Ngày chấm dứt"><DateInput className={inputCls} required={form.status === "Terminated"} disabled={(isTerminalStatus && form.status !== "Terminated") || form.status === "PendingSignature" || form.status === "Signed"} value={form.terminationDate}
-                                                       onChange={(value) => setForm({
-                                                           ...form,
-                                                           terminationDate: value
-                                                       })}/>{form.status === "Terminated" && !form.terminationDate && <p className="mt-1 text-xs text-red-600">Cần nhập ngày chấm dứt hợp đồng.</p>}{form.status === "Terminated" && form.terminationDate && new Date(`${form.terminationDate}T00:00:00`).getTime() > Date.now() && <p className="mt-1 text-xs text-red-600">Ngày chấm dứt không được sau thời điểm hiện tại.</p>}</FormField></div>}
+                    .filter((status) => selected?.contractStatus !== "PendingApproval" || status === "PendingApproval").map((status) =>
+                        <option key={status}
+                                value={status}>{recordStatuses[status]}</option>)}</select>{form.status === "Expired" && !canMarkExpired &&
+                    <p className="mt-1 text-xs text-red-600">Chỉ có thể chuyển sang Hết hạn từ ngày hoàn trả mặt bằng đã
+                        xác nhận.</p>}</FormField><FormField
+                    label="Ngày chấm dứt"><DateInput className={inputCls} required={form.status === "Terminated"}
+                                                     disabled={(isTerminalStatus && form.status !== "Terminated") || form.status === "PendingSignature" || form.status === "Signed"}
+                                                     value={form.terminationDate}
+                                                     onChange={(value) => setForm({
+                                                         ...form,
+                                                         terminationDate: value
+                                                     })}/>{form.status === "Terminated" && !form.terminationDate &&
+                    <p className="mt-1 text-xs text-red-600">Cần nhập ngày chấm dứt hợp
+                        đồng.</p>}{form.status === "Terminated" && form.terminationDate && new Date(`${form.terminationDate}T00:00:00`).getTime() > Date.now() &&
+                    <p className="mt-1 text-xs text-red-600">Ngày chấm dứt không được sau thời điểm hiện tại.</p>}
+                </FormField></div>}
             <FormField label="Quy định hợp đồng">
                 {edit && isTerminalStatus &&
-                    <p className="mb-2 text-xs text-slate-500">Hợp đồng đã kết thúc; chỉ có thể cập nhật trạng thái và ngày chấm dứt khi áp dụng.</p>}
+                    <p className="mb-2 text-xs text-slate-500">Hợp đồng đã kết thúc; chỉ có thể cập nhật trạng thái và
+                        ngày chấm dứt khi áp dụng.</p>}
                 <div className="mb-2 flex justify-end">
                     <button type="button" className="text-xs font-medium text-blue-700 hover:text-blue-800"
                             disabled={activeRegulations.length === 0 || (edit && isTerminalStatus)}
@@ -706,7 +740,8 @@ export function ContractsModule({
                                 openDetail(item)
                                 startPendingContractAction("Approve")
                             }}
-                        >Chờ ký</button>
+                        >Chờ ký
+                        </button>
                         <button
                             type="button"
                             className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
@@ -716,13 +751,15 @@ export function ContractsModule({
                                 openDetail(item)
                                 startPendingContractAction("Reject")
                             }}
-                        >Hủy hợp đồng</button>
+                        >Hủy hợp đồng
+                        </button>
                     </div>,
                 }] : []),
             ]}
         />
         {modal === "add" && <Modal title="Tạo hợp đồng mới" onClose={() => setModal(null)} wide>
-            <ProcessingForm processing={saving} onSubmit={save}>{error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}{renderForm(false)}
+            <ProcessingForm processing={saving} onSubmit={save}>{error && <div role="alert"
+                                                                               className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}{renderForm(false)}
                 <div className="flex justify-end gap-2">
                     <button type="button" className={`${button} border border-slate-200`}
                             onClick={() => setModal(null)}>Hủy
@@ -739,10 +776,11 @@ export function ContractsModule({
                                onClick={startEdit}>Chỉnh sửa</button>
                    )}
                    onClose={() => {
-                if (pendingContractStep === 0) setModal(null)
-            }} isClosing={pendingContractStep > 0 ? false : undefined}
+                       if (pendingContractStep === 0) setModal(null)
+                   }} isClosing={pendingContractStep > 0 ? false : undefined}
                    wide>{editing ? <ProcessingForm processing={saving} onSubmit={save}>{renderForm(true)}
-                {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+                {error && <div role="alert"
+                               className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
                 <div className="flex justify-end gap-2">
                     <button type="button" className={`${button} border border-slate-200`}
                             onClick={() => setEditing(false)}>Hủy
@@ -757,10 +795,19 @@ export function ContractsModule({
                     <ContractStatusBadge status={selected.contractStatus}/></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Khách thuê</p><p
-                        className="mt-1 text-sm font-medium">{formatProfileFullName(selectedContractAccount?.userProfile) || selectedContractAccount?.accountEmail || "Không rõ khách thuê"}</p></div>
+                        className="mt-1 text-sm font-medium">{formatProfileFullName(selectedContractAccount?.userProfile) || selectedContractAccount?.accountEmail || "Không rõ khách thuê"}</p>
+                    </div>
                     <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">ID hồ sơ</p><p
-                        className="mt-1 break-all font-mono text-xs">{selectedContractAccount?.userProfile?.userProfileId || "Chưa có hồ sơ"}</p></div>
-                    <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3"><div className="pr-3"><p className="text-xs text-slate-500">Tiền đặt cọc</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractDeposit).toLocaleString("vi-VN")} ₫</p></div><div className="pl-3"><p className="text-xs text-slate-500">Giá thuê hợp đồng / tháng</p><p className="mt-1 text-sm font-semibold">{Number(selected.contractRentalPrice).toLocaleString("vi-VN")} ₫</p></div></div>
+                        className="mt-1 break-all font-mono text-xs">{selectedContractAccount?.userProfile?.userProfileId || "Chưa có hồ sơ"}</p>
+                    </div>
+                    <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3">
+                        <div className="pr-3"><p className="text-xs text-slate-500">Tiền đặt cọc</p><p
+                            className="mt-1 text-sm font-semibold">{Number(selected.contractDeposit).toLocaleString("vi-VN")} ₫</p>
+                        </div>
+                        <div className="pl-3"><p className="text-xs text-slate-500">Giá thuê hợp đồng / tháng</p><p
+                            className="mt-1 text-sm font-semibold">{Number(selected.contractRentalPrice).toLocaleString("vi-VN")} ₫</p>
+                        </div>
+                    </div>
                     <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 p-3">
                         <div className="pr-3"><p className="text-xs text-slate-500">Ngày hoàn trả</p>
                             <p className="mt-1 text-sm">{formatDate(selected.contractPremiseReturnDate)}</p>
@@ -776,8 +823,15 @@ export function ContractsModule({
                         <p className="mt-1 text-sm">{formatDateTime(selected.contractUpdatedAt)}</p>
                     </div>
                 </div>
-                <section className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="mb-2 text-sm font-semibold">Mặt bằng trong hợp đồng</h3>
-                    {contractPremises.length ? <ul className="space-y-2">{contractPremises.map((premise) => <li key={premise.premiseId} className="flex justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"><span>{premise.premiseName} · Tầng {premise.premiseFloor} · Vị trí {premise.premisePosition} · {premise.premiseArea} m² <small className="ml-2 text-slate-500">({premise.premiseStatus})</small></span><strong>{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</strong></li>)}</ul> : <p className="text-xs text-slate-500">Chưa gắn mặt bằng hoặc đang tải dữ liệu.</p>}
+                <section className="mt-5 rounded-xl border border-slate-200 p-4"><h3
+                    className="mb-2 text-sm font-semibold">Mặt bằng trong hợp đồng</h3>
+                    {contractPremises.length ?
+                        <ul className="space-y-2">{contractPremises.map((premise) => <li key={premise.premiseId}
+                                                                                         className="flex justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                            <span>{premise.premiseName} · Tầng {premise.premiseFloor} · Vị trí {premise.premisePosition} · {premise.premiseArea} m² <small
+                                className="ml-2 text-slate-500">({premise.premiseStatus})</small></span><strong>{Number(premise.premiseBasePrice).toLocaleString("vi-VN")} ₫/tháng</strong>
+                        </li>)}</ul> :
+                        <p className="text-xs text-slate-500">Chưa gắn mặt bằng hoặc đang tải dữ liệu.</p>}
                 </section>
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
                     <section><h3 className="mb-2 text-sm font-semibold">Regulations</h3>
@@ -806,27 +860,47 @@ export function ContractsModule({
                     </section>
                 </div>
                 <div className="mt-5 flex flex-wrap justify-end gap-2">
-                    <button type="button" className={`${button} border border-slate-200`} onClick={() => setModal(null)}>Đóng</button>
+                    <button type="button" className={`${button} border border-slate-200`}
+                            onClick={() => setModal(null)}>Đóng
+                    </button>
                     {!ownOnly && canUpdate && selected.contractStatus === "PendingApproval" && <>
-                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`} onClick={() => startPendingContractAction("Reject")}>Hủy</button>
-                        <button type="button" className={`${button} ${contractStatusColors.PendingSignature}`} onClick={() => startPendingContractAction("Approve")}>Chờ ký</button>
+                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`}
+                                onClick={() => startPendingContractAction("Reject")}>Hủy
+                        </button>
+                        <button type="button" className={`${button} ${contractStatusColors.PendingSignature}`}
+                                onClick={() => startPendingContractAction("Approve")}>Chờ ký
+                        </button>
                     </>}
                     {ownOnly && selected.contractStatus === "PendingSignature" && canCancelPendingContract &&
-                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`} onClick={() => startPendingContractAction("Cancel")}>Hủy hợp đồng</button>}
+                        <button type="button" className={`${button} ${contractStatusColors.Canceled}`}
+                                onClick={() => startPendingContractAction("Cancel")}>Hủy hợp đồng</button>}
                     {ownOnly && selected.contractStatus === "PendingSignature" && canSignPendingContract &&
-                        <button type="button" className={`${button} ${contractStatusColors.Signed}`} onClick={() => startPendingContractAction("Sign")}>Xác nhận ký</button>}
-                    {ownOnly && canRequestCustomerEnd && selected.contractStatus === "Signed" && <CustomerContractEndAction contract={selected} onComplete={() => { setModal(null); setNotice("Đã gửi yêu cầu xử lý hợp đồng.") }} />}
+                        <button type="button" className={`${button} ${contractStatusColors.Signed}`}
+                                onClick={() => startPendingContractAction("Sign")}>Xác nhận ký</button>}
+                    {ownOnly && canRequestCustomerEnd && selected.contractStatus === "Signed" &&
+                        <CustomerContractEndAction contract={selected} onComplete={() => {
+                            setModal(null);
+                            setNotice("Đã gửi yêu cầu xử lý hợp đồng.")
+                        }}/>}
                 </div>
             </div>}</Modal>}
-        {modal === "detail" && selected && pendingContractStep > 0 && pendingContractAction && <Modal title={`Xác nhận ${pendingContractActionLabels[pendingContractAction]}`} onClose={dismissPendingContractAction}>
-            <p className="text-sm text-slate-700">{pendingContractStep === 1
-                ? `Hợp đồng ${selected.contractId}. Chọn “Xác nhận tiếp” để sang bước cuối.`
-                : `Bạn có chắc muốn ${pendingContractActionLabels[pendingContractAction]} hợp đồng này?`}</p>
-            {pendingContractError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{pendingContractError}</p>}
-            <div className="mt-5 flex justify-end gap-2">
-                <button type="button" className={`${button} border border-slate-200`} disabled={pendingContractBusy} onClick={dismissPendingContractAction}>Quay lại</button>
-                <button type="button" className={`${button} ${contractStatusColors[pendingContractAction === "Approve" ? "PendingSignature" : pendingContractAction === "Sign" ? "Signed" : "Canceled"]}`} disabled={pendingContractBusy} onClick={() => void executePendingContractAction()}>{pendingContractBusy ? "Đang xử lý..." : pendingContractStep === 1 ? "Xác nhận tiếp" : "Xác nhận"}</button>
-            </div>
-        </Modal>}
+        {modal === "detail" && selected && pendingContractStep > 0 && pendingContractAction &&
+            <Modal title={`Xác nhận ${pendingContractActionLabels[pendingContractAction]}`}
+                   onClose={dismissPendingContractAction}>
+                <p className="text-sm text-slate-700">{pendingContractStep === 1
+                    ? `Hợp đồng ${selected.contractId}. Chọn “Xác nhận tiếp” để sang bước cuối.`
+                    : `Bạn có chắc muốn ${pendingContractActionLabels[pendingContractAction]} hợp đồng này?`}</p>
+                {pendingContractError && <p role="alert"
+                                            className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{pendingContractError}</p>}
+                <div className="mt-5 flex justify-end gap-2">
+                    <button type="button" className={`${button} border border-slate-200`} disabled={pendingContractBusy}
+                            onClick={dismissPendingContractAction}>Quay lại
+                    </button>
+                    <button type="button"
+                            className={`${button} ${contractStatusColors[pendingContractAction === "Approve" ? "PendingSignature" : pendingContractAction === "Sign" ? "Signed" : "Canceled"]}`}
+                            disabled={pendingContractBusy}
+                            onClick={() => void executePendingContractAction()}>{pendingContractBusy ? "Đang xử lý..." : pendingContractStep === 1 ? "Xác nhận tiếp" : "Xác nhận"}</button>
+                </div>
+            </Modal>}
     </div>
 }

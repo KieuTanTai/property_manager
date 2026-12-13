@@ -3,7 +3,11 @@ import type {ContactInfoModel, ContactInfoRequest} from "@/types/contracts"
 import {contractApi} from "@/api/contracts.ts"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {BaseTable, FormField, inputCls, Modal, ModulePageHeader, ProcessingForm} from "./shared"
-import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
+import {
+    isVietnamesePhoneNumberValid,
+    VIETNAMESE_PHONE_NUMBER_ERROR,
+    VIETNAMESE_PHONE_NUMBER_PATTERN
+} from "@/utils/phoneValidation"
 
 const emptyForm: ContactInfoRequest = {
     contactInfoEmail: "",
@@ -171,15 +175,20 @@ export function ContactsModule() {
                     <ProcessingForm processing={saving} onSubmit={save}>
                         <div className="grid gap-4">
                             <FormField label="Email"><input required type="email" maxLength={255}
-                                                            disabled={formDisabled} value={displayedContact.contactInfoEmail}
+                                                            disabled={formDisabled}
+                                                            value={displayedContact.contactInfoEmail}
                                                             onChange={(event) => setField("contactInfoEmail", event.target.value)}
                                                             className={inputCls}/></FormField>
-                            <FormField label="Số điện thoại"><input required type="tel" inputMode="numeric" maxLength={10}
-                                                                    pattern={VIETNAMESE_PHONE_NUMBER_PATTERN} disabled={formDisabled}
+                            <FormField label="Số điện thoại"><input required type="tel" inputMode="numeric"
+                                                                    maxLength={10}
+                                                                    pattern={VIETNAMESE_PHONE_NUMBER_PATTERN}
+                                                                    disabled={formDisabled}
                                                                     value={displayedContact.contactInfoPhone}
                                                                     onChange={(event) => setField("contactInfoPhone", event.target.value)}
                                                                     className={inputCls}/>
-                                {(isEditing || isAdding) && form.contactInfoPhone && !isVietnamesePhoneNumberValid(form.contactInfoPhone) && <span className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
+                                {(isEditing || isAdding) && form.contactInfoPhone && !isVietnamesePhoneNumberValid(form.contactInfoPhone) &&
+                                    <span
+                                        className="mt-1 block text-xs text-rose-600">{VIETNAMESE_PHONE_NUMBER_ERROR}</span>}
                             </FormField>
                             <FormField label="Địa chỉ"><textarea required maxLength={255} disabled={formDisabled}
                                                                  rows={3} value={displayedContact.contactInfoAddress}

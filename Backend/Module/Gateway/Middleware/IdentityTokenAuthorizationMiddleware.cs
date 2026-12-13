@@ -25,6 +25,46 @@ namespace Gateway.Middleware
 
         private readonly IIdentityTokenAuthorizationService _tokenAuthorizationService = tokenAuthorizationService;
 
+        #region Public Endpoint Rules
+
+        private static bool IsPublicEndpoint(string method, PathString path)
+        {
+            if (path.Equals("/api/account/login", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/account/login/google", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/account/register", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/account/session-instance", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (HttpMethods.IsPost(method)
+                && path.Equals("/api/contact/consultation", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (!HttpMethods.IsGet(method))
+            {
+                return false;
+            }
+
+            return path.Equals("/api/contact", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase);
+        }
+
+        #endregion
+
+        #region Response Handling
+
+        private static async Task RejectAsync(HttpContext context, int statusCode, string message)
+        {
+            context.Response.StatusCode = statusCode;
+            await context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
+        }
+
+        #endregion
+
         #region Middleware Entry
 
         public async Task InvokeAsync(HttpContext context)
@@ -34,16 +74,40 @@ namespace Gateway.Middleware
 
         private async Task ProcessRequestAsync(HttpContext context)
         {
-            if (await ProcessPublicRequestAsync(context)) return;
+            if (await ProcessPublicRequestAsync(context))
+            {
+                return;
+            }
 
             var accessToken = GetAccessToken(context);
-            if (!await ValidateAccessTokenAsync(context, accessToken)) return;
-            if (!await EstablishAuthenticatedIdentityAsync(context, accessToken)) return;
-            if (!await AuthorizeTicketRequestAsync(context, accessToken)) return;
-            if (!await AuthorizeCustomerPendingContractActionAsync(context, accessToken)) return;
-            if (!await AuthorizeRegulationRequestAsync(context, accessToken)) return;
-            if (!await AuthorizeBusinessCatalogRequestAsync(context, accessToken)) return;
-            if (!await AuthorizePremiseManagementRequestAsync(context, accessToken)) return;
+            if (!await ValidateAccessTokenAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await EstablishAuthenticatedIdentityAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await AuthorizeTicketRequestAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await AuthorizeCustomerPendingContractActionAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await AuthorizeRegulationRequestAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await AuthorizeBusinessCatalogRequestAsync(context, accessToken))
+            {
+                return;
+            }
+            if (!await AuthorizePremiseManagementRequestAsync(context, accessToken))
+            {
+                return;
+            }
             await _next(context);
         }
 
@@ -53,7 +117,10 @@ namespace Gateway.Middleware
 
         private async Task<bool> ProcessPublicRequestAsync(HttpContext context)
         {
-            if (!IsPublicEndpoint(context.Request.Method, context.Request.Path)) return false;
+            if (!IsPublicEndpoint(context.Request.Method, context.Request.Path))
+            {
+                return false;
+            }
 
             await _next(context);
             return true;
@@ -82,7 +149,10 @@ namespace Gateway.Middleware
                 context.RequestAborted);
             if (statusCode is not null)
             {
-                if (statusCode == HttpStatusCode.NoContent) return true;
+                if (statusCode == HttpStatusCode.NoContent)
+                {
+                    return true;
+                }
                 await RejectInvalidAccessTokenAsync(context, statusCode.Value);
                 return false;
             }
@@ -138,7 +208,9 @@ namespace Gateway.Middleware
         {
             if (!HttpMethods.IsPost(context.Request.Method)
                 || !IsCustomerPendingContractActionEndpoint(context.Request.Path))
+            {
                 return true;
+            }
 
             var action = await ReadCustomerSignatureActionAsync(context.Request);
             var permission = action switch
@@ -154,7 +226,9 @@ namespace Gateway.Middleware
                 && HasRole(roles, "CUSTOMER")
                 && HasPermission(permissions, "CONTRACT_READ_OWN")
                 && HasPermission(permissions, permission))
+            {
                 return true;
+            }
 
             await RejectAsync(context, permission is null ? StatusCodes.Status400BadRequest : StatusCodes.Status403Forbidden,
                 permission is null
@@ -226,7 +300,10 @@ namespace Gateway.Middleware
             }
 
             if (!HttpMethods.IsPost(context.Request.Method)
-                || !IsTicketCreationEndpoint(context.Request.Path)) return true;
+                || !IsTicketCreationEndpoint(context.Request.Path))
+            {
+                return true;
+            }
 
             var claims = ReadTokenClaims(accessToken);
             if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
@@ -245,7 +322,6 @@ namespace Gateway.Middleware
             await RejectAsync(context, StatusCodes.Status403Forbidden,
                 "TICKET_VIOLATION_CREATE permission is required.");
             return false;
-
         }
 
         private static async Task<bool> RequestContainsCustomerContractRequestAsync(HttpRequest request)
@@ -259,7 +335,9 @@ namespace Gateway.Middleware
                 using var document = JsonDocument.Parse(body);
                 if (!document.RootElement.TryGetProperty("content", out var contentElement)
                     || contentElement.ValueKind != JsonValueKind.String)
+                {
                     return false;
+                }
                 var content = contentElement.GetString() ?? string.Empty;
                 var separatorIndex = content.IndexOf(" - ", StringComparison.Ordinal);
                 return separatorIndex > 0 && Guid.TryParse(content[..separatorIndex], out _);
@@ -272,7 +350,10 @@ namespace Gateway.Middleware
 
         private static async Task<bool> AuthorizeRegulationRequestAsync(HttpContext context, string accessToken)
         {
-            if (!IsRegulationEndpoint(context.Request.Path)) return true;
+            if (!IsRegulationEndpoint(context.Request.Path))
+            {
+                return true;
+            }
 
             var claims = ReadTokenClaims(accessToken);
             if (!claims.TryGetValue("roles", out var roles) || roles.Count == 0)
@@ -282,7 +363,10 @@ namespace Gateway.Middleware
                 return false;
             }
 
-            if (HttpMethods.IsGet(context.Request.Method)) return true;
+            if (HttpMethods.IsGet(context.Request.Method))
+            {
+                return true;
+            }
 
             var permissions = claims.GetValueOrDefault("permissions") ?? [];
             var hasRegulationWritePermissions = HasPermission(permissions, "CONTRACT_REGULATION_CREATE")
@@ -294,10 +378,13 @@ namespace Gateway.Middleware
                     : HttpMethods.IsPut(context.Request.Method)
                         ? HasPermission(permissions, "CONTRACT_REGULATION_UPDATE")
                         : HttpMethods.IsDelete(context.Request.Method)
-                            && HasPermission(permissions, "CONTRACT_REGULATION_REVOKE")
+                          && HasPermission(permissions, "CONTRACT_REGULATION_REVOKE")
                 : isManagementRole;
 
-            if (authorized) return true;
+            if (authorized)
+            {
+                return true;
+            }
             await RejectAsync(context, StatusCodes.Status403Forbidden,
                 "The account is not allowed to manage regulations.");
             return false;
@@ -306,7 +393,10 @@ namespace Gateway.Middleware
         private static async Task<bool> AuthorizeBusinessCatalogRequestAsync(HttpContext context,
             string accessToken)
         {
-            if (!IsBusinessCatalogMutation(context.Request.Method, context.Request.Path)) return true;
+            if (!IsBusinessCatalogMutation(context.Request.Method, context.Request.Path))
+            {
+                return true;
+            }
 
             var claims = ReadTokenClaims(accessToken);
             var roles = claims.GetValueOrDefault("roles") ?? [];
@@ -317,7 +407,10 @@ namespace Gateway.Middleware
             var authorized = isManagementRole
                              && HasPermission(permissions, requiredPermission);
 
-            if (authorized) return true;
+            if (authorized)
+            {
+                return true;
+            }
             await RejectAsync(context, StatusCodes.Status403Forbidden,
                 "The account is not allowed to manage business types and products.");
             return false;
@@ -326,7 +419,10 @@ namespace Gateway.Middleware
         private static async Task<bool> AuthorizePremiseManagementRequestAsync(HttpContext context,
             string accessToken)
         {
-            if (!IsPremiseManagementMutation(context.Request.Method, context.Request.Path)) return true;
+            if (!IsPremiseManagementMutation(context.Request.Method, context.Request.Path))
+            {
+                return true;
+            }
 
             var claims = ReadTokenClaims(accessToken);
             var roles = claims.GetValueOrDefault("roles") ?? [];
@@ -337,7 +433,10 @@ namespace Gateway.Middleware
                                       && HasPermission(permissions, requiredPermission);
             var hasAnyPremiseManagementPermission = permissions.Any(IsPremiseWritePermission);
             var isManagementRole = HasRole(roles, "MANAGER") || HasRole(roles, "ADMIN");
-            if (!hasAnyPremiseManagementPermission ? isManagementRole : hasActionPermission) return true;
+            if (!hasAnyPremiseManagementPermission ? isManagementRole : hasActionPermission)
+            {
+                return true;
+            }
 
             await RejectAsync(context, StatusCodes.Status403Forbidden,
                 "The account is not allowed to manage premises or locations.");
@@ -373,20 +472,26 @@ namespace Gateway.Middleware
         private static bool IsBusinessCatalogMutation(string method, PathString path)
         {
             if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
+            {
                 return false;
+            }
 
             return path.StartsWithSegments("/api/businesstype", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWithSegments("/api/business-type", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWithSegments("/api/product", StringComparison.OrdinalIgnoreCase)
-                   || (path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
-                       && path.Value?.Contains("/business-types", StringComparison.OrdinalIgnoreCase) == true);
+                   || path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
+                   && path.Value?.Contains("/business-types", StringComparison.OrdinalIgnoreCase) == true;
         }
 
         private static bool IsPremiseManagementMutation(string method, PathString path)
         {
-            if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)
+            if (HttpMethods.IsGet(method)
+                || HttpMethods.IsHead(method)
+                || HttpMethods.IsOptions(method)
                 || IsBusinessCatalogMutation(method, path))
+            {
                 return false;
+            }
 
             return path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase);
@@ -407,7 +512,9 @@ namespace Gateway.Middleware
             }
 
             if (value.Contains("/images", StringComparison.OrdinalIgnoreCase))
+            {
                 return HttpMethods.IsDelete(method) ? "PREMISE_MEDIA_DELETE_HARD" : "PREMISE_UPDATE";
+            }
 
             return method switch
             {
@@ -439,11 +546,15 @@ namespace Gateway.Middleware
         {
             var value = path.Value ?? string.Empty;
             if (value.Contains("/business-types", StringComparison.OrdinalIgnoreCase))
+            {
                 return HttpMethods.IsDelete(method) ? "PREMISE_BUSINESS_REVOKE" : "PREMISE_BUSINESS_ASSIGN";
+            }
 
             if (path.StartsWithSegments("/api/businesstype", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWithSegments("/api/business-type", StringComparison.OrdinalIgnoreCase))
+            {
                 return method is "PATCH" or "DELETE" ? "PREMISE_BUSINESS_REVOKE" : "PREMISE_BUSINESS_CREATE";
+            }
 
             return method is "DELETE" ? "PREMISE_WHITELIST_REVOKE" : "PREMISE_WHITELIST_CREATE";
         }
@@ -477,7 +588,10 @@ namespace Gateway.Middleware
 
         private static bool IsViolationTicket(JsonElement ticket)
         {
-            if (!ticket.TryGetProperty("type", out var type)) return false;
+            if (!ticket.TryGetProperty("type", out var type))
+            {
+                return false;
+            }
 
             return type.ValueKind == JsonValueKind.String
                 ? string.Equals(type.GetString(), "Violation", StringComparison.OrdinalIgnoreCase)
@@ -499,7 +613,6 @@ namespace Gateway.Middleware
             using var document = JsonDocument.Parse(Convert.FromBase64String(PadBase64Url(parts[1])));
             var claims = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var property in document.RootElement.EnumerateObject())
-            {
                 claims[property.Name] = property.Value.ValueKind switch
                 {
                     JsonValueKind.Array => property.Value.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!).ToList(),
@@ -509,7 +622,6 @@ namespace Gateway.Middleware
                     JsonValueKind.False => [bool.FalseString],
                     _ => []
                 };
-            }
 
             return claims;
         }
@@ -544,46 +656,6 @@ namespace Gateway.Middleware
                 3 => padded + "=",
                 _ => padded
             };
-        }
-
-        #endregion
-
-        #region Public Endpoint Rules
-
-        private static bool IsPublicEndpoint(string method, PathString path)
-        {
-            if (path.Equals("/api/account/login", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/account/login/google", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/account/register", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/account/session-instance", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (HttpMethods.IsPost(method)
-                && path.Equals("/api/contact/consultation", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (!HttpMethods.IsGet(method))
-            {
-                return false;
-            }
-
-            return path.Equals("/api/contact", StringComparison.OrdinalIgnoreCase)
-                   || path.StartsWithSegments("/api/premise", StringComparison.OrdinalIgnoreCase)
-                   || path.StartsWithSegments("/api/location", StringComparison.OrdinalIgnoreCase);
-        }
-
-        #endregion
-
-        #region Response Handling
-
-        private static async Task RejectAsync(HttpContext context, int statusCode, string message)
-        {
-            context.Response.StatusCode = statusCode;
-            await context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
         }
 
         #endregion

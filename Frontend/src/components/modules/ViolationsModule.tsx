@@ -5,9 +5,9 @@ import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
 import {identityApi} from "@/api/identity"
 import type {ContractModel, ContractViolationModel} from "@/types/contracts"
 import type {AccountProfileOption} from "@/types/identity"
-import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, MoneyInput, ProcessingForm, selectCls} from "./shared"
+import {BaseTable, DateInput, FormField, inputCls, Modal, ModulePageHeader, MoneyInput, ProcessingForm} from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
-import {formatDate, fmt, today, toLocalDateInput} from "@/scripts/format.ts"
+import {fmt, formatDate, today, toLocalDateInput} from "@/scripts/format.ts"
 import type {Violation} from "@/types/modules.ts"
 import {filterViolationsForAccount, mapContractViolationToView} from "@/scripts/violations.ts"
 import type {ViolationFilter, ViolationForm, ViolationsModuleProps} from "@/types/violations.ts"
@@ -277,12 +277,12 @@ export function ViolationsModule({
             {(["all", "unresolved", "resolved", "deleted"] as const).map((item) => <button key={item} onClick={() => {
                 setFilter(item);
             }}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${filter === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{item === "all" ? "Tất cả" : item === "unresolved" ? "Chưa xử lý" : item === "resolved" ? "Đã xử lý" : "Đã xóa"}</button>)}
+                                                                                           className={`rounded-md px-3 py-1.5 text-xs font-medium ${filter === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{item === "all" ? "Tất cả" : item === "unresolved" ? "Chưa xử lý" : item === "resolved" ? "Đã xử lý" : "Đã xóa"}</button>)}
         </div>
         <BaseTable
             rows={visible}
             getRowKey={(item) => item.id}
-            emptyMessage= {isLoading ? "Đang tải danh sách vi phạm..." : "Không có vi phạm nào."}
+            emptyMessage={isLoading ? "Đang tải danh sách vi phạm..." : "Không có vi phạm nào."}
             tableClassName="w-full min-w-[1000px] text-sm"
             paginationResetKey={filter}
             rowClassName={() => "hover:bg-blue-50/50 focus:bg-blue-50/50 focus:outline-none"}
@@ -348,36 +348,52 @@ export function ViolationsModule({
                     <FormField label="Mã vi phạm"><input className={inputCls} value={selected.id}
                                                          disabled/></FormField>}
                 {modal === "view" ? <FormField label="Người vi phạm"><input className={inputCls}
-                    value={selected ? getTenant(selected.contractId) : displayedViolation.tenant} disabled/></FormField> :
-                    <FormField label="Hợp đồng · khách thuê"><div className="relative">
-                        <input required className={inputCls} value={contractSearch} disabled={readOnly}
-                               placeholder="Chọn hợp đồng / khách thuê (tìm theo CCCD, tên hoặc mã hợp đồng)"
-                               onFocus={() => setContractPickerOpen(true)}
-                               onChange={(event) => {
-                                   setContractSearch(event.target.value)
-                                   setForm((current) => ({...current, contractId: ""}))
-                                   setSelectedRegulationIds([])
-                                   setContractPickerOpen(true)
-                               }}
-                               autoComplete="off" aria-expanded={contractPickerOpen} aria-controls="violation-contract-options"/>
-                        {contractPickerOpen && <div id="violation-contract-options" role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                            {matchingContracts.length ? matchingContracts.map((contract) => <button key={contract.contractId} type="button" role="option"
-                                aria-selected={contract.contractId === form.contractId} className="block w-full px-3 py-2 text-left hover:bg-blue-50"
-                                onClick={() => {
-                                    setForm((current) => ({...current, contractId: contract.contractId, tenant: contract.contractAccountId,
-                                        content: "", penaltyAmount: 0}))
-                                    setSelectedRegulationIds([])
-                                    setContractSearch(getContractLabel(contract))
-                                    setContractPickerOpen(false)
-                                }}>
-                                <span className="block text-sm font-medium text-slate-800">{getContractLabel(contract)}</span>
-                                <span className="block text-xs text-slate-500">{contract.contractStatus} · {contract.contractRegulations.length} quy định</span>
-                            </button>) : <p className="px-3 py-2 text-sm text-slate-500">Không tìm thấy hợp đồng phù hợp.</p>}
-                        </div>}
-                    </div></FormField>}
+                                                                            value={selected ? getTenant(selected.contractId) : displayedViolation.tenant}
+                                                                            disabled/></FormField> :
+                    <FormField label="Hợp đồng · khách thuê">
+                        <div className="relative">
+                            <input required className={inputCls} value={contractSearch} disabled={readOnly}
+                                   placeholder="Chọn hợp đồng / khách thuê (tìm theo CCCD, tên hoặc mã hợp đồng)"
+                                   onFocus={() => setContractPickerOpen(true)}
+                                   onChange={(event) => {
+                                       setContractSearch(event.target.value)
+                                       setForm((current) => ({...current, contractId: ""}))
+                                       setSelectedRegulationIds([])
+                                       setContractPickerOpen(true)
+                                   }}
+                                   autoComplete="off" aria-expanded={contractPickerOpen}
+                                   aria-controls="violation-contract-options"/>
+                            {contractPickerOpen && <div id="violation-contract-options" role="listbox"
+                                                        className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                                {matchingContracts.length ? matchingContracts.map((contract) => <button
+                                    key={contract.contractId} type="button" role="option"
+                                    aria-selected={contract.contractId === form.contractId}
+                                    className="block w-full px-3 py-2 text-left hover:bg-blue-50"
+                                    onClick={() => {
+                                        setForm((current) => ({
+                                            ...current,
+                                            contractId: contract.contractId,
+                                            tenant: contract.contractAccountId,
+                                            content: "",
+                                            penaltyAmount: 0
+                                        }))
+                                        setSelectedRegulationIds([])
+                                        setContractSearch(getContractLabel(contract))
+                                        setContractPickerOpen(false)
+                                    }}>
+                                    <span
+                                        className="block text-sm font-medium text-slate-800">{getContractLabel(contract)}</span>
+                                    <span
+                                        className="block text-xs text-slate-500">{contract.contractStatus} · {contract.contractRegulations.length} quy định</span>
+                                </button>) : <p className="px-3 py-2 text-sm text-slate-500">Không tìm thấy hợp đồng phù
+                                    hợp.</p>}
+                            </div>}
+                        </div>
+                    </FormField>}
                 {modal === "add" && <FormField label="Tìm quy định áp dụng">
                     <div className="mb-2 flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[20px] text-slate-400" aria-hidden="true">search</span>
+                        <span className="material-symbols-outlined text-[20px] text-slate-400"
+                              aria-hidden="true">search</span>
                         <input className={`${inputCls} py-2 text-sm`} type="search" value={regulationSearch}
                                onChange={(event) => setRegulationSearch(event.target.value)}
                                placeholder="Tìm theo tên hoặc mô tả quy định" aria-label="Tìm quy định áp dụng"/>
@@ -385,20 +401,29 @@ export function ViolationsModule({
                     <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
                         {matchingRegulations.map((regulation) => {
                             const checked = selectedRegulationIds.includes(regulation.regulationId)
-                            return <label key={regulation.regulationId} className="flex cursor-pointer items-start gap-2 rounded-md p-2 hover:bg-slate-50">
+                            return <label key={regulation.regulationId}
+                                          className="flex cursor-pointer items-start gap-2 rounded-md p-2 hover:bg-slate-50">
                                 <input type="checkbox" className="mt-1 accent-blue-600" checked={checked}
                                        onChange={() => setSelectedRegulationIds((current) => checked
                                            ? current.filter((id) => id !== regulation.regulationId)
                                            : [...current, regulation.regulationId])}/>
-                                <span className="min-w-0 flex-1"><span className="block text-sm text-slate-800">{regulation.regulationName}</span>
-                                    <span className="text-xs text-slate-500">Mức phạt: {fmt(regulation.regulationFineAmount ?? 0)}</span></span>
+                                <span className="min-w-0 flex-1"><span
+                                    className="block text-sm text-slate-800">{regulation.regulationName}</span>
+                                    <span
+                                        className="text-xs text-slate-500">Mức phạt: {fmt(regulation.regulationFineAmount ?? 0)}</span></span>
                             </label>
                         })}
-                        {contractRegulations.length === 0 && <p className="p-2 text-xs text-amber-700">Hợp đồng này chưa có quy định để ghi nhận vi phạm.</p>}
-                        {contractRegulations.length > 0 && matchingRegulations.length === 0 && <p className="p-2 text-xs text-slate-500">Không tìm thấy quy định phù hợp.</p>}
+                        {contractRegulations.length === 0 &&
+                            <p className="p-2 text-xs text-amber-700">Hợp đồng này chưa có quy định để ghi nhận vi
+                                phạm.</p>}
+                        {contractRegulations.length > 0 && matchingRegulations.length === 0 &&
+                            <p className="p-2 text-xs text-slate-500">Không tìm thấy quy định phù hợp.</p>}
                     </div>
-                    {selectedRegulations.length > 0 && <p className="mt-1 text-xs text-slate-500">Đã chọn {selectedRegulations.length} quy định · Tổng phạt {fmt(selectedPenaltyTotal)}.</p>}
-                    {violationMessage.length > 1000 && <p className="mt-1 text-xs text-red-600">Nội dung đã vượt giới hạn 1.000 ký tự.</p>}
+                    {selectedRegulations.length > 0 &&
+                        <p className="mt-1 text-xs text-slate-500">Đã chọn {selectedRegulations.length} quy định · Tổng
+                            phạt {fmt(selectedPenaltyTotal)}.</p>}
+                    {violationMessage.length > 1000 &&
+                        <p className="mt-1 text-xs text-red-600">Nội dung đã vượt giới hạn 1.000 ký tự.</p>}
                 </FormField>}
                 <div className={modal === "add" ? "grid items-end gap-x-4 sm:grid-cols-3" : undefined}>
                     {modal === "add" && <FormField label="Thời gian xảy ra">
@@ -408,43 +433,56 @@ export function ViolationsModule({
                     <FormField label="Ngày vi phạm">
                         <DateInput required className={inputCls} value={displayedViolation.date}
                                    disabled={disabled} onChange={(value) => setForm((current) => ({
-                                       ...current,
-                                       date: value,
-                                       dueDate: getDefaultViolationDueDate(value),
-                                   }))}/>
+                            ...current,
+                            date: value,
+                            dueDate: getDefaultViolationDueDate(value),
+                        }))}/>
                     </FormField>
                     <FormField label="Hạn xử lý (tự động sau 1 tháng)">
-                        <DateInput required className={inputCls} value={displayedViolation.dueDate} disabled onChange={() => {}}/>
+                        <DateInput required className={inputCls} value={displayedViolation.dueDate} disabled
+                                   onChange={() => {
+                                   }}/>
                     </FormField>
                 </div>
                 {modal === "add" && <>
                     <FormField label="Địa điểm"><input className={inputCls} maxLength={250} value={incidentLocation}
-                        onChange={(event) => setIncidentLocation(event.target.value)} placeholder="Nhập địa điểm xảy ra vi phạm"/></FormField>
-                    <FormField label="Mô tả"><textarea className={inputCls} maxLength={700} rows={3} value={incidentDescription}
-                        onChange={(event) => setIncidentDescription(event.target.value)} placeholder="Mô tả chi tiết vi phạm"/></FormField>
+                                                       onChange={(event) => setIncidentLocation(event.target.value)}
+                                                       placeholder="Nhập địa điểm xảy ra vi phạm"/></FormField>
+                    <FormField label="Mô tả"><textarea className={inputCls} maxLength={700} rows={3}
+                                                       value={incidentDescription}
+                                                       onChange={(event) => setIncidentDescription(event.target.value)}
+                                                       placeholder="Mô tả chi tiết vi phạm"/></FormField>
                 </>}
                 <FormField label="Nội dung vi phạm"><textarea required maxLength={1000} rows={3} className={inputCls}
-                                                              value={modal === "add" ? violationMessage : displayedViolation.content} disabled={disabled || modal === "add"}
+                                                              value={modal === "add" ? violationMessage : displayedViolation.content}
+                                                              disabled={disabled || modal === "add"}
                                                               onChange={(event) => setForm({
                                                                   ...form,
                                                                   content: event.target.value
                                                               })}/></FormField>
                 <FormField label="Tiền phạt (₫)"><MoneyInput min="0" className={inputCls}
-                                                        value={modal === "add" ? selectedPenaltyTotal : displayedViolation.penaltyAmount} disabled={disabled || modal === "add"}
-                                                        onValueChange={(value) => setForm({...form, penaltyAmount: value === "" ? 0 : Number(value)})}/>{modal === "add" && selectedRegulations.length > 0 && <p className="mt-1 text-xs text-slate-500">Mức phạt lấy từ các quy định đã chọn.</p>}</FormField>
+                                                             value={modal === "add" ? selectedPenaltyTotal : displayedViolation.penaltyAmount}
+                                                             disabled={disabled || modal === "add"}
+                                                             onValueChange={(value) => setForm({
+                                                                 ...form,
+                                                                 penaltyAmount: value === "" ? 0 : Number(value)
+                                                             })}/>{modal === "add" && selectedRegulations.length > 0 &&
+                    <p className="mt-1 text-xs text-slate-500">Mức phạt lấy từ các quy định đã chọn.</p>}</FormField>
                 {modal === "view" && <FormField label="Trạng thái"><input className={inputCls}
-                                                                           value={selected?.resolved ? "Đã xử lý" : "Chưa xử lý"}
-                                                                           disabled /></FormField>}
+                                                                          value={selected?.resolved ? "Đã xử lý" : "Chưa xử lý"}
+                                                                          disabled/></FormField>}
                 <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
                     {modal === "add" ? <>
                         <button type="button" onClick={closeModal}
                                 className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Hủy
                         </button>
-                        <button type="submit" disabled={saving || !form.contractId || selectedRegulationIds.length === 0 || violationMessage.length > 1000 || !violationMessage.trim()}
+                        <button type="submit"
+                                disabled={saving || !form.contractId || selectedRegulationIds.length === 0 || violationMessage.length > 1000 || !violationMessage.trim()}
                                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Ghi nhận"}</button>
                     </> : !canEditSelected ? <>
                         <button type="button" onClick={closeModal}
-                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng</button>
+                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Đóng
+                        </button>
                     </> : isEditing ? <>
                         <button type="button" disabled={!canUpdate} onClick={() => {
                             if (selected) setForm({...selected});
@@ -464,7 +502,7 @@ export function ViolationsModule({
                             setForm(selected)
                             setIsEditing(true)
                         }}
-                                              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Chỉnh
+                                             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Chỉnh
                             sửa
                         </button>}
                     </>}

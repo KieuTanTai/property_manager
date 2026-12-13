@@ -24,6 +24,32 @@ namespace Contract.Infrastructure.Repository.ContractRepository
 
         private readonly ILogger<ContractRepository> _logger = logger;
 
+        #region PRIVATE
+
+        private IQueryable<ContractModel> GetIncludeQuery(bool isGetViolations, bool isGetInvoices, bool isGetRegulations)
+        {
+            var query = _db.Contracts.AsNoTracking().AsSplitQuery();
+
+            if (isGetViolations)
+            {
+                query = query.Include(contract => contract.ContractViolations);
+            }
+
+            if (isGetInvoices)
+            {
+                query = query.Include(contract => contract.ContractInvoices);
+            }
+
+            if (isGetRegulations)
+            {
+                query = query.Include(contract => contract.ContractRegulations);
+            }
+
+            return query;
+        }
+
+        #endregion
+
 
         #region DELETE
 
@@ -81,32 +107,6 @@ namespace Contract.Infrastructure.Repository.ContractRepository
                 .Select(contract => new { contract.ContractId, contract.ContractStatus })
                 .ToListAsync(cancellationToken);
             return [.. endedContracts.Select(contract => (contract.ContractId, contract.ContractStatus))];
-        }
-
-        #endregion
-
-        #region PRIVATE
-
-        private IQueryable<ContractModel> GetIncludeQuery(bool isGetViolations, bool isGetInvoices, bool isGetRegulations)
-        {
-            var query = _db.Contracts.AsNoTracking().AsSplitQuery();
-
-            if (isGetViolations)
-            {
-                query = query.Include(contract => contract.ContractViolations);
-            }
-
-            if (isGetInvoices)
-            {
-                query = query.Include(contract => contract.ContractInvoices);
-            }
-
-            if (isGetRegulations)
-            {
-                query = query.Include(contract => contract.ContractRegulations);
-            }
-
-            return query;
         }
 
         #endregion

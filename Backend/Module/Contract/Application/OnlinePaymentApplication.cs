@@ -5,7 +5,6 @@ using Contract.Models.Invoice;
 using Contract.Utils.Enum;
 using Microsoft.EntityFrameworkCore;
 using Shared.Enum;
-using Shared.Persistence.Record.Payment;
 using Shared.Messaging;
 
 namespace Contract.Application
@@ -16,27 +15,37 @@ namespace Contract.Application
         IRabbitMqPublisher rabbitPublisher)
     {
         private readonly ContractDbContext _db = dbContext;
+
         private readonly IOnlinePaymentClient _paymentClient = paymentClient;
+
         private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
 
         public async Task<string> CreatePaymentUrlAsync(Guid invoiceId, Guid accountId,
             string ipAddress, CancellationToken cancellationToken = default)
         {
             if (invoiceId == Guid.Empty || accountId == Guid.Empty)
+            {
                 throw new ArgumentException("Invoice id and account id are required.");
+            }
 
             var invoice = await _db.MonthlyInvoices.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.InvoiceId == invoiceId, cancellationToken)
-                ?? throw new KeyNotFoundException("Invoice was not found.");
+                              .SingleOrDefaultAsync(x => x.InvoiceId == invoiceId, cancellationToken)
+                          ?? throw new KeyNotFoundException("Invoice was not found.");
             var contract = await _db.Contracts.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.ContractId == invoice.InvoiceContractId, cancellationToken)
-                ?? throw new KeyNotFoundException("Invoice contract was not found.");
+                               .SingleOrDefaultAsync(x => x.ContractId == invoice.InvoiceContractId, cancellationToken)
+                           ?? throw new KeyNotFoundException("Invoice contract was not found.");
             if (contract.ContractAccountId != accountId)
+            {
                 throw new UnauthorizedAccessException("Only the contract holder can pay this invoice.");
+            }
             if (invoice.InvoiceStatus == EInvoiceStatus.Paid)
+            {
                 throw new InvalidOperationException("Invoice is already paid.");
+            }
             if (invoice.InvoiceTotalAmount is null or <= 0)
+            {
                 throw new InvalidOperationException("Invoice does not have a payable amount.");
+            }
 
             // The browser leaves Contract for VNPay here, so no database transaction can remain
             // open while the payer is completing the hosted checkout.
@@ -50,15 +59,17 @@ namespace Contract.Application
             var payment = await _paymentClient.GetReceiptRecordAsync(transactionReference,
                 cancellationToken);
             if (payment is null)
+            {
                 return false; // Payment service has not exposed a successful settlement.
+            }
 
             await using var transaction = await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, cancellationToken);
             try
             {
                 var invoice = await _db.MonthlyInvoices.SingleOrDefaultAsync(
-                    x => x.InvoiceId == payment.InvoiceId, cancellationToken)
-                    ?? throw new KeyNotFoundException("Payment references an unknown invoice.");
+                                  x => x.InvoiceId == payment.InvoiceId, cancellationToken)
+                              ?? throw new KeyNotFoundException("Payment references an unknown invoice.");
 
                 var existingReceipt = await _db.Receipts.SingleOrDefaultAsync(
                     x => x.ReceiptInvoiceId == invoice.InvoiceId, cancellationToken);
@@ -69,9 +80,13 @@ namespace Contract.Application
                 }
 
                 if (invoice.InvoiceStatus == EInvoiceStatus.Paid)
+                {
                     throw new InvalidOperationException("Invoice is paid but has no receipt.");
+                }
                 if (invoice.InvoiceTotalAmount != payment.Amount)
+                {
                     throw new InvalidOperationException("Payment amount does not match invoice amount.");
+                }
 
                 invoice.SetStatus(EInvoiceStatus.Paid);
                 invoice.SetPaymentDate(payment.PaymentDate);
@@ -103,7 +118,10 @@ namespace Contract.Application
                         transactionInfo = payment.TransactionInfo, bankName = payment.BankName
                     }, eventId);
                 }
-                catch { /* Persistence is committed; messaging failures must not fail the payment callback. */ }
+                catch
+                {
+                    /* Persistence is committed; messaging failures must not fail the payment callback. */
+                }
                 return true;
             }
             catch

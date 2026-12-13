@@ -90,7 +90,10 @@ namespace Contract.Presentation.Controller
                 var affectedRows = await _violationApplication.UpdateViolationAsync(violation, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Violation updated: {violationId}.");
-                if (affectedRows == 0) return NotFound("Violation not found.");
+                if (affectedRows == 0)
+                {
+                    return NotFound("Violation not found.");
+                }
                 var currentViolations = await _violationApplication.GetViolationsByContractIdAsync(
                     request.ContractId, cancellationToken);
                 return Ok(currentViolations.FirstOrDefault(item => item.ViolationId == violationId) ?? violation);

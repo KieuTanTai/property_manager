@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react"
-import {ChatbotApiError, chatbotApi} from "@/api/chatbot"
+import {chatbotApi, ChatbotApiError} from "@/api/chatbot"
 import type {ChatMessage} from "@/types/chatbot"
 import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
@@ -7,7 +7,7 @@ import {usePopupTransition} from "../modules/shared"
 
 const STORAGE_KEY = "premise-consultation.conversation-id"
 
-function AssistantMessage({content}: {content: string}) {
+function AssistantMessage({content}: { content: string }) {
     // Render the common inline Markdown styles produced by chat models as React nodes,
     // so model output is never interpreted as HTML.
     const parts = content.split(/(\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*(?!\*)[^*]+\*(?!\*)|(?<!_)_(?!_)[^_]+_(?!_)|`[^`]+`)/g)
@@ -20,7 +20,8 @@ function AssistantMessage({content}: {content: string}) {
                 return <em key={index}>{part.slice(1, -1)}</em>
             }
             if (part.startsWith("`") && part.endsWith("`")) {
-                return <code key={index} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]">{part.slice(1, -1)}</code>
+                return <code key={index}
+                             className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]">{part.slice(1, -1)}</code>
             }
             return part
         })}
@@ -141,7 +142,8 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     <div className="min-w-0 flex-1"><p className="font-semibold">Tư vấn mặt bằng</p><p
                         className="text-xs text-teal-50">Sẵn sàng hỗ trợ bạn</p></div>
                     <button type="button" onClick={close} aria-label="Đóng cửa sổ chat"
-                            className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15"><span className="material-symbols-outlined" aria-hidden="true">close</span>
+                            className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15"><span
+                        className="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
                 </header>
                 <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
@@ -157,7 +159,8 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                         className="mx-auto mt-10 max-w-65 text-center text-sm text-slate-500">{conversationId ? "Xin chào! Bạn cần tư vấn về mặt bằng nào?" : "Đang kết nối với trợ lý tư vấn…"}</div>}
                     {messages.map((message) => <div key={message.id}
                                                     className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                        <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-teal-700 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"}`}>{message.role === "assistant" ? <AssistantMessage content={message.content}/> : message.content}</p>
+                        <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-teal-700 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"}`}>{message.role === "assistant" ?
+                            <AssistantMessage content={message.content}/> : message.content}</p>
                     </div>)}
                     {premises === null &&
                         <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Đang tải dữ liệu mặt bằng

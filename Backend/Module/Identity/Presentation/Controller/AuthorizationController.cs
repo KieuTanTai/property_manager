@@ -281,13 +281,18 @@ namespace Identity.Presentation.Controller
             CancellationToken cancellationToken = default)
         {
             if (!HasPermission("IDENTITY_ROLE_UPDATE"))
+            {
                 return StatusCode(StatusCodes.Status403Forbidden);
+            }
             if (!IsValidId(roleId))
             {
                 return BadRequest("Role id is required.");
             }
-            if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 150 || request.Description?.Length > 300
-                || request.PermissionIds is null || request.PermissionIds.Any(id => id == Guid.Empty))
+            if (string.IsNullOrWhiteSpace(request.Name)
+                || request.Name.Length > 150
+                || request.Description?.Length > 300
+                || request.PermissionIds is null
+                || request.PermissionIds.Any(id => id == Guid.Empty))
             {
                 return BadRequest("Role name, description, or permission ids are invalid.");
             }

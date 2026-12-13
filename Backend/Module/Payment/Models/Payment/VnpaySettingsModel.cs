@@ -1,7 +1,7 @@
 namespace Payment.Models.Payment
 {
     /// <summary>
-    /// VNPAY configuration bound from the <c>VNPAY</c> configuration section.
+    ///     VNPAY configuration bound from the <c>VNPAY</c> configuration section.
     /// </summary>
     public sealed class VnpaySettingsModel
     {

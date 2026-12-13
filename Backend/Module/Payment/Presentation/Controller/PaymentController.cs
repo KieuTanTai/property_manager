@@ -17,16 +17,16 @@ namespace Payment.Presentation.Controller
         ILogger<PaymentController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Payment", "Presentation/Controller")
     {
-        private readonly IPaymentApplication _paymentApplication = paymentApplication;
+        private readonly string _callerResultUrl = vnpaySettings.CallerResultUrl.TrimEnd('/');
 
         private readonly string _frontendBaseUrl = (configuration["Frontend:BaseUrl"]
-            ?? "https://property-manager.amplify.app").TrimEnd('/');
+                                                    ?? "https://property-manager.amplify.app").TrimEnd('/');
 
-        private readonly string _callerResultUrl = vnpaySettings.CallerResultUrl.TrimEnd('/');
+        private readonly ILogPool _logPool = logPool;
 
         private readonly ILogger<PaymentController> _logger = logger;
 
-        private readonly ILogPool _logPool = logPool;
+        private readonly IPaymentApplication _paymentApplication = paymentApplication;
 
         #region POST
 
@@ -75,9 +75,9 @@ namespace Payment.Presentation.Controller
         #region VNPAY callbacks
 
         /// <summary>
-        /// VNPAY IPN (server to server). No [RequireHttps] on purpose because the request is
-        /// usually forwarded by a TLS-terminating tunnel. Must always answer with the VNPAY
-        /// acknowledgement body and must never throw.
+        ///     VNPAY IPN (server to server). No [RequireHttps] on purpose because the request is
+        ///     usually forwarded by a TLS-terminating tunnel. Must always answer with the VNPAY
+        ///     acknowledgement body and must never throw.
         /// </summary>
         [HttpGet("ipn")]
         public async Task<IActionResult> ProcessIpnAsync(CancellationToken cancellationToken = default)
@@ -85,7 +85,11 @@ namespace Payment.Presentation.Controller
             try
             {
                 var result = await _paymentApplication.ProcessIpnAsync(Request.Query, cancellationToken);
-                return Ok(new { RspCode = result.RspCode.ToString("D2"), Message = result.Message });
+                return Ok(new
+                {
+                    RspCode = result.RspCode.ToString("D2"),
+                    result.Message
+                });
             }
             catch (Exception ex)
             {
@@ -95,8 +99,8 @@ namespace Payment.Presentation.Controller
         }
 
         /// <summary>
-        /// Browser redirect target after payment. The test return flow settles any response that
-        /// is not explicitly a failure so the caller can immediately create its invoice receipt.
+        ///     Browser redirect target after payment. The test return flow settles any response that
+        ///     is not explicitly a failure so the caller can immediately create its invoice receipt.
         /// </summary>
         [HttpGet("return")]
         public async Task<IActionResult> GetReturnResultAsync(CancellationToken cancellationToken = default)
@@ -105,15 +109,21 @@ namespace Payment.Presentation.Controller
             {
                 var txnRef = Request.Query["vnp_TxnRef"].ToString();
                 if (string.IsNullOrWhiteSpace(txnRef))
+                {
                     return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
+                }
 
                 var succeeded = await _paymentApplication.ProcessBrowserReturnAsync(Request.Query,
                     cancellationToken);
                 if (!succeeded)
+                {
                     return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=failed&module=invoices&invoiceTab=receipts");
+                }
 
                 if (!string.IsNullOrWhiteSpace(_callerResultUrl))
+                {
                     return Redirect($"{_callerResultUrl}{Request.QueryString}");
+                }
 
                 return Redirect($"{_frontendBaseUrl}/manager?invoicePayment=success&module=invoices&invoiceTab=receipts");
             }
@@ -185,11 +195,15 @@ namespace Payment.Presentation.Controller
             {
                 var transaction = await _paymentApplication.GetByTxnRefAsync(txnRef, cancellationToken);
                 if (transaction is null)
+                {
                     return NotFound("Payment transaction not found.");
+                }
                 if (!transaction.IsSucceeded)
+                {
                     return transaction.IsFinalized
                         ? UnprocessableEntity($"Payment finished with status {transaction.PaymentStatus}.")
                         : Conflict("Payment has not been confirmed yet.");
+                }
 
                 var record = await _paymentApplication.GetSuccessfulReceiptRecordAsync(txnRef,
                     cancellationToken);

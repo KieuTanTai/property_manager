@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http;
+using Payment.Infrastructure.Persistence.DbContext;
 using Payment.Interfaces.IApplication;
 using Payment.Interfaces.IRepository;
-using Payment.Infrastructure.Persistence.DbContext;
 using Payment.Models.Payment;
 using Payment.Utils;
 using Payment.Utils.Enum;
@@ -46,20 +45,20 @@ namespace Payment.Application
 
         private const string DebitedFraudResponseCode = "07";
 
-        private readonly IPaymentTransactionRepository _paymentTransactionRepository =
-            paymentTransactionRepository;
+        private readonly ILogPool _logPool = logPool;
+
+        private readonly ILogger<PaymentApplication> _logger = logger;
 
         private readonly PaymentDbContext _paymentDb = paymentDbContext;
+
+        private readonly IPaymentTransactionRepository _paymentTransactionRepository =
+            paymentTransactionRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
         private readonly IVnpay _vnpay = vnpay;
 
         private readonly VnpaySettingsModel _vnpaySettings = vnpaySettings;
-
-        private readonly ILogger<PaymentApplication> _logger = logger;
-
-        private readonly ILogPool _logPool = logPool;
 
         #region WRITE
 
@@ -243,9 +242,9 @@ namespace Payment.Application
         }
 
         /// <summary>
-        /// Test-only browser-return settlement. Unlike IPN, this intentionally ignores the
-        /// transaction-status field: current VNPay test callbacks may report an in-flight value
-        /// even when the response itself is not a failure. Signature and amount are still checked.
+        ///     Test-only browser-return settlement. Unlike IPN, this intentionally ignores the
+        ///     transaction-status field: current VNPay test callbacks may report an in-flight value
+        ///     even when the response itself is not a failure. Signature and amount are still checked.
         /// </summary>
         public async Task<bool> ProcessBrowserReturnAsync(IQueryCollection query,
             CancellationToken cancellationToken = default)
@@ -253,14 +252,20 @@ namespace Payment.Application
             ArgumentNullException.ThrowIfNull(query);
             var txnRef = QueryValue(query, "vnp_TxnRef");
             if (string.IsNullOrWhiteSpace(txnRef))
+            {
                 return false;
+            }
 
             var transaction = await _paymentTransactionRepository.GetByTxnRefAsync(txnRef,
                 cancellationToken);
             if (transaction is null)
+            {
                 return false;
+            }
             if (transaction.IsFinalized && transaction.PaymentStatus != EPaymentStatus.Expired)
+            {
                 return transaction.IsSucceeded;
+            }
             if (!VnpaySignatureHelper.IsValid(query, _vnpaySettings.HashSecret)
                 || !IsAmountMatching(query, transaction))
             {
@@ -274,7 +279,7 @@ namespace Payment.Application
             DateTime? payDate = null;
             if (succeeded)
             {
-                payDate = QueryValue(query, "vnp_PayDate") is { } payDateText
+                payDate = QueryValue(query, "vnp_PayDate") is {} payDateText
                           && DateTime.TryParseExact(payDateText, "yyyyMMddHHmmss",
                               CultureInfo.InvariantCulture, DateTimeStyles.None, out var localPayDate)
                     ? DateTime.SpecifyKind(localPayDate, DateTimeKind.Utc).AddHours(-7)
@@ -311,7 +316,7 @@ namespace Payment.Application
                     transaction.PaymentInvoiceId,
                     transaction.PaymentAccountId,
                     transaction.PaymentAmount,
-                    Status = settlement.Status,
+                    settlement.Status,
                     settlement.PayDate,
                     settlement.GatewayTransactionNumber,
                     settlement.BankCode,
@@ -374,12 +379,16 @@ namespace Payment.Application
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(txnRef))
+            {
                 throw new ArgumentException("Transaction reference is required.", nameof(txnRef));
+            }
 
             var transaction = await _paymentTransactionRepository.GetByTxnRefAsync(txnRef,
                 cancellationToken);
             if (transaction is null || !transaction.IsSucceeded)
+            {
                 return null;
+            }
 
             return new RecordOnlinePaymentReceipt(
                 transaction.PaymentInvoiceId,
@@ -452,8 +461,8 @@ namespace Payment.Application
         #region Private
 
         /// <summary>
-        /// Turns a verified IPN into the outcome to store. Returns <c>IsInFlight</c> when VNPAY has
-        /// not finished, in which case nothing is written and VNPAY is asked to retry.
+        ///     Turns a verified IPN into the outcome to store. Returns <c>IsInFlight</c> when VNPAY has
+        ///     not finished, in which case nothing is written and VNPAY is asked to retry.
         /// </summary>
         private (bool IsInFlight, PaymentSettlementModel? Settlement) ClassifySettlement(
             IQueryCollection query, PaymentTransactionModel transaction)
@@ -525,7 +534,7 @@ namespace Payment.Application
 
             return long.TryParse(amountText, NumberStyles.Integer, CultureInfo.InvariantCulture,
                        out var amountMinor)
-                   && (decimal)amountMinor / 100m == transaction.PaymentAmount;
+                   && amountMinor / 100m == transaction.PaymentAmount;
         }
 
         private static string? QueryValue(IQueryCollection query, string key)

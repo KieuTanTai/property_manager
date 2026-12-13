@@ -82,13 +82,15 @@ namespace Contract.Presentation.Controller
             {
                 var persistedInvoice = await _invoiceApplication.GetByInvoiceIdAsync(
                     invoiceId, false, false, cancellationToken);
-                if (persistedInvoice is null) return NotFound("Invoice was not found.");
+                if (persistedInvoice is null)
+                {
+                    return NotFound("Invoice was not found.");
+                }
 
                 var invoice = new MonthlyInvoiceModel(invoiceId, request.ContractId,
                     persistedInvoice.InvoicePaymentDate, persistedInvoice.InvoiceDueDate,
-                    request.TotalAmount, request.Status);
-                var details = request.Details?.Select(detail => CreateDetail(invoiceId, detail)).ToList();
-                var result = await _invoiceApplication.UpdateInvoiceAsync(invoice, details, cancellationToken);
+                    persistedInvoice.InvoiceTotalAmount, request.Status);
+                var result = await _invoiceApplication.UpdateInvoiceAsync(invoice, cancellationToken);
                 _logger.LogLayerInformation(_logPool, Module, Layer,
                     $"Invoice updated: {result.InvoiceId}.");
                 return Ok(result);

@@ -85,6 +85,56 @@ namespace Contract.Presentation.Controller
 
         #endregion
 
+        #region DELETE
+
+        [RequireHttps]
+        [HttpDelete("{contractId:guid}")]
+        public async Task<IActionResult> TerminateContractAsync(
+            [FromRoute] Guid contractId,
+            [FromQuery] DateTime terminationDate,
+            CancellationToken cancellationToken = default)
+        {
+            _logger.LogLayerDebug(_logPool, Module, Layer,
+                $"Contract termination request received for {contractId}.");
+            if (contractId == Guid.Empty)
+            {
+                return BadRequest("Contract id is required.");
+            }
+            if (terminationDate < DateTime.UtcNow)
+            {
+                return BadRequest("Termination date cannot be in the past.");
+            }
+
+            try
+            {
+                var result = await _contractApplication.TerminateContractAsync(
+                    contractId, terminationDate, cancellationToken);
+                _logger.LogLayerInformation(_logPool, Module, Layer,
+                    $"Contract terminated: {contractId}.");
+                return Ok(result);
+            }
+            catch (OperationCanceledException ex)
+            {
+                _logger.LogLayerDebug(_logPool, Module, Layer,
+                    "Contract termination request was canceled.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+            catch (ArgumentException ex)
+            {
+                _logger.LogLayerWarning(_logPool, Module, Layer,
+                    "Contract termination request was rejected.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogLayerError(_logPool, Module, Layer, ex,
+                    "Contract termination request failed.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        #endregion
+
         #region PUT
 
         [RequireHttps]
@@ -100,11 +150,17 @@ namespace Contract.Presentation.Controller
             var expectedKey = configuration["INTERNAL_GATEWAY_API_KEY"];
             if (string.IsNullOrWhiteSpace(expectedKey)
                 || !string.Equals(expectedKey, gatewayKey, StringComparison.Ordinal))
+            {
                 return Unauthorized();
+            }
             if (contractId == Guid.Empty || accountId == Guid.Empty)
+            {
                 return BadRequest("Contract and account ids are required.");
+            }
             if (request.Action is not ("Sign" or "Cancel"))
+            {
                 return BadRequest("Action must be Sign or Cancel.");
+            }
 
             try
             {
@@ -170,56 +226,6 @@ namespace Contract.Presentation.Controller
             {
                 _logger.LogLayerError(_logPool, Module, Layer, ex,
                     "Contract update request failed.");
-                return ApiExceptionResponse.FromException(ex);
-            }
-        }
-
-        #endregion
-
-        #region DELETE
-
-        [RequireHttps]
-        [HttpDelete("{contractId:guid}")]
-        public async Task<IActionResult> TerminateContractAsync(
-            [FromRoute] Guid contractId,
-            [FromQuery] DateTime terminationDate,
-            CancellationToken cancellationToken = default)
-        {
-            _logger.LogLayerDebug(_logPool, Module, Layer,
-                $"Contract termination request received for {contractId}.");
-            if (contractId == Guid.Empty)
-            {
-                return BadRequest("Contract id is required.");
-            }
-            if (terminationDate < DateTime.UtcNow)
-            {
-                return BadRequest("Termination date cannot be in the past.");
-            }
-
-            try
-            {
-                var result = await _contractApplication.TerminateContractAsync(
-                    contractId, terminationDate, cancellationToken);
-                _logger.LogLayerInformation(_logPool, Module, Layer,
-                    $"Contract terminated: {contractId}.");
-                return Ok(result);
-            }
-            catch (OperationCanceledException ex)
-            {
-                _logger.LogLayerDebug(_logPool, Module, Layer,
-                    "Contract termination request was canceled.");
-                return ApiExceptionResponse.FromException(ex);
-            }
-            catch (ArgumentException ex)
-            {
-                _logger.LogLayerWarning(_logPool, Module, Layer,
-                    "Contract termination request was rejected.");
-                return ApiExceptionResponse.FromException(ex);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogLayerError(_logPool, Module, Layer, ex,
-                    "Contract termination request failed.");
                 return ApiExceptionResponse.FromException(ex);
             }
         }

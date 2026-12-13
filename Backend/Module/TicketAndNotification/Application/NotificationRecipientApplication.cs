@@ -29,10 +29,11 @@ namespace TicketAndNotification.Application
 
         private readonly INotificationRepository _notificationRepository = notificationRepository;
 
+        private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
+
         private readonly INotificationRecipientRepository _recipientRepository = recipientRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
-        private readonly IRabbitMqPublisher _rabbit = rabbitPublisher;
 
         #region GET
 

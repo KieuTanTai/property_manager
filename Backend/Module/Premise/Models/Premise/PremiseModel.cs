@@ -95,7 +95,10 @@ namespace Premise.Models.Premise
 
         public void SetPremiseBasePrice(decimal price)
         {
-            if (price < 0) throw new ArgumentOutOfRangeException(nameof(price));
+            if (price < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(price));
+            }
             PremiseBasePrice = price;
         }
 

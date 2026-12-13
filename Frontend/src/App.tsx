@@ -24,6 +24,7 @@ const notificationTypeLabel: Record<NonNullable<RealtimeNotificationPayload["not
     ContractCanceled: "Hợp đồng đã hủy",
     Other: "Khác",
 }
+
 function normalizeNotificationType(value: unknown): keyof typeof notificationTypeLabel {
     if (value === "Violation" || value === 0 || value === "0") return "Violation"
     if (value === "Ticket" || value === 1 || value === "1") return "Ticket"

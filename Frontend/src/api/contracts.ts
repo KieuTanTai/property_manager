@@ -161,16 +161,7 @@ export const contractApi = {
     },
     updateInvoice(invoiceId: string, body: {
         contractId: string
-        totalAmount: number
         status: MonthlyInvoiceModel["invoiceStatus"]
-        details?: Array<{
-            detailId: number
-            premiseId: string
-            rentalPrice: number
-            electricityFee: number
-            waterFee: number
-            garbageFee: number
-        }>
     }) {
         return request<MonthlyInvoiceModel>(`/Invoice/${encodeURIComponent(invoiceId)}`, {
             method: "PUT",

@@ -1,17 +1,17 @@
 import {
     type BusinessTypeModel,
+    type BusinessTypeRequest,
+    type ContractPremiseOption,
     type LocationModel,
+    type PremiseBusinessTypeResponse,
+    type PremiseDetailsModel,
     type PremiseMediaModel,
     type PremiseModel,
-    type PremiseDetailsModel,
-    type ProductResponse,
     type PremiseRequest,
-    type ProductRequest,
-    type BusinessTypeRequest,
-    type PremiseBusinessTypeResponse,
-    type PublicPremise,
     type PremiseSummaryModel,
-    type ContractPremiseOption,
+    type ProductRequest,
+    type ProductResponse,
+    type PublicPremise,
 } from "@/types/premise"
 import {compressImageToDataUrl} from "@/utils/compressImage"
 import {createApiHeaders} from "@/api/authHeaders"

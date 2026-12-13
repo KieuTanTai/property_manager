@@ -1,7 +1,6 @@
 using Contract.Infrastructure.Services.Options;
 using Contract.Interfaces.Services;
 using Microsoft.Extensions.Options;
-using System.Net.Http.Json;
 using Shared.Logging;
 
 namespace Contract.Infrastructure.Services
@@ -24,7 +23,10 @@ namespace Contract.Infrastructure.Services
             request.Content = JsonContent.Create(new { contractId, premiseIds });
             request.Headers.Add("X-Internal-Api-Key", _options.ApiKey);
             using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode) throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+            }
             var result = await response.Content.ReadFromJsonAsync<PremiseSyncResult>(cancellationToken: cancellationToken);
             return result?.TotalBasePrice ?? 0;
         }
@@ -34,10 +36,11 @@ namespace Contract.Infrastructure.Services
             using var request = new HttpRequestMessage(HttpMethod.Put, $"{_options.Premise.TrimEnd('/')}/api/Premise/rental-sync/{contractId}/{status}");
             request.Headers.Add("X-Internal-Api-Key", _options.ApiKey);
             using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode) throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(await response.Content.ReadAsStringAsync(cancellationToken), null, response.StatusCode);
+            }
         }
-
-        private sealed record PremiseSyncResult(decimal TotalBasePrice);
 
         public async Task ReleasePremisesAsync(
             Guid contractId,
@@ -79,5 +82,7 @@ namespace Contract.Infrastructure.Services
                 throw;
             }
         }
+
+        private sealed record PremiseSyncResult(decimal TotalBasePrice);
     }
 }
