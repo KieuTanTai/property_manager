@@ -1,4 +1,4 @@
-import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react"
+import {lazy, Suspense, useEffect, useRef, useState} from "react"
 import {contractApi} from "@/api/contracts"
 import {identityApi} from "@/api/identity"
 import {LoginModal} from "./components/public/LoginModal"
@@ -8,7 +8,6 @@ import {AppToastHost} from "./components/shared/AppToastHost"
 import {subscribeToNotifications} from "@/api/notificationHub"
 import {publishAppToast} from "@/utils/appToast"
 import type {RealtimeNotificationPayload} from "@/types/tickets"
-import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
 
 const ManagerWorkspace = lazy(() => import("./components/modules/ManagerWorkspace").then(({ManagerWorkspace}) => ({default: ManagerWorkspace})))
@@ -79,7 +78,6 @@ function loadSession(): ManagerSession | null {
 export default function App() {
     const [path, setPath] = useState(() => window.location.pathname.replace(/\/$/, "") || "/")
     const [session, setSession] = useState<ManagerSession | null>(loadSession)
-    const [consultationPremises, setConsultationPremises] = useState<PublicPremise[] | null>(null)
     const [isLoginOpen, setIsLoginOpen] = useState(false)
     const [authMode, setAuthMode] = useState<"login" | "register">("login")
     const [invoicePaymentNotice, setInvoicePaymentNotice] = useState(() => {
@@ -90,13 +88,6 @@ export default function App() {
         return ""
     })
 
-    const handlePremisesLoaded = useCallback((premises: PublicPremise[] | null) => {
-        if (!premises) {
-            setConsultationPremises(null)
-            return
-        }
-        setConsultationPremises(premises.filter((premise) => premise.status === "available"))
-    }, [])
     const lastActivityAt = useRef(session?.lastActivityAt ?? 0)
 
     const navigate = (nextPath: string) => {
@@ -293,7 +284,7 @@ export default function App() {
             ) : (
                 <PublicHome onManager={openManager} onCustomerLogin={() => openCustomerAuth("login")}
                             onCustomerRegister={() => openCustomerAuth("register")}
-                            onPremisesLoaded={handlePremisesLoaded} session={session}
+                            session={session}
                             onLogout={handleLogout}
                             onPasswordChanged={() => setSession((current) => current ? {
                                 ...current,
@@ -313,7 +304,7 @@ export default function App() {
                                                      className="ml-1 font-semibold underline">Về trang chủ</button>
                 </div>
             )}
-            {path !== MANAGER_PATH && <ConsultationChatWidget premises={consultationPremises} session={session}
+            {path !== MANAGER_PATH && <ConsultationChatWidget session={session}
                                                               onLoginRequired={() => openCustomerAuth("login")}/>}
         </>
     )

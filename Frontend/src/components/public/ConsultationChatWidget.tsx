@@ -1,7 +1,6 @@
-import {useEffect, useRef, useState} from "react"
+import {useCallback, useEffect, useRef, useState} from "react"
 import {chatbotApi, ChatbotApiError} from "@/api/chatbot"
 import type {ChatMessage} from "@/types/chatbot"
-import type {PublicPremise} from "@/types/premise"
 import type {UserSession} from "@/types/session"
 import {usePopupTransition} from "../modules/shared"
 
@@ -28,13 +27,16 @@ function AssistantMessage({content}: { content: string }) {
     </span>
 }
 
-export function ConsultationChatWidget({premises, session, onLoginRequired}: {
-    premises: PublicPremise[] | null;
+export function ConsultationChatWidget({session, onLoginRequired}: {
     session: UserSession | null;
     onLoginRequired: () => void
 }) {
     const [isOpen, setIsOpen] = useState(false)
-    const {isClosing, close, reopen} = usePopupTransition(() => setIsOpen(false))
+    const closing = useRef(false)
+    const {isClosing, close: transitionClose, reopen} = usePopupTransition(() => {
+        closing.current = false
+        setIsOpen(false)
+    })
     const [conversationId, setConversationId] = useState("")
     const [messages, setMessages] = useState<ChatMessage[]>([])
     const [draft, setDraft] = useState("")
@@ -45,13 +47,48 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
     const widgetRef = useRef<HTMLDivElement>(null)
     const initializing = useRef(false)
 
+    const closeChat = useCallback(() => {
+        if (closing.current) return
+        closing.current = true
+        if (!session?.accessToken) {
+            transitionClose()
+            return
+        }
+
+        void chatbotApi.flushPendingMessages(session.accessToken)
+            .then(() => transitionClose())
+            .catch((cause) => {
+                closing.current = false
+                setError(cause instanceof Error
+                    ? `Không thể lưu tin nhắn trước khi đóng: ${cause.message}`
+                    : "Không thể lưu tin nhắn trước khi đóng chatbot.")
+            })
+    }, [session?.accessToken, transitionClose])
+
+    const openChat = () => {
+        closing.current = false
+        reopen()
+        setIsOpen(true)
+    }
+
+    useEffect(() => {
+        const accessToken = session?.accessToken
+        if (!accessToken) return
+
+        const flushBeforeUnload = () => {
+            void chatbotApi.flushPendingMessages(accessToken, true).catch(() => undefined)
+        }
+        window.addEventListener("pagehide", flushBeforeUnload)
+        return () => window.removeEventListener("pagehide", flushBeforeUnload)
+    }, [session?.accessToken])
+
     useEffect(() => {
         if (!isOpen) return
         const closeOnOutsidePointer = (event: PointerEvent) => {
-            if (event.target instanceof Node && !widgetRef.current?.contains(event.target)) close()
+            if (event.target instanceof Node && !widgetRef.current?.contains(event.target)) closeChat()
         }
         const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") close()
+            if (event.key === "Escape") closeChat()
         }
         document.addEventListener("pointerdown", closeOnOutsidePointer)
         document.addEventListener("keydown", closeOnEscape)
@@ -59,7 +96,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
             document.removeEventListener("pointerdown", closeOnOutsidePointer)
             document.removeEventListener("keydown", closeOnEscape)
         }
-    }, [close, isOpen])
+    }, [closeChat, isOpen])
 
     useEffect(() => {
         if (!isOpen || !session || conversationId || initializing.current) return
@@ -106,7 +143,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
 
     const sendMessage = async () => {
         const content = draft.trim()
-        if (!content || !conversationId || !session || !premises || isSending) return
+        if (!content || !conversationId || !session || isSending) return
         setDraft("")
         setError("")
         setMessages((current) => [...current, {id: `local-${Date.now()}`, role: "user", content}])
@@ -114,10 +151,6 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
         try {
             const result = await chatbotApi.sendMessage(conversationId, {
                 user_input: content,
-                premises,
-                provider_name: "mistral",
-                model_name: "mistral-small-latest",
-                pipeline_type: "base",
             }, session.accessToken)
             const answer = result.assistant || result.assistant_message
             if (!answer) throw new Error("Chatbot chưa trả về nội dung tư vấn.")
@@ -141,7 +174,7 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     </div>
                     <div className="min-w-0 flex-1"><p className="font-semibold">Tư vấn mặt bằng</p><p
                         className="text-xs text-teal-50">Sẵn sàng hỗ trợ bạn</p></div>
-                    <button type="button" onClick={close} aria-label="Đóng cửa sổ chat"
+                    <button type="button" onClick={closeChat} aria-label="Đóng cửa sổ chat"
                             className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15"><span
                         className="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
@@ -162,9 +195,6 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                         <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-teal-700 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"}`}>{message.role === "assistant" ?
                             <AssistantMessage content={message.content}/> : message.content}</p>
                     </div>)}
-                    {premises === null &&
-                        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Đang tải dữ liệu mặt bằng
-                            để tư vấn…</p>}
                     {isSending && <div className="text-xs text-slate-400">Đang soạn câu trả lời…</div>}
                     {error &&
                         <div role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}
@@ -192,17 +222,15 @@ export function ConsultationChatWidget({premises, session, onLoginRequired}: {
                     }} rows={1} placeholder="Nhập câu hỏi của bạn…" aria-label="Tin nhắn"
                               className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"/>
                     <button type="submit"
-                            disabled={!session || !draft.trim() || !conversationId || premises === null || isSending}
+                            disabled={!session || !draft.trim() || !conversationId || isSending}
                             aria-label="Gửi tin nhắn"
                             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-700 text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40">
                         <SendIcon className="h-5 w-5"/></button>
                 </form>
             </section>}
             <button type="button" onClick={() => {
-                if (isOpen && !isClosing) close(); else {
-                    reopen();
-                    setIsOpen(true)
-                }
+                if (isOpen && !isClosing) closeChat()
+                else openChat()
             }} aria-expanded={isOpen} aria-label={isOpen ? "Đóng tư vấn" : "Mở tư vấn"}
                     className="group flex flex-col items-center gap-1.5">
                 <span

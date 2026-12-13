@@ -44,3 +44,27 @@ spec:
                 name: payment
                 port:
                   number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chatbot
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - REPLACE_WITH_PUBLIC_API_HOST
+      secretName: backend-internal-tls
+  rules:
+    - host: REPLACE_WITH_PUBLIC_API_HOST
+      http:
+        paths:
+          - path: /chatbot-api
+            pathType: Prefix
+            backend:
+              service:
+                name: ai
+                port:
+                  number: 8443

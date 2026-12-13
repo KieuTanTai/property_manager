@@ -71,7 +71,6 @@ export function PublicHome({
                                onManager,
                                onCustomerLogin,
                                onCustomerRegister,
-                               onPremisesLoaded,
                                session,
                                onLogout,
                                onPasswordChanged
@@ -204,7 +203,6 @@ export function PublicHome({
             }
         }).catch((cause) => {
             if (active && !controller.signal.aborted) {
-                onPremisesLoaded(null)
                 setPremisesError(cause instanceof Error ? cause.message : "Không tải được danh sách mặt bằng.")
             }
         }).finally(() => {
@@ -214,11 +212,7 @@ export function PublicHome({
             active = false
             controller.abort()
         }
-    }, [mutationVersion, onPremisesLoaded])
-
-    useEffect(() => {
-        onPremisesLoaded(allPremises)
-    }, [allPremises, onPremisesLoaded])
+    }, [mutationVersion])
 
     useEffect(() => {
         let active = true

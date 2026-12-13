@@ -1,6 +1,5 @@
 import type {ChatConversation, ChatMessage, ChatMessageResponse, SendChatMessageRequest} from "@/types/chatbot"
 import {apiErrorMessage, networkErrorMessage} from "@/api/apiError"
-import {notifyDatabaseMutation} from "@/api/mutationObserver"
 
 export class ChatbotApiError extends Error {
     constructor(message: string, readonly status: number) {
@@ -8,7 +7,7 @@ export class ChatbotApiError extends Error {
     }
 }
 
-const apiBase = (import.meta.env.VITE_CHATBOT_API_BASE_URL || "/chatbot-api/api").replace(/\/$/, "")
+const apiBase = (import.meta.env.VITE_AI_API_BASE_URL || "/chatbot-api/api").replace(/\/$/, "")
 
 async function request<T>(path: string, accessToken: string, init?: RequestInit): Promise<T> {
     let response: Response
@@ -24,32 +23,28 @@ async function request<T>(path: string, accessToken: string, init?: RequestInit)
     } catch {
         throw new ChatbotApiError(networkErrorMessage("chatbot"), 503)
     }
-    notifyDatabaseMutation(response, init, `${apiBase}${path}`)
     if (!response.ok) {
         throw new ChatbotApiError(apiErrorMessage(response.status, await response.text(), "Chatbot request failed."), response.status)
     }
+    if (response.status === 204) return undefined as T
     return await response.json() as T
 }
 
 export const chatbotApi = {
     getConversation(conversationId: string, accessToken: string) {
-        return request(`/conversations/${encodeURIComponent(conversationId)}/`, accessToken)
+        return request(`/conversations/${encodeURIComponent(conversationId)}`, accessToken)
     },
 
     createConversation(accessToken: string): Promise<ChatConversation> {
         return request<ChatConversation>("/conversations/", accessToken, {
             method: "POST",
-            body: JSON.stringify({
-                title: "Tư vấn mặt bằng",
-                provider: "mistral",
-                model: "mistral-small-latest",
-            }),
+            body: JSON.stringify({title: "Tư vấn mặt bằng"}),
         })
     },
 
     async getMessages(conversationId: string, accessToken: string): Promise<ChatMessage[]> {
         const response = await request<ChatMessageResponse>(
-            `/conversations/${encodeURIComponent(conversationId)}/messages/?limit=100`, accessToken,
+            `/conversations/${encodeURIComponent(conversationId)}/messages?limit=100`, accessToken,
         )
         return (response.messages || []).flatMap((message, index) => {
             if (!message.content || (message.role !== "assistant" && message.role !== "user")) return []
@@ -59,10 +54,17 @@ export const chatbotApi = {
 
     sendMessage(conversationId: string, payload: SendChatMessageRequest, accessToken: string) {
         return request<{ assistant?: string; assistant_message?: string }>(
-            `/conversations/${encodeURIComponent(conversationId)}/messages/`, accessToken, {
+            `/conversations/${encodeURIComponent(conversationId)}/messages`, accessToken, {
                 method: "POST",
                 body: JSON.stringify(payload),
             },
         )
+    },
+
+    flushPendingMessages(accessToken: string, keepalive = false): Promise<void> {
+        return request<void>("/conversations/flush", accessToken, {
+            method: "POST",
+            keepalive,
+        })
     },
 }

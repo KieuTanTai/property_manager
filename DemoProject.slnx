@@ -6,6 +6,7 @@
     </Folder>
     <Folder Name="/Backend/Module/">
         <Project Path="Backend/Module/Contract/Contract.csproj"/>
+        <Project Path="Backend/Module/AI/AI.csproj"/>
         <Project Path="Backend/Module/Gateway/Gateway.csproj"/>
         <Project Path="Backend/Module/Payment/Payment.csproj"/>
         <Project Path="Backend/Module/Identity/Identity.csproj"/>

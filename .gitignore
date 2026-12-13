@@ -37,6 +37,7 @@ secrets.json
 Backend/**/account-rules.json
 appsettings.json
 appsettings.*.json
+!**/appsettings.example.json
 
 # Payment module scratch: holds VNPAY sandbox TmnCode/HashSecret, never commit
 Backend/Module/Payment/paymenttestinfo.txt
