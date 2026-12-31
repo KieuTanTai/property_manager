@@ -68,8 +68,6 @@ namespace AI.Infrastructure.DIContainer
             services.AddControllers()
                 .AddJsonOptions(options =>
                     options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
-            services.AddEndpointsApiExplorer();
-            services.AddSwaggerGen();
             services.AddSingleton<ILogPool, LogPool>();
 
             services.AddScoped<IChatRepository, ChatRepository>();
@@ -103,12 +101,6 @@ namespace AI.Infrastructure.DIContainer
 
         public static WebApplication UseAiCollection(this WebApplication app)
         {
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
-            }
-
             app.Use(async (context, next) =>
             {
                 try

@@ -8,7 +8,12 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
                      ?? ["http://localhost:8443", "https://localhost:8443", "https://property-manager.amplify.app"];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
-builder.Services.AddOpenApi();
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddOpenApi();
+    builder.Services.AddSwaggerGen();
+}
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProxyMapping(builder.Environment);
 builder.Services.AddGatewayCollection(builder.Configuration, builder.Environment);

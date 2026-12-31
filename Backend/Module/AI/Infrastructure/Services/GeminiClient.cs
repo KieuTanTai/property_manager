@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using AI.Application.Options;
 using AI.Interfaces.Services;

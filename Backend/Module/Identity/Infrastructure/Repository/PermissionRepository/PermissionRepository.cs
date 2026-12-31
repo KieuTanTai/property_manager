@@ -1,9 +1,7 @@
-using System.Text.RegularExpressions;
 using Identity.Infrastructure.Persistence.DbContext;
 using Identity.Interfaces.IRepository;
 using Identity.Models.Permission;
 using Microsoft.EntityFrameworkCore;
-using Shared.Enum;
 using Shared.Logging;
 
 namespace Identity.Infrastructure.Repository.PermissionRepository
@@ -12,7 +10,7 @@ namespace Identity.Infrastructure.Repository.PermissionRepository
         IdentityDbContext context,
         ILogger<PermissionRepository> logger,
         ILogPool logPool)
-        : IBaseAuthorizationRepository<PermissionModel, ESystemPermissionCode, Guid>
+        : IBaseAuthorizationRepository<PermissionModel, string, Guid>
     {
         private const string Module = "Identity";
 
@@ -61,13 +59,12 @@ namespace Identity.Infrastructure.Repository.PermissionRepository
             return await context.Permissions.AnyAsync(permission => permission.PermissionId == id, cancellationToken);
         }
 
-        public async Task<PermissionModel?> GetByCodeAsync(ESystemPermissionCode permissionCode, CancellationToken cancellationToken = default)
+        public async Task<PermissionModel?> GetByCodeAsync(string permissionCode, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading permission by code.");
-            // Database codes use uppercase snake case, e.g. PREMISE_READ_OWN_RENTED.
-            var code = Regex.Replace(permissionCode.ToString(), "(?<!^)([A-Z])", "_$1").ToUpperInvariant();
+            var code = permissionCode.Trim().ToLowerInvariant();
             return await context.Permissions.AsNoTracking()
-                .FirstOrDefaultAsync(permission => permission.PermissionCode == code, cancellationToken);
+                .FirstOrDefaultAsync(permission => permission.PermissionCode == code && permission.PermissionIsActive, cancellationToken);
         }
 
         public async Task<IReadOnlyList<PermissionModel>> GetByNameAsync(string name,

@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using Shared.DIContainer;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Messaging;
@@ -44,7 +43,7 @@ namespace TicketAndNotification.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache();
+            services.AddHybridCache();
             services.AddSharedRabbitMq(configuration);
             services.AddHttpClient();
             services.AddHostedService<InvoicePaymentEmailWorker>();

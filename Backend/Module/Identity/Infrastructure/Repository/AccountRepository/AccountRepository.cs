@@ -2,7 +2,6 @@ using Identity.Infrastructure.Persistence.DbContext;
 using Identity.Interfaces.IRepository;
 using Identity.Models.Account;
 using Microsoft.EntityFrameworkCore;
-using Shared.Enum;
 using Shared.Logging;
 using Shared.Persistence;
 using Shared.Persistence.Record;
@@ -41,12 +40,13 @@ namespace Identity.Infrastructure.Repository.AccountRepository
                 .FirstOrDefaultAsync(account => account.AccountId == id, cancellationToken);
         }
 
-        public async Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading accounts by role id.");
+            var normalizedRoleCode = roleCode.Trim().ToLowerInvariant();
             return await _db.Accounts.AsNoTracking()
                 .Include(account => account.UserProfile)
-                .Where(account => account.Roles.Any(role => role.RoleCode == roleCode.ToString().ToLower()))
+                .Where(account => account.Roles.Any(role => role.RoleCode == normalizedRoleCode && role.RoleIsActive))
                 .ToListAsync(cancellationToken);
         }
 

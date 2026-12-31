@@ -10,17 +10,20 @@ namespace Identity.Utils
     {
         public RecordAuthResponse MappingAuthResult(AccountModel result)
         {
-            var roleCodes = result.Roles.Select(role => role.RoleCode).ToList();
-            var rolePermissionCodes = result.Roles
+            var activeRoles = result.Roles.Where(role => role.RoleIsActive).ToList();
+            var roleCodes = activeRoles.Select(role => role.RoleCode).ToList();
+            var rolePermissionCodes = activeRoles
                 .SelectMany(role => role.Permissions)
+                .Where(permission => permission.PermissionIsActive)
                 .Select(permission => permission.PermissionCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var additionalPermissionCodes = result.AdditionalPermissions
+                .Where(permission => permission.PermissionIsActive)
                 .Select(permission => permission.PermissionCode)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            return new RecordAuthResponse(result.AccountId, result.AccountEmail!, result.AccountIsActive, roleCodes,
+            return new RecordAuthResponse(result.AccountId, result.AccountEmail, result.AccountIsActive, roleCodes,
                 rolePermissionCodes, additionalPermissionCodes, result.AccountCreatedAt, result.AccountUpdatedAt);
         }
 

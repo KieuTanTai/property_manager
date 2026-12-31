@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
+using Identity.Infrastructure.Authorization;
 using Identity.Infrastructure.Credentials.Models;
 using Identity.Interfaces.Credentials;
 using Microsoft.Extensions.Options;
@@ -11,6 +12,7 @@ namespace Identity.Infrastructure.Credentials
     public sealed class JwtAccessTokenValidator(
         IOptions<JwtOptions> options,
         IRsaSigningKeyProvider signingKeyProvider,
+        AuthorizationCodeSet authorizationCodeSet,
         ILogger<JwtAccessTokenValidator> logger,
         ILogPool logPool) : IJwtAccessTokenValidator
     {
@@ -25,6 +27,8 @@ namespace Identity.Infrastructure.Credentials
         private readonly JwtOptions _options = options.Value;
 
         private readonly IRsaSigningKeyProvider _signingKeyProvider = signingKeyProvider;
+
+        private readonly AuthorizationCodeSet _authorizationCodeSet = authorizationCodeSet;
 
         public bool IsValid(string accessToken)
         {
@@ -77,7 +81,9 @@ namespace Identity.Infrastructure.Credentials
                 };
 
                 handler.ValidateToken(accessToken, validationParameters, out _);
-                return true;
+                return _authorizationCodeSet.ContainsAllClaims(
+                    token.Claims.Where(claim => claim.Type == "roles").Select(claim => claim.Value),
+                    token.Claims.Where(claim => claim.Type == "permissions").Select(claim => claim.Value));
             }
             catch (Exception exception) when (exception is SecurityTokenException or ArgumentException or FormatException or CryptographicException)
             {

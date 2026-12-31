@@ -1,4 +1,3 @@
-using AI.Application;
 using AI.Application.Exceptions;
 using AI.Application.Records;
 using AI.Interfaces.IApplication;

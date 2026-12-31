@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using Identity.Infrastructure.Authorization;
 using Identity.Interfaces;
 using Identity.Interfaces.IApplication;
 using Identity.Models.Account;
 using Identity.Presentation.Record.Account;
 using Microsoft.AspNetCore.Mvc;
-using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Persistence.Record.Auth;
@@ -20,6 +20,7 @@ namespace Identity.Presentation.Controller
         IIdentityHelper<AccountModel> helper,
         IMappingHelper apiHelper,
         IConfiguration configuration,
+        AuthorizationCodeSet authorizationCodeSet,
         ILogger<AccountController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
@@ -30,6 +31,8 @@ namespace Identity.Presentation.Controller
         private readonly IMappingHelper _apiHelper = apiHelper;
 
         private readonly IConfiguration _configuration = configuration;
+
+        private readonly AuthorizationCodeSet _authorizationCodeSet = authorizationCodeSet;
 
         private readonly IIdentityHelper<AccountModel> _helper = helper;
 
@@ -143,11 +146,11 @@ namespace Identity.Presentation.Controller
         [RequireHttps]
         [HttpGet("role")]
         public async Task<IActionResult> GetAllAccountsByRoleCodeAsync(
-            [FromQuery] ESystemRoleCode roleCode,
+            [FromQuery] string roleCode,
             CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Get all accounts by role code request received.");
-            if (!Enum.IsDefined(roleCode))
+            if (!_authorizationCodeSet.ContainsRole(roleCode))
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "Account role lookup request rejected because role code is invalid.");
                 return BadRequest("Role code is invalid.");

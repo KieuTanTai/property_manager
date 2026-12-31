@@ -9,7 +9,7 @@ using Shared.Logging;
 
 namespace Identity.Application
 {
-    public class UserProfileApplication(
+    internal class UserProfileApplication(
         IUnitOfWork unitOfWork,
         IUserProfileRepository userProfileRepository,
         IMemoryCache memoryCache,
@@ -19,6 +19,10 @@ namespace Identity.Application
         private const string Module = "Identity";
 
         private const string Layer = "Application";
+
+        private const string AccountCacheKeyPrefix = "identity:account:";
+
+        private const string ProfileCacheKeyPrefix = "identity:profile:";
 
         private static readonly MemoryCacheEntryOptions CacheOptions = new() { SlidingExpiration = TimeSpan.FromMinutes(20) };
 
@@ -34,12 +38,12 @@ namespace Identity.Application
 
         private static string ProfileByAccountKey(Guid accountId)
         {
-            return $"identity:profile:account:{accountId}";
+            return $"{ProfileCacheKeyPrefix}account:{accountId}";
         }
 
         private static string ProfileByCodeKey(string identityCode)
         {
-            return $"identity:profile:code:{identityCode}";
+            return $"{ProfileCacheKeyPrefix}code:{identityCode}";
         }
 
         #region PRIVATE
@@ -175,7 +179,7 @@ namespace Identity.Application
 
         private void InvalidateAccountProfile(Guid accountId)
         {
-            var accountKey = $"identity:account:id:{accountId}";
+            var accountKey = $"{AccountCacheKeyPrefix}id:{accountId}";
             _memoryCache.TryGetValue(accountKey, out RecordIdentityCacheEntry<AccountModel>? cachedAccountEntry);
             _memoryCache.Remove(accountKey);
             if (cachedAccountEntry is null)
@@ -187,7 +191,7 @@ namespace Identity.Application
             foreach (var roles in new[] { false, true })
             foreach (var permissions in new[] { false, true })
             foreach (var includeProfile in new[] { false, true })
-                _memoryCache.Remove($"identity:account:email:{normalizedEmail}:roles:{roles}:permissions:{permissions}:profile:{includeProfile}");
+                _memoryCache.Remove($"{AccountCacheKeyPrefix}email:{normalizedEmail}:roles:{roles}:permissions:{permissions}:profile:{includeProfile}");
         }
 
         #endregion

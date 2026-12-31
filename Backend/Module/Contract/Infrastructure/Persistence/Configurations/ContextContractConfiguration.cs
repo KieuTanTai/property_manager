@@ -43,6 +43,7 @@ namespace Contract.Infrastructure.Persistence.Configurations
                     status => SnakeCaseEnum.ToSnakeCase(status),
                     status => SnakeCaseEnum.FromSnakeCase<EContractStatus>(status))
                 .HasMaxLength(20)
+                .HasSentinel((EContractStatus)(-1))
                 .HasDefaultValueSql("'pending_approval'")
                 .IsRequired();
 

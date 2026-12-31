@@ -51,6 +51,7 @@ namespace Contract.Infrastructure.Persistence.Configurations
                     status => SnakeCaseEnum.ToSnakeCase(status),
                     status => SnakeCaseEnum.FromSnakeCase<EInvoiceStatus>(status))
                 .HasMaxLength(10)
+                .HasSentinel((EInvoiceStatus)(-1))
                 .HasDefaultValueSql("'unpaid'")
                 .IsRequired();
 
