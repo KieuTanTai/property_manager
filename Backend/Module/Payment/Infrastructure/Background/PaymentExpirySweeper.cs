@@ -4,12 +4,12 @@ using Shared.Logging;
 namespace Payment.Infrastructure.Background
 {
     /// <summary>
-    /// Moves abandoned pending transactions to <c>Expired</c>.
-    /// <para>
-    /// Nothing else expires them: VNPAY only settles through the IPN, so an attempt where the
-    /// callback never arrives (VNPAY could not reach the app, the user closed the payment page,
-    /// the tunnel was down) would stay <c>Pending</c> forever and keep answering "not paid".
-    /// </para>
+    ///     Moves abandoned pending transactions to <c>Expired</c>.
+    ///     <para>
+    ///         Nothing else expires them: VNPAY only settles through the IPN, so an attempt where the
+    ///         callback never arrives (VNPAY could not reach the app, the user closed the payment page,
+    ///         the tunnel was down) would stay <c>Pending</c> forever and keep answering "not paid".
+    ///     </para>
     /// </summary>
     public sealed class PaymentExpirySweeper(
         IServiceScopeFactory scopeFactory,
@@ -23,11 +23,11 @@ namespace Payment.Infrastructure.Background
         // Transactions live 15 minutes, so a sweep every 5 minutes is well inside one lifetime.
         private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
 
-        private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
+        private readonly ILogPool _logPool = logPool;
 
         private readonly ILogger<PaymentExpirySweeper> _logger = logger;
 
-        private readonly ILogPool _logPool = logPool;
+        private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {

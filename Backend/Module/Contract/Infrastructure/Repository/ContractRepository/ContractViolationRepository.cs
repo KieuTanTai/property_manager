@@ -92,8 +92,8 @@ namespace Contract.Infrastructure.Repository.ContractRepository
         {
             return await _db.ContractViolations.AsNoTracking()
                 .Where(violation => violation.ContractId == contractId
-                    && !violation.ViolationIsResolved
-                    && !_db.InvoiceViolations.Any(link => link.ViolationId == violation.ViolationId))
+                                    && !violation.ViolationIsResolved
+                                    && !_db.InvoiceViolations.Any(link => link.ViolationId == violation.ViolationId))
                 .OrderBy(violation => violation.ViolationDate)
                 .ToListAsync(cancellationToken);
         }
@@ -289,7 +289,9 @@ namespace Contract.Infrastructure.Repository.ContractRepository
             ContractViolationModel violation, CancellationToken cancellationToken)
         {
             if (violation.ViolationIsResolved)
+            {
                 throw new InvalidOperationException("A resolved violation cannot be changed.");
+            }
 
             var invoice = await _db.MonthlyInvoices
                 .Where(invoice => invoice.InvoiceViolations.Any(item => item.ViolationId == violation.ViolationId))

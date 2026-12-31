@@ -1,5 +1,15 @@
 import {useEffect, useState} from "react"
-import {BaseTable, DateInput, FormField, inputCls, InvoiceStatusBadge, Modal, ModulePageHeader, MoneyInput, selectCls,} from "./shared"
+import {
+    BaseTable,
+    DateInput,
+    FormField,
+    inputCls,
+    InvoiceStatusBadge,
+    Modal,
+    ModulePageHeader,
+    MoneyInput,
+    selectCls,
+} from "./shared"
 import type {InvoiceStatus} from "@/types/modules.ts"
 import type {InvoiceDetail, InvoiceTab, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {contractApi} from "@/api/contracts"
@@ -11,12 +21,18 @@ import type {ContractModel, MonthlyInvoiceModel} from "@/types/contracts"
 import type {ContractPremiseOption, PremiseModel} from "@/types/premise"
 import type {AccountProfileOption} from "@/types/identity"
 import {createUuidV7} from "@/scripts/ids.ts"
-import {formatDate, formatDateTime, fmt, today, toDateInput, toLocalDateInput} from "@/scripts/format.ts"
+import {fmt, formatDate, formatDateTime, toDateInput, today, toLocalDateInput} from "@/scripts/format.ts"
 import {hasAnyPermissionForRole, hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {formatProfileFullName} from "@/scripts/identity"
 import {APP_SETTINGS} from "@/config/appSettings"
-import {allocateContractRent, calculateUtilityFees, formatUtilityQuantity, isUtilityQuantityValid, isUtilityUsageValid} from "@/scripts/invoices"
 import type {UtilityUsage} from "@/scripts/invoices"
+import {
+    allocateContractRent,
+    calculateUtilityFees,
+    formatUtilityQuantity,
+    isUtilityQuantityValid,
+    isUtilityUsageValid
+} from "@/scripts/invoices"
 import type {InvoicesModuleProps} from "@/types/componentProps"
 
 const emptyUtilityUsage: UtilityUsage = {electricityKwh: "", waterCubicMeters: ""}
@@ -33,7 +49,8 @@ function UtilityUsageInput({label, value, onChange, fee, rate, unit, max}: {
 }) {
     const price = value === "" || !Number.isFinite(fee) ? `${fmt(rate)}/${unit}` : fmt(fee)
     const formatted = formatUtilityQuantity(value)
-    return <label className="flex min-w-0 cursor-text items-center gap-2 rounded-lg border border-gray-200 bg-white pl-3 focus-within:border-transparent focus-within:ring-2 focus-within:ring-blue-500">
+    return <label
+        className="flex min-w-0 cursor-text items-center gap-2 rounded-lg border border-gray-200 bg-white pl-3 focus-within:border-transparent focus-within:ring-2 focus-within:ring-blue-500">
         <span className="max-w-[45%] shrink-0 truncate text-xs text-gray-500" title={price}>{price}</span>
         <input aria-label={label} type="text" inputMode="decimal" required
                className="min-w-0 flex-1 bg-transparent py-2 pr-3 text-right text-sm text-gray-900 outline-none"
@@ -88,7 +105,12 @@ function defaultInvoiceDueDate(paymentDate: string) {
     return toLocalDateInput(dueDate)
 }
 
-export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId, ownOnly = false}: InvoicesModuleProps) {
+export function InvoicesModule({
+                                   roleCodes = [],
+                                   permissionCodes = [],
+                                   accountId,
+                                   ownOnly = false
+                               }: InvoicesModuleProps) {
     const mutationVersion = useDatabaseMutationVersion(true)
     const can = (permission: string) => hasPermission(permissionCodes, permission, roleCodes)
     const canAny = (...permissions: string[]) => hasAnyPermissionForRole(permissionCodes, roleCodes, ...permissions)
@@ -128,7 +150,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         contractId: "",
         paymentDate: today(),
         dueDate: "",
-        totalAmount: "",
         status: "unpaid" as InvoiceStatus,
     })
     const [receiptForm, setReceiptForm] = useState({
@@ -141,10 +162,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         gatewayTransactionNumber: "",
         transactionInfo: "",
         bankName: "",
-    })
-    const [detailForm, setDetailForm] = useState({
-        premiseId: "",
-        ...emptyUtilityUsage,
     })
     const [createDetailUsage, setCreateDetailUsage] = useState<Record<string, UtilityUsage>>({})
     const [createPremiseIds, setCreatePremiseIds] = useState<string[]>([])
@@ -255,7 +272,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             contractId: "",
             paymentDate,
             dueDate: defaultInvoiceDueDate(paymentDate),
-            totalAmount: "",
             status: "unpaid",
         })
         setCreatePremiseIds([])
@@ -287,19 +303,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
     const openInvoice = (invoice: MonthlyInvoice) => {
         setSelected(invoice)
         setIsEditing(false)
-        setContractPremises([])
-        setDetailForm({
-            premiseId: "",
-            ...emptyUtilityUsage,
-        })
-        void premiseApi.premisesByContract(invoice.invoiceContractId)
-            .then((items) => {
-                setContractPremises(items)
-                const available = items.find((item) => !details.some((detail) =>
-                    detail.invoiceDetailInvoiceId === invoice.invoiceId && detail.invoiceDetailPremiseId === item.premiseId))
-                setDetailForm((current) => ({...current, premiseId: available?.premiseId ?? ""}))
-            })
-            .catch(() => setContractPremises([]))
         setInvoiceModal("detail")
     }
 
@@ -315,7 +318,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             })
             setSelected(toUiInvoice(created))
             setIsEditing(false)
-            setDetailForm({premiseId: "", ...emptyUtilityUsage})
             setInvoiceModal("detail")
         })
     }
@@ -326,10 +328,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             contractId: selected.invoiceContractId,
             paymentDate: toDateInput(selected.invoicePaymentDate),
             dueDate: toDateInput(selected.invoiceDueDate),
-            totalAmount:
-                selected.invoiceTotalAmount === null
-                    ? ""
-                    : String(selected.invoiceTotalAmount),
             status: selected.invoiceStatus,
         })
         setIsEditing(true)
@@ -340,16 +338,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         await runMutation(async () => {
             await contractApi.updateInvoice(selected.invoiceId, {
                 contractId: invoiceForm.contractId,
-                totalAmount: selected.invoiceTotalAmount ?? 0,
                 status: invoiceForm.status.replace(/^\w/, (letter) => letter.toUpperCase()) as MonthlyInvoiceModel["invoiceStatus"],
-                details: details.filter((detail) => detail.invoiceDetailInvoiceId === selected.invoiceId).map((detail) => ({
-                    detailId: detail.invoiceDetailId,
-                    premiseId: detail.invoiceDetailPremiseId,
-                    rentalPrice: detail.invoiceDetailRentalPrice,
-                    electricityFee: detail.invoiceDetailElectricityFee,
-                    waterFee: detail.invoiceDetailWaterFee,
-                    garbageFee: detail.invoiceDetailGarbageFee,
-                })),
             })
             setIsEditing(false)
         })
@@ -402,49 +391,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         })
     }
 
-    const addInvoiceDetail = async () => {
-        if (!selected || !canUpdateInvoice || selected.invoiceStatus === "paid") return
-        const contract = contracts.find((item) => item.contractId === selected.invoiceContractId)
-        const contractedPremise = contractPremises.find((premise) => premise.premiseId === detailForm.premiseId)
-        const rentAlreadyBilled = details
-            .filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId)
-            .reduce((sum, item) => sum + item.invoiceDetailRentalPrice, 0)
-        const remainingContractRent = Math.max(0, (contract?.contractRentalPrice ?? 0) - rentAlreadyBilled)
-        if (!contract || !contractedPremise || !availablePremiseIds.includes(detailForm.premiseId) || !isUtilityUsageValid(detailForm)) return
-        const {electricityFee, waterFee, garbageFee} = calculateUtilityFees(detailForm)
-
-        const nextDetails = [
-            ...details.filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId),
-            {
-                invoiceDetailId: 0,
-                invoiceDetailInvoiceId: selected.invoiceId,
-                invoiceDetailPremiseId: detailForm.premiseId,
-                invoiceDetailRentalPrice: remainingContractRent,
-                invoiceDetailElectricityFee: electricityFee,
-                invoiceDetailWaterFee: waterFee,
-                invoiceDetailGarbageFee: garbageFee,
-                invoiceDetailTotalAmount: remainingContractRent + electricityFee + waterFee + garbageFee,
-            },
-        ]
-        const total = nextDetails.reduce((sum, detail) => sum + detail.invoiceDetailTotalAmount, 0)
-        await runMutation(async () => {
-            await contractApi.updateInvoice(selected.invoiceId, {
-                contractId: selected.invoiceContractId,
-                totalAmount: total,
-                status: selected.invoiceStatus.replace(/^\w/, (letter) => letter.toUpperCase()) as MonthlyInvoiceModel["invoiceStatus"],
-                details: nextDetails.map((detail) => ({
-                    detailId: detail.invoiceDetailId,
-                    premiseId: detail.invoiceDetailPremiseId,
-                    rentalPrice: detail.invoiceDetailRentalPrice,
-                    electricityFee: detail.invoiceDetailElectricityFee,
-                    waterFee: detail.invoiceDetailWaterFee,
-                    garbageFee: detail.invoiceDetailGarbageFee,
-                })),
-            })
-            setDetailForm({premiseId: "", ...emptyUtilityUsage})
-        })
-    }
-
     const openReceipt = (receipt: Receipt) => {
         setSelectedReceipt(receipt)
         setReceiptEditPaymentMethod(null)
@@ -479,13 +425,6 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
             (detail) => detail.invoiceDetailInvoiceId === selected.invoiceId,
         )
         : []
-    const availablePremiseIds =
-        contractPremises.map((premise) => premise.premiseId).filter(
-            (premiseId) =>
-                !invoiceDetails.some(
-                    (detail) => detail.invoiceDetailPremiseId === premiseId,
-                ),
-        ) ?? []
     const selectedContract = selected ? contracts.find((contract) => contract.contractId === selected.invoiceContractId) : undefined
     const selectedCreateContract = contracts.find((contract) => contract.contractId === invoiceForm.contractId)
     const getTenantName = (contract: ContractModel | undefined) => {
@@ -521,16 +460,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         const contract = contracts.find((item) => item.contractId === invoice.invoiceContractId)
         return `${getTenantName(contract)} · ${getProfileId(contract)} · ${fmt(invoice.invoiceTotalAmount ?? 0)} · hạn ${formatDate(invoice.invoiceDueDate)}`
     }
-    const existingContractRent = selected
-        ? details.filter((item) => item.invoiceDetailInvoiceId === selected.invoiceId)
-            .reduce((sum, item) => sum + item.invoiceDetailRentalPrice, 0)
-        : 0
-    const detailRent = Math.max(0, (selectedContract?.contractRentalPrice ?? 0) - existingContractRent)
     const createRentByPremise = selectedCreateContract
         ? allocateContractRent(selectedCreateContract.contractRentalPrice, contractPremises)
         : {}
-    const detailFees = calculateUtilityFees(detailForm)
-    const detailTotal = detailRent + detailFees.electricityFee + detailFees.waterFee + detailFees.garbageFee
     const createInvoiceDetailsValid = createPremiseIds.length > 0 && createPremiseIds.every((premiseId) =>
         isUtilityUsageValid(createDetailUsage[premiseId] ?? emptyUtilityUsage),
     )
@@ -555,18 +487,19 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
         <div>
             <ModulePageHeader title="Hóa đơn hàng tháng" description={<>Tổng chưa thu: <span
                 className="font-mono text-red-500">{fmt(totalUnpaid)}</span></>}>
-                {(activeTab === "invoices" ? canCreateInvoice : canCreateReceipt && receiptEligibleInvoices.length > 0) && <button
-                    onClick={
-                        activeTab === "invoices"
-                            ? openAddInvoice
-                            : () => openAddReceipt(null)
-                    }
-                    className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
-                    disabled={isLoading || isSaving}
-                >
-                    <span>+</span>{" "}
-                    {activeTab === "invoices" ? "Tạo hóa đơn" : "Tạo phiếu thu"}
-                </button>}
+                {(activeTab === "invoices" ? canCreateInvoice : canCreateReceipt && receiptEligibleInvoices.length > 0) &&
+                    <button
+                        onClick={
+                            activeTab === "invoices"
+                                ? openAddInvoice
+                                : () => openAddReceipt(null)
+                        }
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
+                        disabled={isLoading || isSaving}
+                    >
+                        <span>+</span>{" "}
+                        {activeTab === "invoices" ? "Tạo hóa đơn" : "Tạo phiếu thu"}
+                    </button>}
             </ModulePageHeader>
 
             {error && (
@@ -653,7 +586,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                     const contract = contracts.find((item) => item.contractId === invoice.invoiceContractId)
                                     return <div className="min-w-0">
                                         <p className="truncate font-semibold">{getTenantName(contract)}</p>
-                                        <p className="truncate font-mono text-[11px] text-gray-500" title={invoice.invoiceContractId}>HĐ · {invoice.invoiceContractId.slice(-8)}</p>
+                                        <p className="truncate font-mono text-[11px] text-gray-500"
+                                           title={invoice.invoiceContractId}>HĐ
+                                            · {invoice.invoiceContractId.slice(-8)}</p>
                                     </div>
                                 }
                             },
@@ -731,7 +666,8 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 return <div className="min-w-0">
                                     <p className="truncate font-semibold">{getTenantName(contract)}</p>
                                     <p className="truncate text-gray-500">Mã hồ sơ · {getProfileId(contract)}</p>
-                                    <p className="truncate font-mono text-[10px] text-gray-400" title={receipt.receiptInvoiceId}>Invoice · {receipt.receiptInvoiceId}</p>
+                                    <p className="truncate font-mono text-[10px] text-gray-400"
+                                       title={receipt.receiptInvoiceId}>Invoice · {receipt.receiptInvoiceId}</p>
                                 </div>
                             }
                         },
@@ -741,7 +677,9 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                             cellClassName: "min-w-48 px-4 py-3 text-xs text-gray-700",
                             render: (receipt) => <div className="min-w-0">
                                 <p className="truncate font-semibold">{getReceiptCreatorName(receipt.receiptCreatedByAccountId)}</p>
-                                <p className="truncate font-mono text-[10px] text-gray-400" title={receipt.receiptCreatedByAccountId}>Account · {receipt.receiptCreatedByAccountId}</p>
+                                <p className="truncate font-mono text-[10px] text-gray-400"
+                                   title={receipt.receiptCreatedByAccountId}>Account
+                                    · {receipt.receiptCreatedByAccountId}</p>
                             </div>
                         },
                         {
@@ -791,29 +729,37 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 {billableContracts
                                     .map((contract) => (
                                         <option key={contract.contractId} value={contract.contractId}>
-                                            {getTenantName(contract)} · Hồ sơ {getProfileId(contract)} · HĐ …{contract.contractId.slice(-8)}
+                                            {getTenantName(contract)} · Hồ sơ {getProfileId(contract)} · HĐ
+                                            …{contract.contractId.slice(-8)}
                                         </option>
                                     ))}
                             </select>
                         </FormField>
                         <FormField label="Ngày lập">
-                            <DateInput className={inputCls} required value={invoiceForm.paymentDate} onChange={() => {}} disabled/>
+                            <DateInput className={inputCls} required value={invoiceForm.paymentDate} onChange={() => {
+                            }} disabled/>
                         </FormField>
                         <FormField label="Ngày đến hạn (1 tháng + 5 ngày)">
-                            <DateInput className={inputCls} required value={invoiceForm.dueDate} onChange={() => {}} disabled/>
+                            <DateInput className={inputCls} required value={invoiceForm.dueDate} onChange={() => {
+                            }} disabled/>
                         </FormField>
                     </div>
 
                     {invoiceForm.contractId && selectedCreateContract && (
                         <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm">
-                            <p className="font-semibold text-blue-950">Hóa đơn cho {getTenantName(selectedCreateContract)}</p>
-                            <p className="mt-1 text-xs text-blue-800">Mã hồ sơ: {getProfileId(selectedCreateContract)}</p>
-                            <p className="mt-1 break-all font-mono text-[11px] text-blue-700">Mã hợp đồng: {selectedCreateContract.contractId}</p>
-                            <p className="mt-2 text-xs text-blue-800">Nhập lượng điện và nước đã sử dụng cho từng mặt bằng.</p>
+                            <p className="font-semibold text-blue-950">Hóa đơn
+                                cho {getTenantName(selectedCreateContract)}</p>
+                            <p className="mt-1 text-xs text-blue-800">Mã hồ
+                                sơ: {getProfileId(selectedCreateContract)}</p>
+                            <p className="mt-1 break-all font-mono text-[11px] text-blue-700">Mã hợp
+                                đồng: {selectedCreateContract.contractId}</p>
+                            <p className="mt-2 text-xs text-blue-800">Nhập lượng điện và nước đã sử dụng cho từng mặt
+                                bằng.</p>
                         </div>
                     )}
 
-                    {isLoadingContractPremises && <p className="mb-3 text-sm text-gray-500">Đang tải các mặt bằng thuộc hợp đồng…</p>}
+                    {isLoadingContractPremises &&
+                        <p className="mb-3 text-sm text-gray-500">Đang tải các mặt bằng thuộc hợp đồng…</p>}
                     <div className="mb-5 overflow-hidden rounded-xl border border-gray-100">
                         <div className="max-h-72 overflow-auto">
                             <div className="min-w-225">
@@ -835,8 +781,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                             className="grid grid-cols-5 items-center gap-3 border-t border-gray-50 px-4 py-3"
                                         >
                                             <div className="min-w-0 text-xs text-gray-700">
-                                                <p className="truncate font-medium" title={premise.premiseName}>{premise.premiseName}</p>
-                                                <p className="text-[10px] text-gray-400">{premise.premiseArea} · tầng {premise.premiseFloor}</p>
+                                                <p className="truncate font-medium"
+                                                   title={premise.premiseName}>{premise.premiseName}</p>
+                                                <p className="text-[10px] text-gray-400">{premise.premiseArea} ·
+                                                    tầng {premise.premiseFloor}</p>
                                             </div>
                                             <div className="relative">
                                                 <MoneyInput
@@ -874,30 +822,39 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                                     [premiseId]: {...usage, waterCubicMeters},
                                                 }))}
                                             />
-                                            <span className="text-right text-sm text-gray-700">{fmt(fees.garbageFee)}</span>
+                                            <span
+                                                className="text-right text-sm text-gray-700">{fmt(fees.garbageFee)}</span>
                                         </div>
                                     )
                                 })}
                                 {!isLoadingContractPremises && !invoiceForm.contractId && (
-                                    <p className="px-4 py-8 text-center text-sm text-gray-500">Chọn hợp đồng để xem mặt bằng và lập hóa đơn.</p>
+                                    <p className="px-4 py-8 text-center text-sm text-gray-500">Chọn hợp đồng để xem mặt
+                                        bằng và lập hóa đơn.</p>
                                 )}
                                 {!isLoadingContractPremises && invoiceForm.contractId && contractPremises.length === 0 && (
-                                    <p className="px-4 py-8 text-center text-sm text-amber-700">Hợp đồng này chưa có mặt bằng được gắn.</p>
+                                    <p className="px-4 py-8 text-center text-sm text-amber-700">Hợp đồng này chưa có mặt
+                                        bằng được gắn.</p>
                                 )}
                             </div>
                         </div>
                         <section className="mb-4 rounded-lg border border-red-100 bg-red-50/50 p-4">
                             <div className="mb-2 flex items-center justify-between">
                                 <div><p className="text-sm font-semibold text-gray-900">Vi phạm chưa xử lý</p>
-                                    <p className="text-xs text-gray-500">Tự động cộng các vi phạm chưa được lập hóa đơn của hợp đồng đã chọn.</p></div>
-                                <span className="text-xs font-medium text-red-700">{createInvoiceViolations.length} khoản · {fmt(createInvoiceViolations.reduce((sum, item) => sum + (item.violationPenaltyAmount ?? 0), 0))}</span>
+                                    <p className="text-xs text-gray-500">Tự động cộng các vi phạm chưa được lập hóa đơn
+                                        của hợp đồng đã chọn.</p></div>
+                                <span
+                                    className="text-xs font-medium text-red-700">{createInvoiceViolations.length} khoản · {fmt(createInvoiceViolations.reduce((sum, item) => sum + (item.violationPenaltyAmount ?? 0), 0))}</span>
                             </div>
                             {createInvoiceViolations.length > 0 ? <ul className="divide-y divide-red-100">
-                                {createInvoiceViolations.map((violation) => <li key={violation.violationId} className="flex justify-between gap-4 py-2 text-sm">
-                                    <span className="min-w-0 truncate text-gray-700">{formatDate(violation.violationDate)} · {violation.violationContent}</span>
-                                    <span className="shrink-0 font-mono text-red-700">{fmt(violation.violationPenaltyAmount ?? 0)}</span>
+                                {createInvoiceViolations.map((violation) => <li key={violation.violationId}
+                                                                                className="flex justify-between gap-4 py-2 text-sm">
+                                    <span
+                                        className="min-w-0 truncate text-gray-700">{formatDate(violation.violationDate)} · {violation.violationContent}</span>
+                                    <span
+                                        className="shrink-0 font-mono text-red-700">{fmt(violation.violationPenaltyAmount ?? 0)}</span>
                                 </li>)}
-                            </ul> : <p className="text-xs text-gray-500">Không có khoản phạt chưa xử lý cho hợp đồng này.</p>}
+                            </ul> : <p className="text-xs text-gray-500">Không có khoản phạt chưa xử lý cho hợp đồng
+                                này.</p>}
                         </section>
                     </div>
 
@@ -942,350 +899,281 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                     panelClassName="!max-w-[90rem]"
                 >
                     <>
-                    {isEditing && selected.invoiceStatus !== "paid" ? (
-                        <div className="mb-6 border-b border-gray-100 pb-5">
-                            <div className="grid grid-cols-4 gap-x-4">
-                                <FormField label="Contract ID">
-                                    <input
-                                        className={inputCls}
-                                        value={invoiceForm.contractId}
-                                        onChange={(event) =>
-                                            setInvoiceForm({
-                                                ...invoiceForm,
-                                                contractId: event.target.value,
-                                            })
-                                        }
-                                    />
-                                </FormField>
-                                <FormField label="Ngày lập">
-                                    <DateInput className={inputCls} required value={invoiceForm.paymentDate} onChange={() => {}} disabled/>
-                                </FormField>
-                                <FormField label="Ngày đến hạn">
-                                    <DateInput className={inputCls} required value={invoiceForm.dueDate} onChange={() => {}} disabled/>
-                                </FormField>
-                                <FormField label="Trạng thái">
-                                    <select
-                                        className={selectCls}
-                                        value={invoiceForm.status}
-                                        onChange={(event) =>
-                                            setInvoiceForm({
-                                                ...invoiceForm,
-                                                status: event.target.value as InvoiceStatus,
-                                            })
-                                        }
+                        {isEditing && selected.invoiceStatus !== "paid" ? (
+                            <div className="mb-6 border-b border-gray-100 pb-5">
+                                <div className="grid grid-cols-4 gap-x-4">
+                                    <FormField label="Contract ID">
+                                        <input
+                                            className={inputCls}
+                                            value={invoiceForm.contractId}
+                                            onChange={() => {}}
+                                            disabled
+                                        />
+                                    </FormField>
+                                    <FormField label="Ngày lập">
+                                        <DateInput className={inputCls} required value={invoiceForm.paymentDate}
+                                                   onChange={() => {
+                                                   }} disabled/>
+                                    </FormField>
+                                    <FormField label="Ngày đến hạn">
+                                        <DateInput className={inputCls} required value={invoiceForm.dueDate}
+                                                   onChange={() => {
+                                                   }} disabled/>
+                                    </FormField>
+                                    <FormField label="Trạng thái">
+                                        <select
+                                            className={selectCls}
+                                            value={invoiceForm.status}
+                                            onChange={(event) =>
+                                                setInvoiceForm({
+                                                    ...invoiceForm,
+                                                    status: event.target.value as InvoiceStatus,
+                                                })
+                                            }
+                                        >
+                                            <option value="unpaid">Chưa thanh toán</option>
+                                            <option value="paid">Đã thanh toán</option>
+                                            <option value="overdue">Quá hạn</option>
+                                        </select>
+                                    </FormField>
+                                </div>
+                                <div className="flex justify-end gap-2">
+                                    <button
+                                        onClick={() => setIsEditing(false)}
+                                        className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
                                     >
-                                        <option value="unpaid">Chưa thanh toán</option>
-                                        <option value="paid">Đã thanh toán</option>
-                                        <option value="overdue">Quá hạn</option>
-                                    </select>
-                                </FormField>
-                            </div>
-                            <div className="flex justify-end gap-2">
-                                <button
-                                    onClick={() => setIsEditing(false)}
-                                    className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
-                                >
-                                    Hủy
-                                </button>
-                                <button
-                                    onClick={updateInvoice}
-                                    disabled={isSaving}
-                                    className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                                >
-                                    Lưu thay đổi
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="mb-6 border-b border-gray-100 pb-5">
-                            <div className="mb-4 flex flex-nowrap items-start justify-between gap-3">
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">
-                                        Mã hóa đơn
-                                    </p>
-                                    <p className="font-mono text-sm font-semibold text-gray-800">
-                                        {selected.invoiceId}
-                                    </p>
-                                </div>
-                                <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
-                                    <InvoiceStatusBadge status={selected.invoiceStatus}/>
-                                    {canUpdateInvoice && selected.invoiceStatus !== "paid" && <button
-                                        onClick={startEditing}
-                                        className="shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
+                                        Hủy
+                                    </button>
+                                    <button
+                                        onClick={updateInvoice}
+                                        disabled={isSaving}
+                                        className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                                     >
-                                        Chỉnh sửa
-                                    </button>}
+                                        Lưu thay đổi
+                                    </button>
                                 </div>
                             </div>
-                            <div className="grid grid-cols-4 gap-3">
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Khách thuê</p>
-                                    <p className="text-sm truncate">
-                                        {getTenantName(selectedContract)}
-                                    </p>
+                        ) : (
+                            <div className="mb-6 border-b border-gray-100 pb-5">
+                                <div className="mb-4 flex flex-nowrap items-start justify-between gap-3">
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                                            Mã hóa đơn
+                                        </p>
+                                        <p className="font-mono text-sm font-semibold text-gray-800">
+                                            {selected.invoiceId}
+                                        </p>
+                                    </div>
+                                    <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+                                        <InvoiceStatusBadge status={selected.invoiceStatus}/>
+                                        {canUpdateInvoice && selected.invoiceStatus !== "paid" && <button
+                                            onClick={startEditing}
+                                            className="shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
+                                        >
+                                            Chỉnh sửa
+                                        </button>}
+                                    </div>
                                 </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Contract ID</p>
-                                    <p className="text-xs font-mono truncate">
-                                        {selected.invoiceContractId}
-                                    </p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Mã hồ sơ khách thuê</p>
-                                    <p className="text-xs font-mono break-all">{getProfileId(selectedContract)}</p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Ngày lập</p>
-                                    <p className="text-sm">{formatDate(selected.invoicePaymentDate)}</p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Ngày đến hạn</p>
-                                    <p className="text-sm">{formatDate(selected.invoiceDueDate)}</p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-blue-400 mb-1">Tổng hóa đơn</p>
-                                    <p className="text-sm font-mono font-bold text-blue-700">
-                                        {selected.invoiceTotalAmount === null
-                                            ? "—"
-                                            : fmt(selected.invoiceTotalAmount)}
-                                    </p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Đã thu</p>
-                                    <p className="text-sm font-mono font-semibold text-emerald-600">
-                                        {fmt(receivedFor(selected.invoiceId))}
-                                    </p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Ngày tạo</p>
-                                    <p className="text-xs">
-                                        {formatDateTime(selected.invoiceCreatedAt)}
-                                    </p>
-                                </div>
-                                <div className="bg-gray-50 rounded-lg p-3">
-                                    <p className="text-xs text-gray-400 mb-1">Cập nhật</p>
-                                    <p className="text-xs">
-                                        {formatDateTime(selected.invoiceUpdatedAt)}
-                                    </p>
+                                <div className="grid grid-cols-4 gap-3">
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Khách thuê</p>
+                                        <p className="text-sm truncate">
+                                            {getTenantName(selectedContract)}
+                                        </p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Contract ID</p>
+                                        <p className="text-xs font-mono truncate">
+                                            {selected.invoiceContractId}
+                                        </p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Mã hồ sơ khách thuê</p>
+                                        <p className="text-xs font-mono break-all">{getProfileId(selectedContract)}</p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Ngày lập</p>
+                                        <p className="text-sm">{formatDate(selected.invoicePaymentDate)}</p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Ngày đến hạn</p>
+                                        <p className="text-sm">{formatDate(selected.invoiceDueDate)}</p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-blue-400 mb-1">Tổng hóa đơn</p>
+                                        <p className="text-sm font-mono font-bold text-blue-700">
+                                            {selected.invoiceTotalAmount === null
+                                                ? "—"
+                                                : fmt(selected.invoiceTotalAmount)}
+                                        </p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Đã thu</p>
+                                        <p className="text-sm font-mono font-semibold text-emerald-600">
+                                            {fmt(receivedFor(selected.invoiceId))}
+                                        </p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Ngày tạo</p>
+                                        <p className="text-xs">
+                                            {formatDateTime(selected.invoiceCreatedAt)}
+                                        </p>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-3">
+                                        <p className="text-xs text-gray-400 mb-1">Cập nhật</p>
+                                        <p className="text-xs">
+                                            {formatDateTime(selected.invoiceUpdatedAt)}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                        <div className="min-w-0 rounded-xl border border-gray-100 p-4">
-                        <div className="flex items-center justify-between mb-3">
-                            <div>
-                                <p className="text-sm font-bold text-gray-900">
-                                    Chi tiết hóa đơn
-                                </p>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Một hóa đơn hàng tháng có thể bao gồm nhiều mặt bằng
-                                </p>
-                            </div>
-                            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                            <div className="min-w-0 rounded-xl border border-gray-100 p-4">
+                                <div className="flex items-center justify-between mb-3">
+                                    <div>
+                                        <p className="text-sm font-bold text-gray-900">
+                                            Chi tiết hóa đơn
+                                        </p>
+                                        <p className="text-xs text-gray-400 mt-0.5">
+                                            Một hóa đơn hàng tháng có thể bao gồm nhiều mặt bằng
+                                        </p>
+                                    </div>
+                                    <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">
                 {invoiceDetails.length} chi tiết
               </span>
-                        </div>
-                        <div
-                            className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
-                            <BaseTable
-                                rows={invoiceDetails}
-                                getRowKey={(detail) => String(detail.invoiceDetailId)}
-                                emptyMessage="Hóa đơn chưa có chi tiết."
-                                tableClassName="w-full min-w-5xl text-sm"
-                                rowClassName={() => "hover:bg-blue-50/40 transition-colors"}
-                                columns={[
-                                    {
-                                        key: "id",
-                                        header: "ID",
-                                        cellClassName: "px-3 py-3 font-mono text-xs text-gray-500",
-                                        render: (detail) => `#${detail.invoiceDetailId}`
-                                    },
-                                    {
-                                        key: "premise",
-                                        header: "Mặt bằng",
-                                        cellClassName: "max-w-48 truncate px-3 py-3 text-xs text-gray-700",
-                                        render: (detail) => {
-                                            const premiseName = premises.find(
-                                                (premise) => premise.premiseId === detail.invoiceDetailPremiseId,
-                                            )?.premiseName ?? "Không rõ mặt bằng"
-                                            return <span title={premiseName}>{premiseName}</span>
-                                        }
-                                    },
-                                    {
-                                        key: "rental",
-                                        header: "Tiền thuê",
-                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                        render: (detail) => fmt(detail.invoiceDetailRentalPrice)
-                                    },
-                                    {
-                                        key: "electricity",
-                                        header: "Tiền điện",
-                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                        render: (detail) => fmt(detail.invoiceDetailElectricityFee)
-                                    },
-                                    {
-                                        key: "water",
-                                        header: "Tiền nước",
-                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                        render: (detail) => fmt(detail.invoiceDetailWaterFee)
-                                    },
-                                    {
-                                        key: "garbage",
-                                        header: "Phí rác",
-                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
-                                        render: (detail) => fmt(detail.invoiceDetailGarbageFee)
-                                    },
-                                    {
-                                        key: "total",
-                                        header: "Tổng cộng",
-                                        headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
-                                        cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs font-bold text-blue-700",
-                                        render: (detail) => fmt(detail.invoiceDetailTotalAmount)
-                                    },
-                                ]}
-                            />
-                        </div>
-                        </div>
-                        <section className="min-w-0 rounded-xl border border-red-100 p-4">
-                            <div className="mb-3 flex items-center justify-between">
-                                <div><p className="text-sm font-bold text-gray-900">Vi phạm chưa xử lý</p>
-                                    <p className="mt-0.5 text-xs text-gray-400">Các khoản phạt được tự động gắn theo hợp đồng khi lập hóa đơn</p></div>
-                                <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{selected.invoiceViolations.length} khoản</span>
-                            </div>
-                            <div className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
-                            <BaseTable rows={selected.invoiceViolations} getRowKey={(item) => item.violationId}
-                                emptyMessage="Không có vi phạm được cộng vào hóa đơn."
-                                tableClassName="w-full text-sm" rowClassName={() => "bg-red-50/40"}
-                                columns={[
-                                    {key: "date", header: "Ngày vi phạm", cellClassName: "px-3 py-3", render: (item) => item.violation ? formatDate(item.violation.violationDate) : "—"},
-                                    {key: "content", header: "Nội dung", cellClassName: "px-3 py-3 text-gray-700", render: (item) => item.violation?.violationContent ?? item.violationId},
-                                    {key: "amount", header: "Tiền phạt", headerClassName: "px-3 py-3 text-right", cellClassName: "px-3 py-3 text-right font-mono font-semibold text-red-700", render: (item) => fmt(item.amount)},
-                                ]}/>
-                            </div>
-                            <p className="mt-2 text-right text-sm font-semibold text-red-700">Tổng tiền phạt: {fmt(selected.invoiceViolationTotalAmount ?? selected.invoiceViolations.reduce((sum, item) => sum + item.amount, 0))}</p>
-                        </section>
-                    </div>
-                        {canUpdateInvoice && selected.invoiceStatus !== "paid" && <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
-                            <div className="flex items-center justify-between mb-4">
-                                <div>
-                                    <p className="text-sm font-bold text-gray-900">
-                                        Thêm chi tiết hóa đơn
-                                    </p>
-                                    <p className="text-xs text-gray-400 mt-0.5">
-                                        Tiền thuê được lấy từ hợp đồng và không thể chỉnh sửa
-                                    </p>
                                 </div>
-                                <span
-                                    className="text-xs font-mono font-semibold text-blue-700 bg-blue-100 px-2 py-1 rounded">
-                  Tổng: {fmt(detailTotal)}
-                </span>
-                            </div>
-                            {availablePremiseIds.length ? (
-                                <>
-                                    <div className="grid grid-cols-2 gap-x-3 md:grid-cols-3 lg:grid-cols-5">
-                                        <FormField label="Mặt bằng">
-                                            <select
-                                                className={selectCls}
-                                                value={detailForm.premiseId}
-                                                onChange={(event) =>
-                                                    setDetailForm({
-                                                        ...detailForm,
-                                                        premiseId: event.target.value,
-                                                    })
+                                <div
+                                    className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+                                    <BaseTable
+                                        rows={invoiceDetails}
+                                        getRowKey={(detail) => String(detail.invoiceDetailId)}
+                                        emptyMessage="Hóa đơn chưa có chi tiết."
+                                        tableClassName="w-full min-w-5xl text-sm"
+                                        rowClassName={() => "hover:bg-blue-50/40 transition-colors"}
+                                        columns={[
+                                            {
+                                                key: "id",
+                                                header: "ID",
+                                                cellClassName: "px-3 py-3 font-mono text-xs text-gray-500",
+                                                render: (detail) => `#${detail.invoiceDetailId}`
+                                            },
+                                            {
+                                                key: "premise",
+                                                header: "Mặt bằng",
+                                                cellClassName: "max-w-48 truncate px-3 py-3 text-xs text-gray-700",
+                                                render: (detail) => {
+                                                    const premiseName = premises.find(
+                                                        (premise) => premise.premiseId === detail.invoiceDetailPremiseId,
+                                                    )?.premiseName ?? "Không rõ mặt bằng"
+                                                    return <span title={premiseName}>{premiseName}</span>
                                                 }
-                                            >
-                                {availablePremiseIds.map((premiseId) => (
-                                                    <option key={premiseId} value={premiseId}>
-                                        {contractPremises.find((premise) => premise.premiseId === premiseId)?.premiseName ?? "Không rõ mặt bằng"}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </FormField>
-                                        <FormField label="Tiền thuê">
-                                            <div className="relative">
-                                                <MoneyInput
-                                                    className={`${inputCls} pr-12 bg-gray-100 text-gray-500 cursor-not-allowed`}
-                                                    value={detailRent}
-                                                    disabled
-                                                    readOnly
-                                                />
-                                                <span
-                                                    className="absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-gray-400 pointer-events-none">
-                          VND
-                        </span>
-                                            </div>
-                                        </FormField>
-                                        <FormField label="Điện (kWh)">
-                                            <UtilityUsageInput label="Điện (kWh)" value={detailForm.electricityKwh}
-                                                               fee={detailFees.electricityFee} rate={electricityPerKwh}
-                                                               unit="kWh" max={maxElectricityKwh}
-                                                               onChange={(electricityKwh) => setDetailForm((current) => ({
-                                                                   ...current, electricityKwh,
-                                                               }))}/>
-                                        </FormField>
-                                        <FormField label="Nước (m³)">
-                                            <UtilityUsageInput label="Nước (m³)" value={detailForm.waterCubicMeters}
-                                                               fee={detailFees.waterFee} rate={waterPerCubicMeter}
-                                                               unit="m³" max={maxWaterCubicMeters}
-                                                               onChange={(waterCubicMeters) => setDetailForm((current) => ({
-                                                                   ...current, waterCubicMeters,
-                                                               }))}/>
-                                        </FormField>
-                                        <FormField label="Phí rác cố định">
-                                            <p className="py-2 text-sm text-gray-700">{fmt(detailFees.garbageFee)}</p>
-                                        </FormField>
-                                    </div>
-                                    <div className="flex justify-end">
-                                        <button
-                                            onClick={addInvoiceDetail}
-                                            disabled={
-                                                isSaving ||
-                                                !detailForm.premiseId ||
-                                                !availablePremiseIds.includes(detailForm.premiseId) ||
-                                                !isUtilityUsageValid(detailForm)
-                                            }
-                                            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400"
-                                        >
-                                            Thêm chi tiết
-                                        </button>
-                                    </div>
-                                </>
-                            ) : (
-                                <p className="text-sm text-gray-400">
-                                    Không còn mặt bằng đang thuê khả dụng cho chi tiết hóa đơn.
-                                </p>
-                            )}
-                        </div>}
-                    <div className="flex justify-between mt-6 pt-4 border-t border-gray-100">
-                        <button
-                            onClick={() => setInvoiceModal(null)}
-                            className="px-4 py-2 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800"
-                        >
-                            Đóng
-                        </button>
-                        <div className="flex">
-                            {canCreateReceipt && !receipts.some((receipt) => receipt.receiptInvoiceId === selected.invoiceId) && <button
-                                onClick={() => openAddReceipt(selected)}
-                                className="px-4 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"
-                            >
-                                Tạo phiếu thu
-                            </button>}
-                            {canPayInvoice && selected.invoiceStatus !== "paid"
-                                && selectedContract?.contractAccountId.toLowerCase() === accountId?.toLowerCase() && <button
-                                onClick={() => void startOnlinePayment(selected)}
-                                disabled={isSaving || selected.invoiceTotalAmount === null || selected.invoiceTotalAmount <= 0}
-                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                            >
-                                {isSaving ? "Đang chuyển tới VNPay…" : `Thanh toán: ${fmt(selected.invoiceTotalAmount ?? 0)}`}
-                            </button>}
+                                            },
+                                            {
+                                                key: "rental",
+                                                header: "Tiền thuê",
+                                                headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                                cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                                render: (detail) => fmt(detail.invoiceDetailRentalPrice)
+                                            },
+                                            {
+                                                key: "electricity",
+                                                header: "Tiền điện",
+                                                headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                                cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                                render: (detail) => fmt(detail.invoiceDetailElectricityFee)
+                                            },
+                                            {
+                                                key: "water",
+                                                header: "Tiền nước",
+                                                headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                                cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                                render: (detail) => fmt(detail.invoiceDetailWaterFee)
+                                            },
+                                            {
+                                                key: "garbage",
+                                                header: "Phí rác",
+                                                headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                                cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-gray-600",
+                                                render: (detail) => fmt(detail.invoiceDetailGarbageFee)
+                                            },
+                                            {
+                                                key: "total",
+                                                header: "Tổng cộng",
+                                                headerClassName: "px-3 py-2.5 text-right text-xs font-semibold text-gray-400",
+                                                cellClassName: "whitespace-nowrap px-3 py-3 text-right font-mono text-xs font-bold text-blue-700",
+                                                render: (detail) => fmt(detail.invoiceDetailTotalAmount)
+                                            },
+                                        ]}
+                                    />
+                                </div>
+                            </div>
+                            <section className="min-w-0 rounded-xl border border-red-100 p-4">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <div><p className="text-sm font-bold text-gray-900">Vi phạm chưa xử lý</p>
+                                        <p className="mt-0.5 text-xs text-gray-400">Các khoản phạt được tự động gắn theo
+                                            hợp đồng khi lập hóa đơn</p></div>
+                                    <span
+                                        className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{selected.invoiceViolations.length} khoản</span>
+                                </div>
+                                <div
+                                    className="max-h-64 overflow-auto rounded-xl [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+                                    <BaseTable rows={selected.invoiceViolations} getRowKey={(item) => item.violationId}
+                                               emptyMessage="Không có vi phạm được cộng vào hóa đơn."
+                                               tableClassName="w-full text-sm" rowClassName={() => "bg-red-50/40"}
+                                               columns={[
+                                                   {
+                                                       key: "date",
+                                                       header: "Ngày vi phạm",
+                                                       cellClassName: "px-3 py-3",
+                                                       render: (item) => item.violation ? formatDate(item.violation.violationDate) : "—"
+                                                   },
+                                                   {
+                                                       key: "content",
+                                                       header: "Nội dung",
+                                                       cellClassName: "px-3 py-3 text-gray-700",
+                                                       render: (item) => item.violation?.violationContent ?? item.violationId
+                                                   },
+                                                   {
+                                                       key: "amount",
+                                                       header: "Tiền phạt",
+                                                       headerClassName: "px-3 py-3 text-right",
+                                                       cellClassName: "px-3 py-3 text-right font-mono font-semibold text-red-700",
+                                                       render: (item) => fmt(item.amount)
+                                                   },
+                                               ]}/>
+                                </div>
+                                <p className="mt-2 text-right text-sm font-semibold text-red-700">Tổng tiền
+                                    phạt: {fmt(selected.invoiceViolationTotalAmount ?? selected.invoiceViolations.reduce((sum, item) => sum + item.amount, 0))}</p>
+                            </section>
                         </div>
-                    </div>
+                        <div className="flex justify-between mt-6 pt-4 border-t border-gray-100">
+                            <button
+                                onClick={() => setInvoiceModal(null)}
+                                className="px-4 py-2 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800"
+                            >
+                                Đóng
+                            </button>
+                            <div className="flex">
+                                {canCreateReceipt && !receipts.some((receipt) => receipt.receiptInvoiceId === selected.invoiceId) &&
+                                    <button
+                                        onClick={() => openAddReceipt(selected)}
+                                        className="px-4 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"
+                                    >
+                                        Tạo phiếu thu
+                                    </button>}
+                                {canPayInvoice && selected.invoiceStatus !== "paid"
+                                    && selectedContract?.contractAccountId.toLowerCase() === accountId?.toLowerCase() &&
+                                    <button
+                                        onClick={() => void startOnlinePayment(selected)}
+                                        disabled={isSaving || selected.invoiceTotalAmount === null || selected.invoiceTotalAmount <= 0}
+                                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                                    >
+                                        {isSaving ? "Đang chuyển tới VNPay…" : `Thanh toán: ${fmt(selected.invoiceTotalAmount ?? 0)}`}
+                                    </button>}
+                            </div>
+                        </div>
                     </>
                 </Modal>
             )}
@@ -1310,7 +1198,7 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                                 }
                             >
                                 {receiptEligibleInvoices.map((invoice) => (
-                                        <option key={invoice.invoiceId} value={invoice.invoiceId}>
+                                    <option key={invoice.invoiceId} value={invoice.invoiceId}>
                                         {getInvoiceLabel(invoice)}
                                     </option>
                                 ))}
@@ -1318,8 +1206,10 @@ export function InvoicesModule({roleCodes = [], permissionCodes = [], accountId,
                         </FormField>
                         <FormField label="Người tạo">
                             <div className={`${inputCls} flex h-auto min-h-10 flex-col justify-center`}>
-                                <span className="truncate font-medium">{getReceiptCreatorName(receiptForm.createdByAccountId)}</span>
-                                <span className="truncate font-mono text-[10px] text-gray-500">Account · {receiptForm.createdByAccountId || "—"}</span>
+                                <span
+                                    className="truncate font-medium">{getReceiptCreatorName(receiptForm.createdByAccountId)}</span>
+                                <span
+                                    className="truncate font-mono text-[10px] text-gray-500">Account · {receiptForm.createdByAccountId || "—"}</span>
                             </div>
                         </FormField>
                         <FormField label="Phương thức">

@@ -1,6 +1,6 @@
-import type {PremiseStatus, PremisesTabProps as Props} from "@/types/premise"
+import type {PremisesTabProps as Props, PremiseStatus} from "@/types/premise"
 import {BaseTable} from "../modules/shared"
-import {formatPremiseArea, normalizePremiseArea} from "@/scripts/format"
+import {formatPremiseArea} from "@/scripts/format"
 
 function StatusBadge({status}: { status: PremiseStatus }) {
     const map: Record<PremiseStatus, { label: string; cls: string }> = {

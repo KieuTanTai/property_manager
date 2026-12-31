@@ -304,7 +304,7 @@ class MessageJob(IMessageJob):
         return chunk_texts
 
     def __faiss_search(self, conversation_id: int, query_embedding: np.ndarray, faiss_store: IVectorStoreService) -> \
-    list[IMessageJobContextHit]:
+            list[IMessageJobContextHit]:
         dense_hits: list[IMessageJobContextHit] = []
         meta = self.__load_document_chunk_metadata(conversation_id)
         load_faiss = None

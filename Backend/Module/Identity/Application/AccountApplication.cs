@@ -1,5 +1,6 @@
 using Identity.Application.Record;
 using Identity.Application.Record.Cache;
+using Identity.Infrastructure.Authorization;
 using Identity.Interfaces;
 using Identity.Interfaces.Credentials;
 using Identity.Interfaces.IApplication;
@@ -7,7 +8,6 @@ using Identity.Interfaces.IRepository;
 using Identity.Models.Account;
 using Identity.Presentation.Record.Profile;
 using Microsoft.Extensions.Caching.Memory;
-using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 using Shared.Persistence.Record;
@@ -15,15 +15,14 @@ using Shared.Persistence.Record.Auth;
 
 namespace Identity.Application
 {
-    public class AccountApplication(
+    internal class AccountApplication(
         IUnitOfWork unitOfWork,
         IAccountRepository accountRepository,
-        IAccountRoleRepository accountRoleRepository,
-        IAuthorizationApplication roleApplication,
         IIdentityHelper<AccountModel> accountHelper,
         IMappingHelper apiHelper,
         IGoogleIdentityTokenValidator googleIdentityTokenValidator,
         IJwtTokenService jwtTokenService,
+        AuthorizationCodeSet authorizationCodeSet,
         IMemoryCache memoryCache,
         ILogger<AccountApplication> logger,
         ILogPool logPool)
@@ -33,12 +32,15 @@ namespace Identity.Application
 
         private const string Layer = "Application";
 
+        private const string AccountCacheKeyPrefix = "identity:account:";
+
+        private static readonly MemoryCacheEntryOptions CacheOptions = new() { SlidingExpiration = TimeSpan.FromMinutes(20) };
+
         private readonly IIdentityHelper<AccountModel> _accountHelper = accountHelper;
 
 
         private readonly IAccountRepository _accountRepository = accountRepository;
 
-        private readonly IAccountRoleRepository _accountRoleRepository = accountRoleRepository;
 
         private readonly IMappingHelper _apiHelper = apiHelper;
 
@@ -48,18 +50,12 @@ namespace Identity.Application
 
         private readonly ILogPool _logPool = logPool;
 
-        private readonly IMemoryCache _memoryCache = memoryCache;
-
-        private static readonly MemoryCacheEntryOptions CacheOptions = new() { SlidingExpiration = TimeSpan.FromMinutes(20) };
-
-        private static string AccountByEmailKey(string email, bool roles = false, bool permissions = false, bool profile = false) =>
-            $"identity:account:email:{email.Trim().ToUpperInvariant()}:roles:{roles}:permissions:{permissions}:profile:{profile}";
-
-        private static string AccountByIdKey(Guid accountId) => $"identity:account:id:{accountId}";
-
         private readonly ILogger<AccountApplication> _logger = logger;
 
-        private readonly IAuthorizationApplication _roleApplication = roleApplication;
+        private readonly IMemoryCache _memoryCache = memoryCache;
+
+
+        private readonly AuthorizationCodeSet _authorizationCodeSet = authorizationCodeSet;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
@@ -192,13 +188,15 @@ namespace Identity.Application
 
         #region ADMIN
 
-        public async Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Get all accounts by role code operation started.");
-            var result = await _memoryCache.GetOrCreateAsync($"identity:account:role:{roleCode}", async entry => {
-                entry.SetOptions(CacheOptions);
-                return await _accountRepository.GetAllAccountsByRoleCodeAsync(roleCode, cancellationToken);
-            }) ?? Array.Empty<AccountModel>();
+            var normalizedRoleCode = roleCode.Trim().ToLowerInvariant();
+            var result = await _memoryCache.GetOrCreateAsync($"{AccountCacheKeyPrefix}role:{normalizedRoleCode}", async entry => {
+                             entry.SetOptions(CacheOptions);
+                             return await _accountRepository.GetAllAccountsByRoleCodeAsync(normalizedRoleCode, cancellationToken);
+                         })
+                         ?? [];
             if (result.Count == 0)
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer, "No accounts found for the specified role code.");
@@ -255,7 +253,10 @@ namespace Identity.Application
             accountResult.SetAccountIsActive(false);
             await _accountRepository.UpdateAsync(accountResult, cancellationToken);
             var affectRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
-            if (affectRows == 0) throw new InvalidOperationException("Failed to inactive account.");
+            if (affectRows == 0)
+            {
+                throw new InvalidOperationException("Failed to inactive account.");
+            }
             CacheAccount(accountResult);
             return affectRows;
         }
@@ -282,8 +283,15 @@ namespace Identity.Application
                 return await _accountRepository.GetAccountAndNavigationByEmailAsync(email, true, true, true, cancellationToken);
             });
             if (accountModel is not null)
+            {
                 _memoryCache.Set(AccountByIdKey(accountModel.AccountId), new RecordIdentityCacheEntry<AccountModel>(accountModel.AccountId, accountModel), CacheOptions);
+            }
             return accountModel;
+        }
+
+        public Task<AccountModel?> GetAccountByIdAsync(Guid accountId, CancellationToken cancellationToken = default)
+        {
+            return _accountRepository.GetByIdAsync(accountId, cancellationToken);
         }
 
         public async Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingByStatusAsync(Guid? cursor, int pageSize, bool isActive, CancellationToken cancellationToken = default)
@@ -313,17 +321,27 @@ namespace Identity.Application
 
         #region Private
 
+        private static string AccountByEmailKey(string email, bool roles = false, bool permissions = false, bool profile = false)
+        {
+            return $"{AccountCacheKeyPrefix}email:{email.Trim().ToUpperInvariant()}:roles:{roles}:permissions:{permissions}:profile:{profile}";
+        }
+
+        private static string AccountByIdKey(Guid accountId)
+        {
+            return $"{AccountCacheKeyPrefix}id:{accountId}";
+        }
+
+
         private async Task<AccountModel> RegisterGoogleAccountAsync(GoogleIdentity google, CancellationToken cancellationToken)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Google account registration operation started.");
-            var affectedRows = 0;
+            int affectedRows ;
             try
             {
                 var existedAccount = await GetAccountByEmailAsync(google.Email, true, cancellationToken);
                 existedAccount.SetGoogleId(google.GoogleId);
                 affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
                 return affectedRows == 0 ? throw new InvalidOperationException("Failed to link Google account.") : existedAccount;
-
             }
             catch (Exception)
             {
@@ -384,7 +402,9 @@ namespace Identity.Application
                 return await _accountRepository.GetAccountAndNavigationByEmailAsync(email, isGetRole, isGetAdditionalPermission, isGetProfile, cancellationToken);
             });
             if (existedAccount is not null)
+            {
                 _memoryCache.Set(AccountByIdKey(existedAccount.AccountId), new RecordIdentityCacheEntry<AccountModel>(existedAccount.AccountId, existedAccount), CacheOptions);
+            }
             return existedAccount ?? throw new InvalidOperationException("AccountModel not found!");
         }
 
@@ -400,20 +420,25 @@ namespace Identity.Application
                 return await _accountRepository.GetAccountByEmailAsync(email, cancellationToken);
             });
             if (existedAccount is not null)
+            {
                 _memoryCache.Set(AccountByIdKey(existedAccount.AccountId), new RecordIdentityCacheEntry<AccountModel>(existedAccount.AccountId, existedAccount), CacheOptions);
+            }
             return existedAccount ?? throw new InvalidOperationException("AccountModel not found!");
         }
 
         private void CacheAccount(AccountModel account)
         {
             _memoryCache.TryGetValue(AccountByIdKey(account.AccountId), out RecordIdentityCacheEntry<AccountModel>? previousEntry);
-            if (previousEntry is not null) RemoveAccountEmailCache(previousEntry.Fields.AccountEmail);
+            if (previousEntry is not null)
+            {
+                RemoveAccountEmailCache(previousEntry.Fields.AccountEmail);
+            }
             _memoryCache.Remove(AccountByIdKey(account.AccountId));
             RemoveAccountEmailCache(account.AccountEmail);
             _memoryCache.Set(AccountByIdKey(account.AccountId), new RecordIdentityCacheEntry<AccountModel>(account.AccountId, account), CacheOptions);
             _memoryCache.Set(AccountByEmailKey(account.AccountEmail), account, CacheOptions);
-            foreach (var roleCode in Enum.GetValues<ESystemRoleCode>())
-                _memoryCache.Remove($"identity:account:role:{roleCode}");
+            foreach (var roleCode in _authorizationCodeSet.GetRoleCodesSnapshot())
+                _memoryCache.Remove($"{AccountCacheKeyPrefix}role:{roleCode.ToLowerInvariant()}");
         }
 
         private void RemoveAccountEmailCache(string email)

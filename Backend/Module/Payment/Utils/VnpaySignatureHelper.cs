@@ -1,16 +1,15 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.Http;
 
 namespace Payment.Utils
 {
     /// <summary>
-    /// Re-implementation of the VNPAY checksum verification so that an invalid signature can be
-    /// told apart from a valid-but-failed transaction. The library throws the same
-    /// <c>VnpayException</c> for both cases, which is not safe to persist.
-    /// Algorithm mirrors VNPAY.NET: vnp_* params, ordinal sort, RFC-3986-ish url encoding,
-    /// HMAC-SHA512 over UTF-8, uppercase hex, case-insensitive comparison.
+    ///     Re-implementation of the VNPAY checksum verification so that an invalid signature can be
+    ///     told apart from a valid-but-failed transaction. The library throws the same
+    ///     <c>VnpayException</c> for both cases, which is not safe to persist.
+    ///     Algorithm mirrors VNPAY.NET: vnp_* params, ordinal sort, RFC-3986-ish url encoding,
+    ///     HMAC-SHA512 over UTF-8, uppercase hex, case-insensitive comparison.
     /// </summary>
     public static class VnpaySignatureHelper
     {
@@ -49,12 +48,10 @@ namespace Payment.Utils
 
             var signData = new StringBuilder();
             foreach (var pair in sorted)
-            {
                 signData.Append(WebUtility.UrlEncode(pair.Key))
                     .Append('=')
                     .Append(WebUtility.UrlEncode(pair.Value))
                     .Append('&');
-            }
 
             if (signData.Length == 0)
             {

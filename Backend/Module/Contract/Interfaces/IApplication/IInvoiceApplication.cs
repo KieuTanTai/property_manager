@@ -22,7 +22,6 @@ namespace Contract.Interfaces.IApplication
             CancellationToken cancellationToken = default);
 
         Task<MonthlyInvoiceModel> UpdateInvoiceAsync(MonthlyInvoiceModel invoice,
-            IReadOnlyCollection<InvoiceDetailModel>? details = null,
             CancellationToken cancellationToken = default);
     }
 }

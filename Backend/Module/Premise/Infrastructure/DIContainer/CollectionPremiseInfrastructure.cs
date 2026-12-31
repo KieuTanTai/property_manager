@@ -9,7 +9,6 @@ using Premise.Interfaces.IRepository.Location;
 using Premise.Interfaces.IRepository.Premise;
 using Premise.Interfaces.IRepository.Product;
 using Premise.Interfaces.Services;
-using Shared.DIContainer;
 using Shared.Interfaces;
 using Shared.Logging;
 
@@ -44,7 +43,7 @@ namespace Premise.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache();
+            services.AddHybridCache();
 
             #endregion
 

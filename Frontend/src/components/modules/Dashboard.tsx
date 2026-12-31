@@ -4,9 +4,8 @@ import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
 import {ticketApi} from "@/api/ticketAndNotification"
 import {useDatabaseMutationVersion} from "@/hooks/useDatabaseMutationVersion"
-import type {PremiseModel} from "@/types/premise"
+import type {PremiseModel, PremiseStatus} from "@/types/premise"
 import {fmt} from "@/scripts/format.ts"
-import type {PremiseStatus} from "@/types/premise"
 import {ModulePageHeader} from "./shared"
 import {formatProfileFullName} from "@/scripts/identity"
 import {formatDate} from "@/scripts/format"
@@ -27,7 +26,13 @@ function StatCard({label, value, sub, color}: StatCardProps) {
 
 export function Dashboard() {
     const mutationVersion = useDatabaseMutationVersion(true)
-    const [data, setData] = useState<DashboardData>({premises: [], contracts: [], invoices: [], tickets: [], customerAccounts: []})
+    const [data, setData] = useState<DashboardData>({
+        premises: [],
+        contracts: [],
+        invoices: [],
+        tickets: [],
+        customerAccounts: []
+    })
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
 
@@ -67,13 +72,28 @@ export function Dashboard() {
 
     const premiseStatuses: PremiseStatus[] = ["available", "rented", "reserved", "pending", "maintenance", "deleted"]
     const statusValues: Record<PremiseStatus, PremiseModel["premiseStatus"]> = {
-        available: "Available", rented: "Rented", reserved: "Reserved", pending: "Pending", maintenance: "Maintenance", deleted: "Deleted",
+        available: "Available",
+        rented: "Rented",
+        reserved: "Reserved",
+        pending: "Pending",
+        maintenance: "Maintenance",
+        deleted: "Deleted",
     }
     const statusLabels: Record<PremiseStatus, string> = {
-        available: "Còn trống", rented: "Đang thuê", reserved: "Đã đặt cọc", pending: "Chờ ký", maintenance: "Bảo trì", deleted: "Đã xóa",
+        available: "Còn trống",
+        rented: "Đang thuê",
+        reserved: "Đã đặt cọc",
+        pending: "Chờ ký",
+        maintenance: "Bảo trì",
+        deleted: "Đã xóa",
     }
     const statusColors: Record<PremiseStatus, string> = {
-        available: "bg-emerald-500", rented: "bg-blue-500", reserved: "bg-amber-500", pending: "bg-violet-500", maintenance: "bg-red-400", deleted: "bg-gray-400",
+        available: "bg-emerald-500",
+        rented: "bg-blue-500",
+        reserved: "bg-amber-500",
+        pending: "bg-violet-500",
+        maintenance: "bg-red-400",
+        deleted: "bg-gray-400",
     }
 
     const recentActivity = [
@@ -101,7 +121,8 @@ export function Dashboard() {
         <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
             <StatCard label="Mặt bằng đang thuê" value={isLoading ? "Đang tính…" : error ? "—" : rented}
                       sub={isLoading ? undefined : `${available} còn trống`} color="bg-blue-500"/>
-            <StatCard label="Hợp đồng hiệu lực" value={isLoading ? "Đang tính…" : error ? "—" : activeContracts} sub="Đã ký kết"
+            <StatCard label="Hợp đồng hiệu lực" value={isLoading ? "Đang tính…" : error ? "—" : activeContracts}
+                      sub="Đã ký kết"
                       color="bg-emerald-500"/>
             <StatCard label="Doanh thu đã thu" value={isLoading ? "Đang tính…" : error ? "—" : fmt(totalRevenue)}
                       sub="Từ hóa đơn đã thanh toán" color="bg-violet-500"/>

@@ -1,5 +1,6 @@
 using Identity.Infrastructure.Credentials;
 using Identity.Infrastructure.Credentials.Models;
+using Identity.Infrastructure.Authorization;
 using Identity.Infrastructure.Persistence.DbContext;
 using Identity.Infrastructure.Repository;
 using Identity.Infrastructure.Repository.AccountRepository;
@@ -11,8 +12,6 @@ using Identity.Interfaces.IRepository;
 using Identity.Models.Permission;
 using Identity.Models.Role;
 using Microsoft.EntityFrameworkCore;
-using Shared.DIContainer;
-using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 
@@ -47,7 +46,7 @@ namespace Identity.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache();
+            services.AddHybridCache();
 
             #endregion
 
@@ -61,6 +60,8 @@ namespace Identity.Infrastructure.DIContainer
             services.AddHostedService(provider =>
                 provider.GetRequiredService<RsaSigningKeyRotationService>());
             services.AddSingleton<IJwtAccessTokenValidator, JwtAccessTokenValidator>();
+            services.AddSingleton<AuthorizationCodeSet>();
+            services.AddHostedService<AuthorizationCodeSetInitializer>();
             services.AddHttpClient<IGoogleIdentityTokenValidator, GoogleIdentityTokenValidator>();
 
             #endregion
@@ -75,8 +76,8 @@ namespace Identity.Infrastructure.DIContainer
 
             services.AddScoped<IUnitOfWork, EfIdentityUnitOfWork>();
             services.AddScoped<IAccountRepository, AccountRepository>();
-            services.AddScoped<IBaseAuthorizationRepository<RoleModel, ESystemRoleCode, Guid>, RoleRepository>();
-            services.AddScoped<IBaseAuthorizationRepository<PermissionModel, ESystemPermissionCode, Guid>, PermissionRepository>();
+            services.AddScoped<IBaseAuthorizationRepository<RoleModel, string, Guid>, RoleRepository>();
+            services.AddScoped<IBaseAuthorizationRepository<PermissionModel, string, Guid>, PermissionRepository>();
             services.AddScoped<IAccountAdditionalPermissionRepository, AccountAdditionalPermissionRepository>();
             services.AddScoped<IAccountRoleRepository, AccountRoleRepository>();
             services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();

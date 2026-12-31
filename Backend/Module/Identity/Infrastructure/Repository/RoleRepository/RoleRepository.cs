@@ -2,7 +2,6 @@ using Identity.Infrastructure.Persistence.DbContext;
 using Identity.Interfaces.IRepository;
 using Identity.Models.Role;
 using Microsoft.EntityFrameworkCore;
-using Shared.Enum;
 using Shared.Logging;
 
 namespace Identity.Infrastructure.Repository.RoleRepository
@@ -10,7 +9,7 @@ namespace Identity.Infrastructure.Repository.RoleRepository
     public class RoleRepository(
         IdentityDbContext context,
         ILogger<RoleRepository> logger,
-        ILogPool logPool) : IBaseAuthorizationRepository<RoleModel, ESystemRoleCode, Guid>
+        ILogPool logPool) : IBaseAuthorizationRepository<RoleModel, string, Guid>
     {
         private const string Module = "Identity";
 
@@ -64,14 +63,14 @@ namespace Identity.Infrastructure.Repository.RoleRepository
             return await _db.Roles.AsNoTracking().Where(role => role.RoleName == name).ToListAsync(cancellationToken);
         }
 
-        public async Task<RoleModel?> GetByCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default)
+        public async Task<RoleModel?> GetByCodeAsync(string roleCode, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading role by code.");
-            var code = roleCode.ToString().ToLower();
+            var code = roleCode.Trim().ToLowerInvariant();
             return await _db.Roles
                 .Include(role => role.Permissions)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(role => role.RoleCode == code, cancellationToken);
+                .FirstOrDefaultAsync(role => role.RoleCode == code && role.RoleIsActive, cancellationToken);
         }
         public async Task<IReadOnlyList<RoleModel>> GetByDescriptionAsync(string description,
             CancellationToken cancellationToken = default)

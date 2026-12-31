@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MySql.EntityFrameworkCore.Extensions;
 using Premise.Models.Business;
 using Premise.Models.Premise;
-using Shared.Enum;
 
 namespace Premise.Infrastructure.Persistence.Configuration
 {

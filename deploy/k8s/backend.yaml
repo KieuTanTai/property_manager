@@ -12,6 +12,8 @@ data:
   ModuleUrls__Contract: https://contract:8443
   ModuleUrls__Premise: https://premise:8443
   ModuleUrls__TicketAndNotification: https://ticket-and-notification:8443
+  ChatbotCache__BaseUrl: https://ai:8443
+  IdentityAuthorization__AuthorizeUrl: https://identity:8443/internal/auth/authorize
   EmailSettings__SmtpServer: REPLACE_WITH_SMTP_HOST
   EmailSettings__SmtpPort: "587"
   Cors__AllowedOrigins__0: https://REPLACE_WITH_FRONTEND_HOST
@@ -680,3 +682,110 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai
+  template:
+    metadata:
+      labels:
+        app: ai
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ai
+          image: property-manager/ai:replace-me
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: backend-env
+          env:
+            - name: ChatbotDatabase
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: ChatbotDatabase
+            - name: PremiseDatabase
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: PremiseDatabase
+            - name: Gemini__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: GEMINI_API_KEY
+            - name: INTERNAL_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-runtime
+                  key: INTERNAL_GATEWAY_API_KEY
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /https/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /https/tls.key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /https
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ ALL ]
+          startupProbe:
+            tcpSocket:
+              port: https
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 20
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: backend-internal-tls
+            defaultMode: 0440
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir: { }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai
+spec:
+  type: ClusterIP
+  selector:
+    app: ai
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https

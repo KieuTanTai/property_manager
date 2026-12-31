@@ -214,7 +214,7 @@ class UploadTask(IUploadTask):
         return graph_retriever_response
 
     def __build_list_graph_params(self, conversation_model: ConversationModel, chunk_responses: list[IChunkResponse]) -> \
-    list[IGraphRagParam]:
+            list[IGraphRagParam]:
         graph_params = []
         for chunk_response in chunk_responses:
             for chunk_content, chunk_key in zip(chunk_response.chunk_texts, chunk_response.chunk_keys):

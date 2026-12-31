@@ -1,6 +1,5 @@
 import type {InvoiceStatus} from "./modules"
-import type {InvoiceViolationModel} from "./contracts"
-import type {ContractModel} from "./contracts"
+import type {ContractModel, InvoiceViolationModel} from "./contracts"
 import type {PremiseModel} from "./premise"
 
 export type InvoiceTab = "invoices" | "receipts"

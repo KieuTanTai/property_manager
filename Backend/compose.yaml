@@ -7,7 +7,7 @@ services:
       - -c
       - >-
         for project in Module/Gateway/Gateway.csproj Module/Identity/Identity.csproj
-        Module/Premise/Premise.csproj Module/Contract/Contract.csproj
+        Module/Premise/Premise.csproj Module/Contract/Contract.csproj Module/AI/AI.csproj
         Module/TicketAndNotification/TicketAndNotification.csproj Module/Payment/Payment.csproj;
         do dotnet build "$$project" --artifacts-path /artifacts --configuration Debug --maxcpucount:1 || exit 1; done
     volumes:
@@ -99,6 +99,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
       IdentityTest: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD}
       INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
+      ChatbotCache__BaseUrl: https://ai:8443
     ports:
       - "7081:8443"
     depends_on:
@@ -135,6 +136,41 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      dev-certs:
+        condition: service_completed_successfully
+      build:
+        condition: service_completed_successfully
+
+  ai:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.103
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /workspace
+    command:
+      - /bin/sh
+      - -c
+      - dotnet run --project Module/AI/AI.csproj --no-build --artifacts-path /artifacts --no-launch-profile
+    volumes:
+      - ./:/workspace:ro
+      - artifacts:/artifacts:ro
+      - dev-certs:/certs:ro
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      SSL_CERT_FILE: /certs/localhost.pem
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/localhost.pem
+      ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/localhost-key.pem
+      ChatbotDatabase: Server=mariadb;Port=3306;Database=py_smartdocs;User=root;Password=${DB_PASSWORD:?Set DB_PASSWORD};Character Set=utf8mb4
+      PremiseDatabase: Server=mariadb;Port=3306;Database=${MARIADB_DATABASE:-ms_identity_test};User=${DB_USERNAME:-root};Password=${DB_PASSWORD:?Set DB_PASSWORD};Character Set=utf8mb4
+      IdentityAuthorization__AuthorizeUrl: https://identity:8443/internal/auth/authorize
+      INTERNAL_GATEWAY_API_KEY: ${INTERNAL_GATEWAY_API_KEY:?Set INTERNAL_GATEWAY_API_KEY}
+      Gemini__ApiKey: ${GEMINI_API_KEY:?Set GEMINI_API_KEY}
+    ports:
+      - "8001:8443"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      identity:
+        condition: service_started
       dev-certs:
         condition: service_completed_successfully
       build:
@@ -197,12 +233,15 @@ services:
       HTTPS_CERT_FILE: /certs/localhost.pem
       HTTPS_KEY_FILE: /certs/localhost-key.pem
       GATEWAY_API_PROXY_TARGET: https://gateway:8443
+      AI_API_PROXY_TARGET: https://ai:8443
     ports:
       - "8443:8443"
     depends_on:
       dev-certs:
         condition: service_completed_successfully
       gateway:
+        condition: service_started
+      ai:
         condition: service_started
 
   dev-certs:
@@ -213,7 +252,7 @@ services:
       - >-
         apk add --no-cache openssl >/dev/null &&
         if [ ! -f /certs/localhost.pem ]; then
-          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -keyout /certs/localhost-key.pem -out /certs/localhost.pem -subj '/CN=localhost' -addext 'basicConstraints=critical,CA:TRUE' -addext 'subjectAltName=DNS:localhost,DNS:identity,DNS:contract,DNS:premise,DNS:ticket-and-notification,DNS:gateway,IP:127.0.0.1,IP:::1';
+          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -keyout /certs/localhost-key.pem -out /certs/localhost.pem -subj '/CN=localhost' -addext 'basicConstraints=critical,CA:TRUE' -addext 'subjectAltName=DNS:localhost,DNS:identity,DNS:contract,DNS:premise,DNS:ticket-and-notification,DNS:gateway,DNS:ai,IP:127.0.0.1,IP:::1';
         fi && chmod 644 /certs/localhost-key.pem /certs/localhost.pem
     volumes:
       - dev-certs:/certs
@@ -228,6 +267,7 @@ services:
       MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     volumes:
       - mariadb-data:/var/lib/mysql
+      - ./Module/AI/Infrastructure/Persistence/init.sql:/docker-entrypoint-initdb.d/10-chatbot.sql:ro
     healthcheck:
       test: [ "CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p\"$${MARIADB_ROOT_PASSWORD}\" --silent" ]
       interval: 5s

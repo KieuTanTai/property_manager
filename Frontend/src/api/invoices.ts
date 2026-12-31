@@ -1,10 +1,8 @@
 import {contractApi} from "@/api/contracts"
-import {identityApi} from "@/api/identity"
 import {premiseApi} from "@/api/premise"
 import type {MonthlyInvoiceModel, ReceiptModel} from "@/types/contracts"
-import type {InvoiceDetail, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
+import type {InvoiceDetail, InvoicesModuleData, MonthlyInvoice, Receipt, ReceiptPaymentMethod} from "@/types/invoices"
 import {loadCursorPages} from "@/utils/pagination"
-import type {InvoicesModuleData} from "@/types/invoices"
 
 export const toUiInvoice = (invoice: MonthlyInvoiceModel): MonthlyInvoice => ({
     ...invoice,

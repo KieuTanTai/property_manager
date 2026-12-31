@@ -266,8 +266,8 @@ namespace Payment.Infrastructure.Repository.PaymentTransactionRepository
             var affectedRows = await _db.PaymentTransactions
                 .Where(transaction => transaction.PaymentTxnRef == txnRef
                                       && (transaction.PaymentStatus == EPaymentStatus.Pending
-                                          || (transaction.PaymentStatus == EPaymentStatus.Expired
-                                              && settlement.Status == EPaymentStatus.Succeeded)))
+                                          || transaction.PaymentStatus == EPaymentStatus.Expired
+                                          && settlement.Status == EPaymentStatus.Succeeded))
                 .ExecuteUpdateAsync(setters => setters
                         .SetProperty(transaction => transaction.PaymentStatus, settlement.Status)
                         .SetProperty(transaction => transaction.PaymentGatewayTransactionNumber,

@@ -59,7 +59,10 @@ namespace Premise.Presentation.Controller
         public async Task<IActionResult> AssignContractPremisesAsync([FromBody] RecordContractPremiseSyncRequest request, [FromHeader(Name = "X-Internal-Api-Key")] string? apiKey,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal)) return Unauthorized();
+            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal))
+            {
+                return Unauthorized();
+            }
             try
             {
                 var price = await _premiseApplication.AssignContractPremisesAsync(request.ContractId, request.PremiseIds, cancellationToken);
@@ -83,8 +86,14 @@ namespace Premise.Presentation.Controller
         public async Task<IActionResult> SetContractPremisesStatusAsync([FromRoute] Guid contractId, [FromRoute] EPremiseStatus status, [FromHeader(Name = "X-Internal-Api-Key")] string? apiKey,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal)) return Unauthorized();
-            if (status is not (EPremiseStatus.Pending or EPremiseStatus.Rented or EPremiseStatus.Reserved or EPremiseStatus.Available)) return BadRequest();
+            if (string.IsNullOrWhiteSpace(_internalApiOptions.Key) || !string.Equals(apiKey, _internalApiOptions.Key, StringComparison.Ordinal))
+            {
+                return Unauthorized();
+            }
+            if (status is not (EPremiseStatus.Pending or EPremiseStatus.Rented or EPremiseStatus.Reserved or EPremiseStatus.Available))
+            {
+                return BadRequest();
+            }
             try
             {
                 await _premiseApplication.SetContractPremisesStatusAsync(contractId, status, cancellationToken);

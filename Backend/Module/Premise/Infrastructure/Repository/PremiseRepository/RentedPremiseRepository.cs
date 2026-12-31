@@ -69,15 +69,15 @@ namespace Premise.Infrastructure.Repository.PremiseRepository
             CancellationToken cancellationToken = default)
         {
             return await _db.Database.SqlQuery<bool>($"""
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM rented_premise rp
-                    INNER JOIN contract c ON c.contract_id = rp.rented_premise_contract_id
-                    WHERE rp.rented_premise_premise_id = {premiseId}
-                      AND rp.rented_premise_contract_id <> {excludedContractId}
-                      AND c.contract_status IN ('pending_approval', 'pending_signature', 'signed')
-                ) AS Value
-                """)
+                                                      SELECT EXISTS (
+                                                          SELECT 1
+                                                          FROM rented_premise rp
+                                                          INNER JOIN contract c ON c.contract_id = rp.rented_premise_contract_id
+                                                          WHERE rp.rented_premise_premise_id = {premiseId}
+                                                            AND rp.rented_premise_contract_id <> {excludedContractId}
+                                                            AND c.contract_status IN ('pending_approval', 'pending_signature', 'signed')
+                                                      ) AS Value
+                                                      """)
                 .SingleAsync(cancellationToken);
         }
 

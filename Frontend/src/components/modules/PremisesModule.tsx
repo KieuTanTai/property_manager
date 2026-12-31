@@ -3,8 +3,8 @@ import {
     FormField,
     inputCls,
     Modal,
-    MoneyInput,
     ModulePageHeader,
+    MoneyInput,
     PremiseStatusBadge,
     premiseStatusSurface,
     selectCls
@@ -15,22 +15,21 @@ import {loadCursorPages} from "@/utils/pagination"
 import type {ContractModel} from "@/types/contracts"
 import type {
     BusinessTypeModel,
+    BusinessTypeRequest,
     LocationModel,
     Premise,
+    PremiseBusinessTypeProductGroup,
     PremiseMedia,
     PremiseMediaModel,
     PremiseModel,
-    PremiseStatus,
+    PremiseRequest,
     PremisesSubTab,
+    PremiseStatus,
+    ProductRequest,
     ProductResponse,
 } from "@/types/premise"
 
-import {
-    formatDateTime,
-    formatPremiseArea,
-    normalizePremiseArea,
-    PREMISE_AREA_PATTERN,
-} from "@/scripts/format"
+import {formatDateTime, formatPremiseArea, normalizePremiseArea, PREMISE_AREA_PATTERN,} from "@/scripts/format"
 
 import {BusinessTypesTab} from "../premises/BusinessTypesTab"
 import {LocationsTab} from "../premises/LocationsTab"
@@ -39,8 +38,6 @@ import {PremisesTab} from "../premises/PremisesTab"
 import {ProductsTab} from "../premises/ProductsTab"
 import {ImageAttachments} from "./ImageAttachments"
 import {premiseApi} from "@/api/premise"
-import type {BusinessTypeRequest, PremiseRequest, ProductRequest} from "@/types/premise"
-import type {PremiseBusinessTypeProductGroup} from "@/types/premise"
 import type {PremisesModuleProps} from "@/types/componentProps"
 import {hasPermission, hasRole, PERMISSIONS} from "@/utils/authorization"
 import {PremiseLocationMap} from "../public/PremiseLocationMap"

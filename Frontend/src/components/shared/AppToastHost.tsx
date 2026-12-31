@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react"
-import {subscribeToAppToasts, type AppToast} from "@/utils/appToast"
+import {type AppToast, subscribeToAppToasts} from "@/utils/appToast"
 
 const DISPLAY_DURATION_MS = 7000
 const notificationAppearance = {
@@ -75,11 +75,13 @@ export function AppToastHost({paymentNotice}: { paymentNotice: string }) {
         className={`fixed left-1/2 top-4 z-[200] w-[min(92vw,42rem)] -translate-x-1/2 overflow-hidden rounded-xl border ${appearance?.border ?? "border-blue-200"} bg-white shadow-xl toast-lifetime`}
     >
         <div className="flex items-start gap-3 px-4 py-3">
-            {appearance && <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${appearance.iconSurface}`}>
+            {appearance && <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${appearance.iconSurface}`}>
                 <span className="material-symbols-outlined text-xl" aria-hidden="true">{appearance.icon}</span>
             </div>}
             <div className="min-w-0 flex-1">
-                {toast.title && <p className={`text-sm font-bold ${appearance?.title ?? "text-slate-900"}`}>{toast.title}</p>}
+                {toast.title &&
+                    <p className={`text-sm font-bold ${appearance?.title ?? "text-slate-900"}`}>{toast.title}</p>}
                 <p className={`${toast.title ? "mt-1" : ""} text-sm ${appearance?.content ?? "text-slate-700"}`}>{toast.content}</p>
                 {toast.meta && <p className={`mt-2 text-xs ${appearance?.meta ?? "text-slate-500"}`}>{toast.meta}</p>}
             </div>
@@ -93,7 +95,7 @@ export function AppToastHost({paymentNotice}: { paymentNotice: string }) {
             </button>
         </div>
         <div className="h-1 w-full bg-slate-100">
-            <div key={toast.id} className="toast-progress h-full w-full origin-left rounded-full" />
+            <div key={toast.id} className="toast-progress h-full w-full origin-left rounded-full"/>
         </div>
     </aside>
 }

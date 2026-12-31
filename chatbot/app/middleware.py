@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from ipaddress import ip_address, ip_network
-from urllib.parse import urlsplit
-
 from django.conf import settings
 from django.core.exceptions import DisallowedHost
 from django.http import JsonResponse
 from django.http.request import validate_host
+from ipaddress import ip_address, ip_network
+from urllib.parse import urlsplit
 
 
 class AllowedHostMiddleware:

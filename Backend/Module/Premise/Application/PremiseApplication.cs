@@ -30,6 +30,8 @@ namespace Premise.Application
 
         private readonly IBusinessTypeRepository _businessTypeRepository = businessTypeRepository;
 
+        private readonly IChatbotPremiseCacheInvalidator _chatbotPremiseCacheInvalidator = chatbotPremiseCacheInvalidator;
+
         private readonly ILocationRepository _locationRepository = locationRepository;
 
         private readonly ILogPool _logPool = logPool;
@@ -43,8 +45,6 @@ namespace Premise.Application
         private readonly IPremiseRepository _premiseRepository = premiseRepository;
 
         private readonly IRentedPremiseRepository _rentedPremiseRepository = rentedPremiseRepository;
-
-        private readonly IChatbotPremiseCacheInvalidator _chatbotPremiseCacheInvalidator = chatbotPremiseCacheInvalidator;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
@@ -705,14 +705,24 @@ namespace Premise.Application
         public async Task<decimal> AssignContractPremisesAsync(Guid contractId, IReadOnlyCollection<Guid> premiseIds, CancellationToken cancellationToken = default)
         {
             if (contractId == Guid.Empty || premiseIds.Count == 0 || premiseIds.Any(id => id == Guid.Empty))
+            {
                 throw new ArgumentException("Contract and premise ids are required.");
+            }
             var ids = premiseIds.Distinct().ToList();
             var premises = await _premiseRepository.GetTrackedByIdsAsync(ids, cancellationToken);
-            if (premises.Count != ids.Count) throw new KeyNotFoundException("One or more premises were not found.");
+            if (premises.Count != ids.Count)
+            {
+                throw new KeyNotFoundException("One or more premises were not found.");
+            }
             if (premises.Any(p => p.PremiseStatus != EPremiseStatus.Available))
+            {
                 throw new InvalidOperationException("Only available premises can be attached to a new contract.");
+            }
             var totalBasePrice = premises.Sum(p => p.PremiseBasePrice);
-            if (totalBasePrice <= 0) throw new InvalidOperationException("Selected premises must have a base price greater than zero.");
+            if (totalBasePrice <= 0)
+            {
+                throw new InvalidOperationException("Selected premises must have a base price greater than zero.");
+            }
             foreach (var premise in premises) premise.SetPremiseStatus(EPremiseStatus.Pending);
             await _rentedPremiseRepository.AddRangeAsync(ids.Select(id => new RentedPremiseModel(contractId, id)).ToList(), cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -729,7 +739,10 @@ namespace Premise.Application
         public async Task SetContractPremisesStatusAsync(Guid contractId, EPremiseStatus status, CancellationToken cancellationToken = default)
         {
             var links = await _rentedPremiseRepository.GetByContractIdAsync(contractId, cancellationToken);
-            if (links.Count == 0) return;
+            if (links.Count == 0)
+            {
+                return;
+            }
             var premises = await _premiseRepository.GetTrackedByIdsAsync(links.Select(x => x.PremiseId), cancellationToken);
             var premisesLeavingAvailability = premises
                 .Where(premise => premise.PremiseStatus == EPremiseStatus.Available && status != EPremiseStatus.Available)
@@ -743,9 +756,7 @@ namespace Premise.Application
                          premise.PremiseStatus is not (EPremiseStatus.Maintenance or EPremiseStatus.Deleted)
                          && (status != EPremiseStatus.Available
                              || !premisesWithActiveContracts.Contains(premise.PremiseId))))
-            {
                 premise.SetPremiseStatus(status);
-            }
             var premiseIdsToInvalidate = premisesLeavingAvailability
                 .Concat(status == EPremiseStatus.Available
                     ? premises.Where(premise => !premisesWithActiveContracts.Contains(premise.PremiseId)
@@ -801,11 +812,11 @@ namespace Premise.Application
         {
             var result = new HashSet<Guid>();
             foreach (var premiseId in premiseIds.Distinct())
-            {
                 if (await _rentedPremiseRepository.HasOtherActiveContractAsync(
                         premiseId, excludedContractId, cancellationToken))
+                {
                     result.Add(premiseId);
-            }
+                }
 
             return result;
         }

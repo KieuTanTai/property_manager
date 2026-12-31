@@ -14,7 +14,7 @@ const keyPath = process.env.HTTPS_KEY_FILE
     : path.join(frontendDirectory, ".cert", "localhost-key.pem")
 
 const apiProxyTarget = process.env.GATEWAY_API_PROXY_TARGET || "https://localhost:7002"
-const chatbotApiProxyTarget = process.env.CHATBOT_API_PROXY_TARGET || "http://localhost:8001"
+const aiApiProxyTarget = process.env.AI_API_PROXY_TARGET || "https://localhost:8002"
 
 export default defineConfig(({mode, command}) => {
     const emitSourcemaps = mode === "development"
@@ -46,8 +46,9 @@ export default defineConfig(({mode, command}) => {
                 // Keep one frontend entry point; Gateway routes requests to their owning modules.
                 "/api": {target: apiProxyTarget, changeOrigin: true, secure: false},
                 "/chatbot-api": {
-                    target: chatbotApiProxyTarget,
+                    target: aiApiProxyTarget,
                     changeOrigin: true,
+                    secure: false,
                     rewrite: (path) => path.replace(/^\/chatbot-api/, ""),
                 },
                 "/hubs": {target: apiProxyTarget, changeOrigin: true, secure: false, ws: true},

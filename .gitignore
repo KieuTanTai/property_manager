@@ -37,6 +37,7 @@ secrets.json
 Backend/**/account-rules.json
 appsettings.json
 appsettings.*.json
+!**/appsettings.example.json
 
 # Payment module scratch: holds VNPAY sandbox TmnCode/HashSecret, never commit
 Backend/Module/Payment/paymenttestinfo.txt
@@ -49,11 +50,7 @@ Backend/Module/Payment/paymenttestinfo.txt
 
 # VS Code local workspace settings
 .vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!.vscode/*.code-snippets
+
 
 # Docker local overrides
 docker-compose.override.yml
@@ -61,7 +58,6 @@ compose.override.yaml
 compose.override.yml
 .env
 .env.*
-!.env.example
 
 # Logs and temp files
 *.log
@@ -101,11 +97,7 @@ Frontend/.cache/
 /qodana.yaml
 /.output.txt
 /docs/*
-!/docs/README-backend-aws.md
-/docs/api/
-# Keep the invoice violation billing schema requested for this change.
-!/docs/
-!/docs/sql/20261204_invoice_violation_and_receipt.sql
+
 # Keep only the explicitly requested RabbitMQ archive in version control.
 
 ./claude/

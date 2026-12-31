@@ -11,7 +11,7 @@ namespace Contract.Models.Invoice
             Amount = amount;
         }
 
-        public InvoiceViolationModel() { }
+        public InvoiceViolationModel() {}
 
         public Guid InvoiceViolationId { get; init; }
         public Guid InvoiceId { get; private set; }

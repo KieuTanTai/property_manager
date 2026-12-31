@@ -1,6 +1,5 @@
 using Contract.Interfaces.IRepository;
 using Contract.Interfaces.Services;
-using Contract.Utils.Enum;
 using Shared.Interfaces;
 using Shared.Logging;
 

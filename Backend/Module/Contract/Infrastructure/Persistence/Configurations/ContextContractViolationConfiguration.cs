@@ -58,7 +58,6 @@ namespace Contract.Infrastructure.Persistence.Configurations
 
             entity.HasIndex(violation => violation.ViolationDate)
                 .HasDatabaseName("idx_contract_violation_date");
-
         }
     }
 }

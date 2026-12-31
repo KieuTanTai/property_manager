@@ -1,8 +1,9 @@
-using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
-using Shared.DIContainer;
+using Microsoft.EntityFrameworkCore;
 using Shared.Interfaces;
 using Shared.Logging;
+using Shared.Messaging;
+using TicketAndNotification.Infrastructure.Messaging;
 using TicketAndNotification.Infrastructure.Persistence.DbContext;
 using TicketAndNotification.Infrastructure.Repository;
 using TicketAndNotification.Infrastructure.Repository.NotificationRepository;
@@ -42,8 +43,10 @@ namespace TicketAndNotification.Infrastructure.DIContainer
 
             #region CACHE
 
-            services.AddSharedHybridCache();
-            // RabbitMQ setup was archived at docs/archive/rabbitmq/ and is disabled.
+            services.AddHybridCache();
+            services.AddSharedRabbitMq(configuration);
+            services.AddHttpClient();
+            services.AddHostedService<InvoicePaymentEmailWorker>();
 
             #endregion
 

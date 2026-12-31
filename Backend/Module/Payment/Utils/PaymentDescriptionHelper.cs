@@ -4,7 +4,7 @@ using System.Text;
 namespace Payment.Utils
 {
     /// <summary>
-    /// VNPAY requires <c>vnp_OrderInfo</c> to be non-accented and free of special characters.
+    ///     VNPAY requires <c>vnp_OrderInfo</c> to be non-accented and free of special characters.
     /// </summary>
     public static class PaymentDescriptionHelper
     {
@@ -47,9 +47,7 @@ namespace Payment.Utils
 
             var result = builder.ToString().Normalize(NormalizationForm.FormC).Trim();
             while (result.Contains("  ", StringComparison.Ordinal))
-            {
                 result = result.Replace("  ", " ", StringComparison.Ordinal);
-            }
 
             return result.Length <= maxLength ? result : result[..maxLength];
         }

@@ -1,5 +1,4 @@
 using Identity.Models.Account;
-using Shared.Enum;
 using Shared.Interfaces;
 using Shared.Persistence.Record;
 
@@ -24,6 +23,6 @@ namespace Identity.Interfaces.IRepository
 
         Task<AccountModel?> GetAccountForLoginByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default);
 
-        Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default);
     }
 }

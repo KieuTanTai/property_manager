@@ -27,8 +27,6 @@ namespace Contract.Application
 
         private readonly IMonthlyInvoiceRepository _invoiceRepository = invoiceRepository;
 
-        private readonly IContractViolationRepository _violationRepository = violationRepository;
-
         private readonly ILogPool _logPool = logPool;
 
         private readonly ILogger<ReceiptApplication> _logger = logger;
@@ -36,6 +34,8 @@ namespace Contract.Application
         private readonly IReceiptRepository _receiptRepository = receiptRepository;
 
         private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+        private readonly IContractViolationRepository _violationRepository = violationRepository;
 
         #region ADD
 
@@ -53,9 +53,13 @@ namespace Contract.Application
                 throw new ArgumentException("Invoice was not found.", nameof(receipt));
             }
             if (await _receiptRepository.GetByInvoiceIdAsync(receipt.ReceiptInvoiceId, cancellationToken) is not null)
+            {
                 throw new InvalidOperationException("This invoice already has a receipt.");
+            }
             if (invoice.InvoiceTotalAmount is not {} invoiceAmount || receipt.ReceiptAmount != invoiceAmount)
+            {
                 throw new ArgumentException("Receipt amount must match the invoice total amount.", nameof(receipt));
+            }
 
             await _receiptRepository.AddAsync(receipt, cancellationToken);
             invoice.SetStatus(EInvoiceStatus.Paid);

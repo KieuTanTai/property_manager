@@ -1,6 +1,5 @@
 using Identity.Application.Record;
 using Identity.Models.Account;
-using Shared.Enum;
 using Shared.Persistence.Record;
 
 namespace Identity.Interfaces.IApplication
@@ -14,7 +13,7 @@ namespace Identity.Interfaces.IApplication
         Task<int> InactiveAccountAsync(string email, string password, CancellationToken cancellationToken = default);
 
         // Methods for admins
-        Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(ESystemRoleCode roleCode, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default);
         Task<int> ActiveAccountByAdminAsync(string email, CancellationToken cancellationToken = default);
         Task<int> InactiveAccountByAdminAsync(Guid accountId, CancellationToken cancellationToken = default);
         Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingAsync(Guid? cursor, int pageSize, CancellationToken cancellationToken = default);
@@ -22,6 +21,7 @@ namespace Identity.Interfaces.IApplication
 
         Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingByStatusAsync(Guid? cursor, int pageSize, bool isActive, CancellationToken cancellationToken = default);
         Task<AccountModel?> GetAccountByEmailAsync(string email, CancellationToken cancellationToken = default);
+        Task<AccountModel?> GetAccountByIdAsync(Guid accountId, CancellationToken cancellationToken = default);
 
         Task<int> UpdateRange(IEnumerable<AccountModel> entities, CancellationToken cancellationToken = default);
     }

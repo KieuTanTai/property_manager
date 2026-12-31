@@ -182,7 +182,10 @@ namespace TicketAndNotification.Presentation.Controller
                 return Ok(await _ticketApplication.CreateCustomerContractEndRequestAsync(
                     request.ContractId, accountId, request.Action, request.Message, cancellationToken));
             }
-            catch (Exception exception) { return HandleError(exception, "Customer contract request failed."); }
+            catch (Exception exception)
+            {
+                return HandleError(exception, "Customer contract request failed.");
+            }
         }
 
         [HttpPost]
@@ -224,8 +227,7 @@ namespace TicketAndNotification.Presentation.Controller
 
             try
             {
-                var tickets = requests.Select(request =>
-                {
+                var tickets = requests.Select(request => {
                     TryParseTicketType(request.Type, out var type);
                     return new TicketModel(request.AccountId, request.Content, type);
                 });

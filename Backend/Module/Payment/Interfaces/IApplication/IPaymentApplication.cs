@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Payment.Models.Payment;
 using Payment.Utils.Enum;
 using Shared.Persistence.Record;

@@ -4,7 +4,11 @@ import {usePopupTransition} from "../modules/shared"
 import {identityApi} from "@/api/identity"
 import type {UserSession} from "@/types/session"
 import type {UserProfileModel} from "@/types/identity"
-import {isVietnamesePhoneNumberValid, VIETNAMESE_PHONE_NUMBER_ERROR, VIETNAMESE_PHONE_NUMBER_PATTERN} from "@/utils/phoneValidation"
+import {
+    isVietnamesePhoneNumberValid,
+    VIETNAMESE_PHONE_NUMBER_ERROR,
+    VIETNAMESE_PHONE_NUMBER_PATTERN
+} from "@/utils/phoneValidation"
 import {contractApi} from "@/api/contracts"
 import {loadCursorPages} from "@/utils/pagination"
 import type {ContractModel} from "@/types/contracts"

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 using Premise.Infrastructure.Options;
 using Premise.Interfaces.Services;
@@ -14,19 +13,26 @@ namespace Premise.Infrastructure.Services
         ILogPool logPool) : IChatbotPremiseCacheInvalidator
     {
         private const string Module = "Premise";
+
         private const string Layer = "Infrastructure/Services";
 
         private readonly ChatbotCacheOptions _chatbotOptions = chatbotOptions.Value;
+
         private readonly InternalApiOptions _internalApiOptions = internalApiOptions.Value;
-        private readonly ILogger<ChatbotPremiseCacheInvalidator> _logger = logger;
+
         private readonly ILogPool _logPool = logPool;
+
+        private readonly ILogger<ChatbotPremiseCacheInvalidator> _logger = logger;
 
         public async Task RemovePremisesAsync(
             IEnumerable<Guid> premiseIds,
             CancellationToken cancellationToken = default)
         {
             var ids = premiseIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-            if (ids.Length == 0) return;
+            if (ids.Length == 0)
+            {
+                return;
+            }
 
             if (string.IsNullOrWhiteSpace(_internalApiOptions.Key))
             {
