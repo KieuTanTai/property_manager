@@ -1,4 +1,6 @@
 using System.Threading.RateLimiting;
+using Gateway.Authorization;
+using Gateway.Authorization.ModuleRule;
 using Gateway.Interfaces.Authorization;
 using Gateway.Services;
 using Shared.Logging;
@@ -71,6 +73,11 @@ namespace Gateway.Infrastructure.DIContainer
             #region AUTHORIZATION
 
             services.AddSingleton<IIdentityTokenAuthorizationService, IdentityTokenAuthorizationService>();
+            services.AddSingleton<IApiPermissionRule, TicketPermissionRule>();
+            services.AddSingleton<IApiPermissionRule, NotificationPermissionRule>();
+            services.AddSingleton<IApiPermissionRule, ContractPermissionRule>();
+            services.AddSingleton<IApiPermissionRule, PremisePermissionRule>();
+            services.AddSingleton<IApiPermissionAuthorizer, ApiPermissionAuthorizer>();
 
             #endregion
 

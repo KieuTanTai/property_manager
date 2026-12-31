@@ -1,5 +1,6 @@
 using System.Data;
 using Contract.Infrastructure.Persistence.DbContext;
+using Contract.Interfaces.IApplication;
 using Contract.Interfaces.Services;
 using Contract.Models.Invoice;
 using Contract.Utils.Enum;
@@ -12,7 +13,7 @@ namespace Contract.Application
     public sealed class OnlinePaymentApplication(
         ContractDbContext dbContext,
         IOnlinePaymentClient paymentClient,
-        IRabbitMqPublisher rabbitPublisher)
+        IRabbitMqPublisher rabbitPublisher) : IOnlinePaymentApplication
     {
         private readonly ContractDbContext _db = dbContext;
 
@@ -53,7 +54,19 @@ namespace Contract.Application
                 invoice.InvoiceTotalAmount.Value, ipAddress, cancellationToken);
         }
 
-        public async Task<bool> CompletePaymentAsync(string transactionReference,
+        public Task<bool> CompletePaymentFromCallbackAsync(string transactionReference,
+            CancellationToken cancellationToken = default)
+        {
+            return CompletePaymentAsync(transactionReference, null, cancellationToken);
+        }
+
+        public Task<bool> CompletePaymentForAccountAsync(string transactionReference, Guid accountId,
+            CancellationToken cancellationToken = default)
+        {
+            return accountId == Guid.Empty ? throw new ArgumentException("Authenticated account id is required.", nameof(accountId)) : CompletePaymentAsync(transactionReference, accountId, cancellationToken);
+        }
+
+        private async Task<bool> CompletePaymentAsync(string transactionReference, Guid? authenticatedAccountId,
             CancellationToken cancellationToken = default)
         {
             var payment = await _paymentClient.GetReceiptRecordAsync(transactionReference,
@@ -61,6 +74,10 @@ namespace Contract.Application
             if (payment is null)
             {
                 return false; // Payment service has not exposed a successful settlement.
+            }
+            if (authenticatedAccountId is not null && payment.AccountId != authenticatedAccountId.Value)
+            {
+                throw new UnauthorizedAccessException("This payment belongs to another account.");
             }
 
             await using var transaction = await _db.Database.BeginTransactionAsync(
