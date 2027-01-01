@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Contract.Interfaces.Services;
 using Shared.Persistence.Record.Payment;
 
@@ -12,16 +13,23 @@ namespace Contract.Infrastructure.Services
         private readonly string _paymentBaseUrl = configuration["ModuleUrls:Payment"]?.TrimEnd('/')
                                                   ?? throw new InvalidOperationException("Configuration 'ModuleUrls:Payment' was not found.");
 
+        private readonly string _internalGatewayApiKey = configuration["INTERNAL_GATEWAY_API_KEY"]
+                                                          ?? configuration["InternalApi:Key"]
+                                                          ?? throw new InvalidOperationException(
+                                                              "Configuration 'INTERNAL_GATEWAY_API_KEY' was not found.");
+
         public async Task<string> CreatePaymentUrlAsync(Guid invoiceId, Guid accountId, decimal amount,
             string ipAddress, CancellationToken cancellationToken = default)
         {
-            using var response = await _httpClient.PostAsJsonAsync(
-                $"{_paymentBaseUrl}/api/payment/create-url",
-                new
-                {
-                    InvoiceId = invoiceId, AccountId = accountId, Amount = amount,
-                    Description = $"Thanh toan hoa don {invoiceId}"
-                }, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post,
+                $"{_paymentBaseUrl}/api/payment/create-url");
+            request.Content = JsonContent.Create(new
+            {
+                InvoiceId = invoiceId, AccountId = accountId, Amount = amount,
+                Description = $"Thanh toan hoa don {invoiceId}"
+            });
+            request.Headers.Add("X-Internal-Gateway-Key", _internalGatewayApiKey);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<CreatePaymentResponse>(
                              cancellationToken: cancellationToken)
@@ -34,9 +42,11 @@ namespace Contract.Infrastructure.Services
         public async Task<RecordOnlinePaymentReceipt?> GetReceiptRecordAsync(string transactionReference,
             CancellationToken cancellationToken = default)
         {
-            using var response = await _httpClient.GetAsync(
-                $"{_paymentBaseUrl}/api/payment/receipt/by-txn-ref/{Uri.EscapeDataString(transactionReference)}",
-                cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"{_paymentBaseUrl}/api/payment/receipt/by-txn-ref/{Uri.EscapeDataString(transactionReference)}");
+            request.Headers.Add("X-Internal-Gateway-Key", _internalGatewayApiKey);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            // ReSharper disable once ConvertIfStatementToSwitchStatement
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
                 return null;

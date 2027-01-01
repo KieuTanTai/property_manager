@@ -61,6 +61,7 @@ the proxy and let the app read `X-Forwarded-Proto` (already supported).
 | Setting | Required | Default |
 |---|---|---|
 | `ConnectionStrings:IdentityTest` | yes | – |
+| `InternalApi:Key` | yes for internal API calls | shared internal gateway key |
 | `VNPAY:TmnCode` | yes | – |
 | `VNPAY:HashSecret` | yes | – |
 | `VNPAY:CallbackUrl` | yes | – |
@@ -82,6 +83,8 @@ the proxy and let the app read `X-Forwarded-Proto` (already supported).
 ```bash
 dotnet user-secrets set "VNPAY:TmnCode" "<vnp_TmnCode>" \
   --project Backend/Module/Payment/Payment.csproj
+dotnet user-secrets set "InternalApi:Key" "<shared-internal-gateway-key>" \
+  --project Backend/Module/Payment/Payment.csproj
 # ...same for ConnectionStrings:IdentityTest, VNPAY:HashSecret, VNPAY:CallbackUrl
 ```
 
@@ -91,6 +94,7 @@ Same keys, with `:` written as `__`:
 
 ```bash
 export ConnectionStrings__IdentityTest="server=127.0.0.1;port=3306;database=ms_identity_test;user=appuser;password=apppass"
+export InternalApi__Key="<shared-internal-gateway-key>"
 export VNPAY__TmnCode="<vnp_TmnCode>"
 export VNPAY__HashSecret="<vnp_HashSecret>"
 export VNPAY__CallbackUrl="https://<public-host>/api/payment/return"
@@ -106,8 +110,10 @@ container's environment (`VNPAY_TMN_CODE` → `VNPAY__TmnCode`). Keys that are r
 `${VAR:?message}`, so compose fails fast with a readable message instead of the app throwing at
 startup.
 
-`appsettings.Local.json` also still works if you prefer a file. Normal ASP.NET Core precedence
-applies: environment variables override `appsettings.json`, user-secrets only apply in Development.
+For a local file, copy `appsettings.example.json` to `appsettings.json` in the project directory;
+that file is gitignored. ASP.NET Core does not load `appsettings.Local.json` by default. Normal
+configuration precedence applies: environment variables override `appsettings.json`, and
+user-secrets are loaded only in Development.
 
 **Never commit `TmnCode` / `HashSecret`.** `paymenttestinfo.txt` holds sandbox credentials and is
 gitignored (scratch, not source); rotate those values before real use.

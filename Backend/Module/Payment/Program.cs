@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Payment.Infrastructure.DIContainer;
+using Payment.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +31,7 @@ var app = builder.Build();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.UseForwardedHeaders();
+app.UseMiddleware<PaymentInternalAuthorizationMiddleware>();
 
 // No UseHttpsRedirection on purpose: the VNPAY IPN/Callback endpoints are reached through a
 // TLS-terminating tunnel (https://public -> http://localhost:7093). Redirecting those requests
