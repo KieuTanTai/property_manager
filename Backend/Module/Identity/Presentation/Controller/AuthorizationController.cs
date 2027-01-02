@@ -3,7 +3,6 @@ using Identity.Infrastructure.Authorization;
 using Identity.Models.Permission;
 using Identity.Models.Role;
 using Identity.Presentation.Record.Authorization;
-using Identity.Presentation.Security;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Logging;
 using Shared.ModelHelper;
@@ -15,14 +14,11 @@ namespace Identity.Presentation.Controller
     [Route("api/[controller]")]
     public class AuthorizationController(
         IAuthorizationApplication authorizationApplication,
-        IConfiguration configuration,
         AuthorizationCodeSet authorizationCodeSet,
         ILogger<AuthorizationController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
         private readonly IAuthorizationApplication _authorizationApplication = authorizationApplication;
-
-        private readonly IConfiguration _configuration = configuration;
 
         private readonly AuthorizationCodeSet _authorizationCodeSet = authorizationCodeSet;
 
@@ -37,6 +33,11 @@ namespace Identity.Presentation.Controller
         [HttpGet("roles")]
         public async Task<IActionResult> GetRolesAsync(CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_READ_LIST"))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
             _logger.LogLayerDebug(_logPool, Module, Layer, "Role list request received.");
             try
             {
@@ -92,11 +93,16 @@ namespace Identity.Presentation.Controller
         [HttpGet("permissions")]
         public async Task<IActionResult> GetPermissionsAsync(CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_READ_LIST"))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
             _logger.LogLayerDebug(_logPool, Module, Layer, "Permission list request received.");
             try
             {
                 var permissions = await _authorizationApplication.GetAllPermissionsAsync(cancellationToken);
-                if (!permissions.Any())
+                if (permissions.Count == 0)
                 {
                     return NotFound("No permissions found.");
                 }
@@ -499,20 +505,6 @@ namespace Identity.Presentation.Controller
 
         #region PRIVATE
 
-        private bool HasPermission(string permissionCode)
-        {
-            if (!AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out _, out var roles, out var permissions))
-            {
-                return false;
-            }
-
-            var isIdentityAdministrationPermission = permissionCode.StartsWith("IDENTITY_ROLE_", StringComparison.OrdinalIgnoreCase)
-                                                     || permissionCode.StartsWith("IDENTITY_PERMISSION_", StringComparison.OrdinalIgnoreCase);
-            // Preserve a recovery path if an Identity administration permission is disabled.
-            return permissions.Contains(permissionCode)
-                   || isIdentityAdministrationPermission && roles.Contains("ADMIN");
-        }
-        
         private static bool IsValidId(Guid id)
         {
             return id != Guid.Empty;

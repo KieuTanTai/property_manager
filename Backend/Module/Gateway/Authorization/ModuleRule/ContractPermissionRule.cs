@@ -1,3 +1,4 @@
+using Gateway.Authorization.Record;
 using Gateway.Interfaces.Authorization;
 
 namespace Gateway.Authorization.ModuleRule
@@ -24,7 +25,7 @@ namespace Gateway.Authorization.ModuleRule
                    || StartsWithRoute(path, ViolationRoute);
         }
 
-        public async Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
+        public async Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
         {
             var path = request.HttpContext.Request.Path;
             var method = request.HttpContext.Request.Method;
@@ -54,10 +55,10 @@ namespace Gateway.Authorization.ModuleRule
                 return AuthorizeReceipts(request, method, path);
             }
 
-            return StartsWithRoute(path, ViolationRoute) ? AuthorizeViolations(request, method) : AuthorizationDecision.Allow;
+            return StartsWithRoute(path, ViolationRoute) ? AuthorizeViolations(request, method) : RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeContracts(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeContracts(AuthorizationRequestContext request,
             string method)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -77,10 +78,10 @@ namespace Gateway.Authorization.ModuleRule
                 return request.RequireAny("CONTRACT_UPDATE permission is required.", "CONTRACT_UPDATE");
             }
 
-            return HttpMethods.IsDelete(method) ? request.RequireAny("CONTRACT_TERMINATE permission is required.", "CONTRACT_TERMINATE") : AuthorizationDecision.Allow;
+            return HttpMethods.IsDelete(method) ? request.RequireAny("CONTRACT_TERMINATE permission is required.", "CONTRACT_TERMINATE") : RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeRegulations(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeRegulations(AuthorizationRequestContext request,
             string method)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -98,11 +99,11 @@ namespace Gateway.Authorization.ModuleRule
             };
 
             return permission is null
-                ? AuthorizationDecision.Allow
+                ? RecordAuthorizationDecision.Allow
                 : request.RequireAny($"{permission} permission is required.", permission);
         }
 
-        private static AuthorizationDecision AuthorizeInvoices(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeInvoices(AuthorizationRequestContext request,
             string method, PathString path)
         {
             if (HttpMethods.IsPost(method) && IsInvoicePaymentCreate(path))
@@ -136,10 +137,10 @@ namespace Gateway.Authorization.ModuleRule
                     "INVOICE_UPDATE", "INVOICE_STATUS_UPDATE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeReceipts(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeReceipts(AuthorizationRequestContext request,
             string method, PathString path)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -150,7 +151,7 @@ namespace Gateway.Authorization.ModuleRule
                     && request.IsAuthenticatedAccount(accountId)
                     && request.HasPermission("RECEIPT_READ_OWN"))
                 {
-                    return AuthorizationDecision.Allow;
+                    return RecordAuthorizationDecision.Allow;
                 }
 
                 return request.RequireAny("RECEIPT_READ_LIST permission is required for this receipt query.",
@@ -162,10 +163,10 @@ namespace Gateway.Authorization.ModuleRule
                 return request.RequireAny("RECEIPT_CREATE permission is required.", "RECEIPT_CREATE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeViolations(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeViolations(AuthorizationRequestContext request,
             string method)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -188,16 +189,16 @@ namespace Gateway.Authorization.ModuleRule
                     "CONTRACT_VIOLATION_UPDATE", "CONTRACT_VIOLATION_STATUS_UPDATE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static async Task<AuthorizationDecision> AuthorizeCustomerPendingActionAsync(
+        private static async Task<RecordAuthorizationDecision> AuthorizeCustomerPendingActionAsync(
             AuthorizationRequestContext request)
         {
             var document = await RequestBodyReader.ReadJsonAsync(request.HttpContext.Request);
             if (document is null)
             {
-                return AuthorizationDecision.Deny("Action body must be valid JSON.",
+                return RecordAuthorizationDecision.Deny("Action body must be valid JSON.",
                     StatusCodes.Status400BadRequest);
             }
 
@@ -215,7 +216,7 @@ namespace Gateway.Authorization.ModuleRule
 
                 if (permission is null)
                 {
-                    return AuthorizationDecision.Deny("Action must be Sign or Cancel.",
+                    return RecordAuthorizationDecision.Deny("Action must be Sign or Cancel.",
                         StatusCodes.Status400BadRequest);
                 }
 

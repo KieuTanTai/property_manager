@@ -1,22 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 
-namespace Identity.Presentation.Security
+namespace Shared.Security
 {
     public static class AuthenticatedGatewayRequest
     {
-        public static bool TryGetIdentity(
-            HttpRequest request,
-            IConfiguration configuration,
-            out Guid accountId,
-            out HashSet<string> roles,
-            out HashSet<string> permissions)
+        public static bool HasValidGatewayKey(HttpRequest request, IConfiguration configuration)
         {
-            accountId = Guid.Empty;
-            roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
             var expectedKey = configuration["INTERNAL_GATEWAY_API_KEY"];
             var providedKey = request.Headers["X-Internal-Gateway-Key"].ToString();
             if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
@@ -26,9 +19,31 @@ namespace Identity.Presentation.Security
 
             var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
             var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            if (expectedBytes.Length != providedBytes.Length
-                || !CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes)
-                || !Guid.TryParse(request.Headers["X-Authenticated-Account-Id"], out accountId))
+            return expectedBytes.Length == providedBytes.Length
+                   && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
+        }
+
+        public static bool TryGetAuthenticatedAccountId(
+            HttpRequest request,
+            IConfiguration configuration,
+            out Guid accountId)
+        {
+            accountId = Guid.Empty;
+            return HasValidGatewayKey(request, configuration)
+                   && Guid.TryParse(request.Headers["X-Authenticated-Account-Id"], out accountId);
+        }
+
+        public static bool TryGetIdentity(
+            HttpRequest request,
+            IConfiguration configuration,
+            out Guid accountId,
+            out HashSet<string> roles,
+            out HashSet<string> permissions)
+        {
+            roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (!TryGetAuthenticatedAccountId(request, configuration, out accountId))
             {
                 return false;
             }
@@ -38,6 +53,7 @@ namespace Identity.Presentation.Security
             {
                 return false;
             }
+
             var tokenParts = authorization["Bearer ".Length..].Split('.');
             if (tokenParts.Length != 3)
             {
@@ -52,6 +68,10 @@ namespace Identity.Presentation.Security
                 ReadClaimValues(document.RootElement, "roles", roles);
                 ReadClaimValues(document.RootElement, "permissions", permissions);
                 return true;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
             }
             catch (FormatException)
             {
@@ -69,14 +89,17 @@ namespace Identity.Presentation.Security
             {
                 return;
             }
+
             switch (claim.ValueKind)
             {
                 case JsonValueKind.Array:
-                {
-                    foreach (var item in claim.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString())))
+                    foreach (var item in claim.EnumerateArray().Where(item =>
+                                 item.ValueKind == JsonValueKind.String
+                                 && !string.IsNullOrWhiteSpace(item.GetString())))
+                    {
                         values.Add(item.GetString()!);
+                    }
                     break;
-                }
                 case JsonValueKind.String when !string.IsNullOrWhiteSpace(claim.GetString()):
                     values.Add(claim.GetString()!);
                     break;
@@ -87,7 +110,8 @@ namespace Identity.Presentation.Security
                 case JsonValueKind.False:
                 case JsonValueKind.Null:
                 default:
-                    throw new ArgumentOutOfRangeException(" Unexpected claim value kind for " + name);
+                    throw new ArgumentOutOfRangeException(nameof(name),
+                        $"Unexpected claim value kind for {name}.");
             }
         }
     }

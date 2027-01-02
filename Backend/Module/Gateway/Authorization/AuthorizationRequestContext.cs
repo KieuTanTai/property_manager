@@ -1,3 +1,5 @@
+using Gateway.Authorization.Record;
+
 namespace Gateway.Authorization
 {
     public sealed class AuthorizationRequestContext(
@@ -13,18 +15,18 @@ namespace Gateway.Authorization
 
         public bool HasPermission(string permission) => Claims.HasPermission(permission);
 
-        public AuthorizationDecision RequireAny(string message, params string[] permissions)
+        public RecordAuthorizationDecision RequireAny(string message, params string[] permissions)
         {
             return permissions.Any(HasPermission)
-                ? AuthorizationDecision.Allow
-                : AuthorizationDecision.Deny(message);
+                ? RecordAuthorizationDecision.Allow
+                : RecordAuthorizationDecision.Deny(message);
         }
 
-        public AuthorizationDecision RequireAll(string message, params string[] permissions)
+        public RecordAuthorizationDecision RequireAll(string message, params string[] permissions)
         {
             return permissions.All(HasPermission)
-                ? AuthorizationDecision.Allow
-                : AuthorizationDecision.Deny(message);
+                ? RecordAuthorizationDecision.Allow
+                : RecordAuthorizationDecision.Deny(message);
         }
 
         public bool IsAuthenticatedAccount(string? accountId)

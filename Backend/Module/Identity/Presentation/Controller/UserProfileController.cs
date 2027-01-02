@@ -3,7 +3,6 @@ using Identity.Interfaces;
 using Identity.Interfaces.IApplication;
 using Identity.Models.Profile;
 using Identity.Presentation.Record.Profile;
-using Identity.Presentation.Security;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Logging;
 using Shared.ModelHelper;
@@ -16,13 +15,10 @@ namespace Identity.Presentation.Controller
     public partial class ProfileController(
         IUserProfileApplication userProfileApplication,
         IMappingHelper apiHelper,
-        IConfiguration configuration,
         ILogger<ProfileController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
     {
         private readonly IMappingHelper _apiHelper = apiHelper;
-
-        private readonly IConfiguration _configuration = configuration;
 
         private readonly ILogPool _logPool = logPool;
 
@@ -239,11 +235,8 @@ namespace Identity.Presentation.Controller
 
         private bool CanManageProfile(Guid targetAccountId)
         {
-            if (!AuthenticatedGatewayRequest.TryGetIdentity(Request, _configuration, out var callerAccountId, out var roles, out var permissions))
-            {
-                return false;
-            }
-            return callerAccountId == targetAccountId || roles.Contains("ADMIN");
+            return TryGetGatewayIdentity(out var callerAccountId, out _, out _)
+                   && (callerAccountId == targetAccountId || HasRole("ADMIN"));
         }
 
         [GeneratedRegex(@"^(03|05|07|08|09)\d{8}$")]

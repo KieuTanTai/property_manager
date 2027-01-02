@@ -1,4 +1,5 @@
 using Gateway.Authorization;
+using Gateway.Authorization.Record;
 
 namespace Gateway.Interfaces.Authorization
 {
@@ -6,6 +7,6 @@ namespace Gateway.Interfaces.Authorization
     {
         bool Matches(HttpContext context);
 
-        Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request);
+        Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request);
     }
 }

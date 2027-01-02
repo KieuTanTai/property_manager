@@ -24,5 +24,7 @@ namespace Identity.Interfaces.IRepository
         Task<AccountModel?> GetAccountForLoginByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<AccountModel>> GetAllAccountsByPermissionCodeAsync(string permissionCode, CancellationToken cancellationToken = default);
     }
 }

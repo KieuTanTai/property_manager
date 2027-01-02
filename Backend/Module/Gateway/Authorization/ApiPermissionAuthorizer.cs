@@ -1,3 +1,4 @@
+using Gateway.Authorization.Record;
 using Gateway.Interfaces.Authorization;
 
 namespace Gateway.Authorization
@@ -7,7 +8,7 @@ namespace Gateway.Authorization
     {
         private readonly IReadOnlyList<IApiPermissionRule> _rules = [.. rules];
 
-        public async Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
+        public async Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
         {
             foreach (var rule in _rules)
             {
@@ -17,7 +18,7 @@ namespace Gateway.Authorization
                 }
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
     }
 }

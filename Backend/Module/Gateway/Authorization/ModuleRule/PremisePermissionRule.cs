@@ -1,3 +1,4 @@
+using Gateway.Authorization.Record;
 using Gateway.Interfaces.Authorization;
 
 namespace Gateway.Authorization.ModuleRule
@@ -24,7 +25,7 @@ namespace Gateway.Authorization.ModuleRule
                    || StartsWithRoute(path, BusinessTypeAliasRoute);
         }
 
-        public Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
+        public Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
         {
             var path = request.HttpContext.Request.Path;
             var method = request.HttpContext.Request.Method;
@@ -34,10 +35,10 @@ namespace Gateway.Authorization.ModuleRule
                 return Task.FromResult(AuthorizeRead(request, path));
             }
 
-            return IsBusinessCatalogPath(path) ? Task.FromResult(AuthorizeBusinessCatalogMutation(request, method, path)) : Task.FromResult(IsPremiseOrLocationPath(path) ? AuthorizePremiseMutation(request, method, path) : AuthorizationDecision.Allow);
+            return IsBusinessCatalogPath(path) ? Task.FromResult(AuthorizeBusinessCatalogMutation(request, method, path)) : Task.FromResult(IsPremiseOrLocationPath(path) ? AuthorizePremiseMutation(request, method, path) : RecordAuthorizationDecision.Allow);
         }
 
-        private static AuthorizationDecision AuthorizeRead(AuthorizationRequestContext request, PathString path)
+        private static RecordAuthorizationDecision AuthorizeRead(AuthorizationRequestContext request, PathString path)
         {
             if (IsBusinessTypeRead(path))
             {
@@ -51,24 +52,24 @@ namespace Gateway.Authorization.ModuleRule
                     "PREMISE_READ_LIST");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeBusinessCatalogMutation(
+        private static RecordAuthorizationDecision AuthorizeBusinessCatalogMutation(
             AuthorizationRequestContext request, string method, PathString path)
         {
             var permission = GetBusinessCatalogPermission(method, path);
             return permission is null
-                ? AuthorizationDecision.Allow
+                ? RecordAuthorizationDecision.Allow
                 : request.RequireAny($"{permission} permission is required.", permission);
         }
 
-        private static AuthorizationDecision AuthorizePremiseMutation(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizePremiseMutation(AuthorizationRequestContext request,
             string method, PathString path)
         {
             var permission = GetPremiseManagementPermission(method, path);
             return permission is null
-                ? AuthorizationDecision.Allow
+                ? RecordAuthorizationDecision.Allow
                 : request.RequireAny($"{permission} permission is required.", permission);
         }
 

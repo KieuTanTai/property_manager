@@ -1,3 +1,4 @@
+using Gateway.Authorization.Record;
 using Gateway.Interfaces.Authorization;
 
 namespace Gateway.Authorization.ModuleRule
@@ -15,7 +16,7 @@ namespace Gateway.Authorization.ModuleRule
                    || path.StartsWithSegments(RecipientsRoute, StringComparison.OrdinalIgnoreCase);
         }
 
-        public Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
+        public Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
         {
             var path = request.HttpContext.Request.Path;
             var method = request.HttpContext.Request.Method;
@@ -23,7 +24,7 @@ namespace Gateway.Authorization.ModuleRule
             return Task.FromResult(path.StartsWithSegments(NotificationsRoute, StringComparison.OrdinalIgnoreCase) ? AuthorizeNotifications(request, method, path) : AuthorizeRecipients(request, method, path));
         }
 
-        private static AuthorizationDecision AuthorizeNotifications(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeNotifications(AuthorizationRequestContext request,
             string method, PathString path)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -34,7 +35,7 @@ namespace Gateway.Authorization.ModuleRule
                     && request.IsAuthenticatedAccount(accountId)
                     && request.HasPermission("NOTIFICATION_READ_OWN"))
                 {
-                    return AuthorizationDecision.Allow;
+                    return RecordAuthorizationDecision.Allow;
                 }
 
                 return request.RequireAny(
@@ -60,10 +61,10 @@ namespace Gateway.Authorization.ModuleRule
                     "NOTIFICATION_DELETE_HARD");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeRecipients(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeRecipients(AuthorizationRequestContext request,
             string method, PathString path)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -74,7 +75,7 @@ namespace Gateway.Authorization.ModuleRule
                     && request.IsAuthenticatedAccount(accountId)
                     && request.HasPermission("NOTIFICATION_READ_OWN"))
                 {
-                    return AuthorizationDecision.Allow;
+                    return RecordAuthorizationDecision.Allow;
                 }
 
                 return request.RequireAny(
@@ -88,7 +89,7 @@ namespace Gateway.Authorization.ModuleRule
                     "NOTIFICATION_CREATE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
     }
 }

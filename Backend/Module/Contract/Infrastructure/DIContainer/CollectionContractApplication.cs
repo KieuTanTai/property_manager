@@ -14,7 +14,7 @@ namespace Contract.Infrastructure.DIContainer
             services.AddScoped<IRegulationApplication, RegulationApplication>();
             services.AddScoped<IContractApplication, ContractApplication>();
             services.AddScoped<IInvoiceApplication, InvoiceApplication>();
-            services.AddScoped<OnlinePaymentApplication>();
+            services.AddScoped<IOnlinePaymentApplication, OnlinePaymentApplication>();
             services.AddScoped<IReceiptApplication, ReceiptApplication>();
             services.AddScoped<IViolationApplication, ViolationApplication>();
             services.AddScoped<IContactInfoApplication, ContactInfoApplication>();

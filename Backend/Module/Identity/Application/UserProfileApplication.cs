@@ -1,7 +1,6 @@
 using Identity.Application.Record.Cache;
 using Identity.Interfaces.IApplication;
 using Identity.Interfaces.IRepository;
-using Identity.Models.Account;
 using Identity.Models.Profile;
 using Microsoft.Extensions.Caching.Memory;
 using Shared.Interfaces;
@@ -19,8 +18,6 @@ namespace Identity.Application
         private const string Module = "Identity";
 
         private const string Layer = "Application";
-
-        private const string AccountCacheKeyPrefix = "identity:account:";
 
         private const string ProfileCacheKeyPrefix = "identity:profile:";
 
@@ -95,7 +92,8 @@ namespace Identity.Application
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile update operation started.");
             try
             {
-                _memoryCache.TryGetValue(ProfileByAccountKey(userProfile.UserProfileAccountId), out RecordIdentityCacheEntry<UserProfileModel>? previousEntry);
+                var previousProfile = await _userProfileRepository.GetUserProfileAsync(
+                    userProfile.UserProfileAccountId, cancellationToken);
                 await _userProfileRepository.UpdateAsync(userProfile, cancellationToken);
                 var affectRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
                 if (affectRows == 0)
@@ -104,12 +102,11 @@ namespace Identity.Application
                     throw new InvalidOperationException("Failed to update user profile.");
                 }
                 _memoryCache.Remove(ProfileByAccountKey(userProfile.UserProfileAccountId));
-                if (previousEntry is not null)
+                if (previousProfile is not null)
                 {
-                    _memoryCache.Remove(ProfileByCodeKey(previousEntry.Fields.UserProfileId));
+                    _memoryCache.Remove(ProfileByCodeKey(previousProfile.UserProfileId));
                 }
                 _memoryCache.Remove(ProfileByCodeKey(userProfile.UserProfileId));
-                InvalidateAccountProfile(userProfile.UserProfileAccountId);
                 CacheProfile(userProfile);
                 _logger.LogLayerInformation(_logPool, Module, Layer, "Profile update completed.");
                 return userProfile;
@@ -140,7 +137,6 @@ namespace Identity.Application
                 throw new InvalidOperationException("Failed to create user profile.");
             }
             CacheProfile(baseProfile);
-            InvalidateAccountProfile(baseProfile.UserProfileAccountId);
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile creation completed.");
             return baseProfile;
         }
@@ -149,10 +145,16 @@ namespace Identity.Application
         {
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile update range operation started.");
             var userProfileModels = userProfiles.ToList();
-            var previousCodes = userProfileModels.Select(profile => {
-                _memoryCache.TryGetValue(ProfileByAccountKey(profile.UserProfileAccountId), out RecordIdentityCacheEntry<UserProfileModel>? previous);
-                return previous?.Fields.UserProfileId;
-            }).Where(code => code is not null).ToList();
+            var previousCodes = new Dictionary<Guid, string>();
+            foreach (var profile in userProfileModels)
+            {
+                var previous = await _userProfileRepository.GetUserProfileAsync(
+                    profile.UserProfileAccountId, cancellationToken);
+                if (previous is not null)
+                {
+                    previousCodes[profile.UserProfileAccountId] = previous.UserProfileId;
+                }
+            }
             _userProfileRepository.UpdateRange(userProfileModels, cancellationToken);
             _logger.LogLayerInformation(_logPool, Module, Layer, "Profile update range operation completed.");
             var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -162,12 +164,13 @@ namespace Identity.Application
                 {
                     _memoryCache.Remove(ProfileByAccountKey(profile.UserProfileAccountId));
                     _memoryCache.Remove(ProfileByCodeKey(profile.UserProfileId));
-                    InvalidateAccountProfile(profile.UserProfileAccountId);
+                    if (previousCodes.TryGetValue(profile.UserProfileAccountId, out var previousCode))
+                    {
+                        _memoryCache.Remove(ProfileByCodeKey(previousCode));
+                    }
                     CacheProfile(profile);
                 }
             }
-            foreach (var previousCode in previousCodes)
-                _memoryCache.Remove(ProfileByCodeKey(previousCode!));
             return affectedRows;
         }
 
@@ -175,23 +178,6 @@ namespace Identity.Application
         {
             _memoryCache.Set(ProfileByAccountKey(profile.UserProfileAccountId), new RecordIdentityCacheEntry<UserProfileModel>(profile.UserProfileAccountId, profile), CacheOptions);
             _memoryCache.Set(ProfileByCodeKey(profile.UserProfileId), profile, CacheOptions);
-        }
-
-        private void InvalidateAccountProfile(Guid accountId)
-        {
-            var accountKey = $"{AccountCacheKeyPrefix}id:{accountId}";
-            _memoryCache.TryGetValue(accountKey, out RecordIdentityCacheEntry<AccountModel>? cachedAccountEntry);
-            _memoryCache.Remove(accountKey);
-            if (cachedAccountEntry is null)
-            {
-                return;
-            }
-            var cachedAccount = cachedAccountEntry.Fields;
-            var normalizedEmail = cachedAccount.AccountEmail.Trim().ToUpperInvariant();
-            foreach (var roles in new[] { false, true })
-            foreach (var permissions in new[] { false, true })
-            foreach (var includeProfile in new[] { false, true })
-                _memoryCache.Remove($"{AccountCacheKeyPrefix}email:{normalizedEmail}:roles:{roles}:permissions:{permissions}:profile:{includeProfile}");
         }
 
         #endregion

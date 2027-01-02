@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gateway.Authorization.Record;
 using Gateway.Interfaces.Authorization;
 
 namespace Gateway.Authorization.ModuleRule
@@ -19,7 +20,7 @@ namespace Gateway.Authorization.ModuleRule
                    || path.StartsWithSegments(TicketMediaAliasRoute, StringComparison.OrdinalIgnoreCase);
         }
 
-        public async Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
+        public async Task<RecordAuthorizationDecision> AuthorizeAsync(AuthorizationRequestContext request)
         {
             var context = request.HttpContext;
             var path = context.Request.Path;
@@ -34,8 +35,8 @@ namespace Gateway.Authorization.ModuleRule
             {
                 return request.HasPermission("CONTRACT_READ_OWN")
                        && request.HasPermission("TICKET_CREATE")
-                    ? AuthorizationDecision.Allow
-                    : AuthorizationDecision.Deny(
+                    ? RecordAuthorizationDecision.Allow
+                    : RecordAuthorizationDecision.Deny(
                         "Customer contract access is required to request contract cancellation or termination.");
             }
 
@@ -56,10 +57,10 @@ namespace Gateway.Authorization.ModuleRule
                     "TICKET_REQUEST_HANDLE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeTicketMedia(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeTicketMedia(AuthorizationRequestContext request,
             string method)
         {
             if (RequestHttpMethods.IsRead(method))
@@ -80,10 +81,10 @@ namespace Gateway.Authorization.ModuleRule
                     "TICKET_REQUEST_HANDLE");
             }
 
-            return AuthorizationDecision.Allow;
+            return RecordAuthorizationDecision.Allow;
         }
 
-        private static AuthorizationDecision AuthorizeTicketRead(AuthorizationRequestContext request,
+        private static RecordAuthorizationDecision AuthorizeTicketRead(AuthorizationRequestContext request,
             PathString path)
         {
             var accountId = AuthorizationRequestContext.GetAccountIdFromPath(path, "/api/ticket/by-account/");
@@ -91,7 +92,7 @@ namespace Gateway.Authorization.ModuleRule
                 && request.IsAuthenticatedAccount(accountId)
                 && request.HasPermission("TICKET_READ_OWN"))
             {
-                return AuthorizationDecision.Allow;
+                return RecordAuthorizationDecision.Allow;
             }
 
             return request.RequireAny(
@@ -99,18 +100,18 @@ namespace Gateway.Authorization.ModuleRule
                 "TICKET_READ_LIST");
         }
 
-        private static async Task<AuthorizationDecision> AuthorizeTicketCreationAsync(
+        private static async Task<RecordAuthorizationDecision> AuthorizeTicketCreationAsync(
             AuthorizationRequestContext request)
         {
             if (!request.HasPermission("TICKET_CREATE"))
             {
-                return AuthorizationDecision.Deny("TICKET_CREATE permission is required.");
+                return RecordAuthorizationDecision.Deny("TICKET_CREATE permission is required.");
             }
 
             var document = await RequestBodyReader.ReadJsonAsync(request.HttpContext.Request);
             if (document is null)
             {
-                return AuthorizationDecision.Deny("Ticket request body must be valid JSON.",
+                return RecordAuthorizationDecision.Deny("Ticket request body must be valid JSON.",
                     StatusCodes.Status400BadRequest);
             }
 
@@ -119,17 +120,17 @@ namespace Gateway.Authorization.ModuleRule
                 if (ContainsViolationTicket(document.RootElement)
                     && !request.HasPermission("TICKET_VIOLATION_CREATE"))
                 {
-                    return AuthorizationDecision.Deny("TICKET_VIOLATION_CREATE permission is required.");
+                    return RecordAuthorizationDecision.Deny("TICKET_VIOLATION_CREATE permission is required.");
                 }
 
                 if (request.HasPermission("TICKET_REQUEST_HANDLE")
                     || TargetsOnlyAuthenticatedAccount(document.RootElement, request.AccountId))
                 {
-                    return AuthorizationDecision.Allow;
+                    return RecordAuthorizationDecision.Allow;
                 }
             }
 
-            return AuthorizationDecision.Deny(
+            return RecordAuthorizationDecision.Deny(
                 "TICKET_REQUEST_HANDLE is required to create tickets for another account.");
         }
 

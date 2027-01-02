@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Identity.Infrastructure.Authorization;
 using Identity.Interfaces;
 using Identity.Interfaces.IApplication;
@@ -19,7 +17,6 @@ namespace Identity.Presentation.Controller
         IAccountApplication accountApplication,
         IIdentityHelper<AccountModel> helper,
         IMappingHelper apiHelper,
-        IConfiguration configuration,
         AuthorizationCodeSet authorizationCodeSet,
         ILogger<AccountController> logger,
         ILogPool logPool) : CustomControllerBase(logger, logPool, "Identity", "Presentation/Controller")
@@ -29,8 +26,6 @@ namespace Identity.Presentation.Controller
         private readonly IAccountApplication _accountApplication = accountApplication;
 
         private readonly IMappingHelper _apiHelper = apiHelper;
-
-        private readonly IConfiguration _configuration = configuration;
 
         private readonly AuthorizationCodeSet _authorizationCodeSet = authorizationCodeSet;
 
@@ -55,23 +50,6 @@ namespace Identity.Presentation.Controller
                    && !string.Equals(request.OldPassword, request.NewPassword, StringComparison.Ordinal);
         }
 
-        private bool TryGetAuthenticatedAccountId(out Guid accountId)
-        {
-            accountId = Guid.Empty;
-            var expectedKey = _configuration["INTERNAL_GATEWAY_API_KEY"];
-            var providedKey = Request.Headers["X-Internal-Gateway-Key"].ToString();
-            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
-            {
-                return false;
-            }
-
-            var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
-            var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            return expectedBytes.Length == providedBytes.Length
-                   && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes)
-                   && Guid.TryParse(Request.Headers["X-Authenticated-Account-Id"], out accountId);
-        }
-
         private bool IsValidAccountModel(AccountModel account, bool requireId)
         {
             return (!requireId || account.AccountId != Guid.Empty)
@@ -92,15 +70,7 @@ namespace Identity.Presentation.Controller
         public async Task<IActionResult> GetAccountEmailForInternalServiceAsync(
             [FromRoute] Guid accountId, CancellationToken cancellationToken = default)
         {
-            var expectedKey = _configuration["INTERNAL_GATEWAY_API_KEY"];
-            var providedKey = Request.Headers["X-Internal-Gateway-Key"].ToString();
-            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
-            {
-                return Unauthorized();
-            }
-            var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
-            var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            if (expectedBytes.Length != providedBytes.Length || !CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes))
+            if (!HasValidGatewayKey())
             {
                 return Unauthorized();
             }
@@ -113,6 +83,11 @@ namespace Identity.Presentation.Controller
         [HttpGet("analytics")]
         public async Task<IActionResult> GetAnalyticsAccountAsync([FromQuery] Guid? cursor, [FromQuery] int pageSize = 5, [FromQuery] bool isGetProfile = true, CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_READ_LIST"))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
             _logger.LogLayerDebug(_logPool, Module, Layer, "Account analytics request received.");
 
             if (pageSize <= 0)
@@ -183,6 +158,45 @@ namespace Identity.Presentation.Controller
         }
 
         [RequireHttps]
+        [HttpGet("permission")]
+        public async Task<IActionResult> GetAllAccountsByPermissionCodeAsync(
+            [FromQuery] string permissionCode,
+            CancellationToken cancellationToken = default)
+        {
+            _logger.LogLayerDebug(_logPool, Module, Layer, "Get all accounts by permission code request received.");
+            if (!_authorizationCodeSet.ContainsPermission(permissionCode))
+            {
+                _logger.LogLayerWarning(_logPool, Module, Layer, "Account permission lookup request rejected because permission code is invalid.");
+                return BadRequest("Permission code is invalid.");
+            }
+
+            try
+            {
+                var result = await _accountApplication.GetAllAccountsByPermissionCodeAsync(permissionCode, cancellationToken);
+                if (result.Count == 0)
+                {
+                    return NotFound("No accounts found.");
+                }
+
+                var accounts = result.Select(account => new RecordAccountProfileOption(
+                    account.AccountId,
+                    account.AccountEmail,
+                    account.UserProfile is null ? null : _apiHelper.MappingProfileResult(account.UserProfile)));
+                return Ok(accounts);
+            }
+            catch (OperationCanceledException ex)
+            {
+                _logger.LogLayerDebug(_logPool, Module, Layer, "Get all accounts by permission code request was canceled.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogLayerError(_logPool, Module, Layer, ex, "Get all accounts by permission code request failed.");
+                return ApiExceptionResponse.FromException(ex);
+            }
+        }
+
+        [RequireHttps]
         [HttpGet("status")]
         public async Task<IActionResult> GetAccountsByStatusAsync(
             [FromQuery] bool isActive,
@@ -190,6 +204,11 @@ namespace Identity.Presentation.Controller
             [FromQuery] int pageSize = 5,
             CancellationToken cancellationToken = default)
         {
+            if (!HasPermission("IDENTITY_READ_LIST"))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
             _logger.LogLayerDebug(_logPool, Module, Layer, "Account status list request received.");
             if (pageSize <= 0)
             {

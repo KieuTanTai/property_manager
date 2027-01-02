@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Identity.Interfaces.Credentials;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Logging;
@@ -25,7 +23,7 @@ namespace Identity.Presentation.Controller
         [HttpPost]
         public IActionResult AuthorizeToken([FromBody] RecordInternalTokenAuthorizationRequest request)
         {
-            if (!IsAuthorizedGateway())
+            if (!HasValidGatewayKey())
             {
                 _logger.LogLayerWarning(_logPool, Module, Layer,
                     "Internal token authorization rejected because the Gateway API key did not match.");
@@ -41,18 +39,5 @@ namespace Identity.Presentation.Controller
             return Unauthorized();
         }
 
-        private bool IsAuthorizedGateway()
-        {
-            var expectedKey = configuration["INTERNAL_GATEWAY_API_KEY"];
-            var providedKey = Request.Headers[GatewayKeyHeader].ToString();
-            if (string.IsNullOrWhiteSpace(expectedKey) || string.IsNullOrWhiteSpace(providedKey))
-            {
-                return false;
-            }
-
-            var expectedBytes = Encoding.UTF8.GetBytes(expectedKey);
-            var providedBytes = Encoding.UTF8.GetBytes(providedKey);
-            return expectedBytes.Length == providedBytes.Length && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
-        }
     }
 }

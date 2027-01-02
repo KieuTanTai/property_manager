@@ -50,6 +50,19 @@ namespace Identity.Infrastructure.Repository.AccountRepository
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<AccountModel>> GetAllAccountsByPermissionCodeAsync(string permissionCode, CancellationToken cancellationToken = default)
+        {
+            _logger.LogLayerDebug(_logPool, Module, Layer, "Loading active accounts by permission code.");
+            var normalizedPermissionCode = permissionCode.Trim().ToLowerInvariant();
+            return await _db.Accounts.AsNoTracking()
+                .Where(account => account.AccountIsActive &&
+                    (account.AdditionalPermissions.Any(permission =>
+                         permission.PermissionIsActive && permission.PermissionCode == normalizedPermissionCode) ||
+                     account.Roles.Any(role => role.RoleIsActive && role.Permissions.Any(permission =>
+                         permission.PermissionIsActive && permission.PermissionCode == normalizedPermissionCode))))
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<AccountModel>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
         {
             _logger.LogLayerDebug(_logPool, Module, Layer, "Loading accounts by ids.");

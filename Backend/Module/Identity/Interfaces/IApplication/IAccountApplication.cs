@@ -14,6 +14,7 @@ namespace Identity.Interfaces.IApplication
 
         // Methods for admins
         Task<IReadOnlyList<AccountModel>> GetAllAccountsByRoleCodeAsync(string roleCode, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<AccountModel>> GetAllAccountsByPermissionCodeAsync(string permissionCode, CancellationToken cancellationToken = default);
         Task<int> ActiveAccountByAdminAsync(string email, CancellationToken cancellationToken = default);
         Task<int> InactiveAccountByAdminAsync(Guid accountId, CancellationToken cancellationToken = default);
         Task<RecordBaseCursorPage<AccountModel>> GetApplyPagingAsync(Guid? cursor, int pageSize, CancellationToken cancellationToken = default);

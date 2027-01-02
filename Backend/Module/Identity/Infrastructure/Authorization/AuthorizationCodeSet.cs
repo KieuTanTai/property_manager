@@ -50,6 +50,14 @@ namespace Identity.Infrastructure.Authorization
             }
         }
 
+        public IReadOnlySet<string> GetPermissionCodesSnapshot()
+        {
+            lock (_sync)
+            {
+                return new HashSet<string>(_permissionCodes, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
         public void AddRole(string code)
         {
             if (string.IsNullOrWhiteSpace(code))
